@@ -19,19 +19,19 @@ export function compareUrgency(a, b) {
 }
 
 /** The available ambulance with the lowest road travel time to the patient. */
-export function chooseAmbulance(graph, ambulances, patientNodeId) {
+export function chooseAmbulance(graph, ambulances, patientNodeId, cost) {
   const available = ambulances.filter((ambulance) => ambulance.status === 'AVAILABLE');
   if (available.length === 0) return null;
-  const seconds = secondsTo(graph, patientNodeId);
+  const seconds = secondsTo(graph, patientNodeId, cost);
   return closest(available, seconds);
 }
 
 /** The nearest hospital, by travel time, with the right specialty and a free bed. */
-export function chooseHospital(graph, hospitals, patientNodeId, emergencyType) {
+export function chooseHospital(graph, hospitals, patientNodeId, emergencyType, cost) {
   const specialty = SPECIALTY_FOR_TYPE[emergencyType];
   const suitable = hospitals.filter((h) => h.freeBeds > 0 && h.specialties.includes(specialty));
   if (suitable.length === 0) return null;
-  return closest(suitable, secondsFrom(graph, patientNodeId));
+  return closest(suitable, secondsFrom(graph, patientNodeId, cost));
 }
 
 function closest(candidates, seconds) {

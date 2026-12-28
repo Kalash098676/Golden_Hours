@@ -6,6 +6,7 @@ async function request(path, options) {
   } catch {
     throw new Error('Cannot reach the server. Is it running?');
   }
+  if (response.status === 204) return null; // success, with nothing to read
   const body = await response.json().catch(() => null);
   if (!response.ok) {
     throw new Error(body?.error?.message ?? `The server is not available (${response.status})`);
@@ -24,4 +25,7 @@ const send = (method, path, body) =>
 
 export const updateSimulation = (changes) => send('PATCH', '/simulation', changes);
 export const createEmergency = (emergency) => send('POST', '/emergencies', emergency);
+export const getTrafficLevels = () => request('/traffic/levels');
+export const addCongestion = (area) => send('POST', '/traffic/congestion', area);
+export const removeCongestion = (id) => request(`/traffic/congestion/${id}`, { method: 'DELETE' });
 export const compareRoutes = (from, to) => send('POST', '/routes/compare', { from, to });

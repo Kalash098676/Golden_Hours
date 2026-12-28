@@ -52,8 +52,8 @@ test('bad settings are explained', () => {
 });
 
 test('simulation settings are validated', () => {
-  assert.deepEqual(parseSettings({ speed: 5 }), { paused: undefined, speed: 5, corridorEnabled: undefined, corridorThreshold: undefined });
-  for (const bad of [undefined, null, [], {}, { speed: 3 }, { speed: '5' }, { paused: 1 }, { speed: 5, x: 1 }, { corridorThreshold: 5 }, { corridorEnabled: 1 }]) {
+  assert.deepEqual(parseSettings({ speed: 5 }), { paused: undefined, speed: 5, corridorEnabled: undefined, corridorThreshold: undefined, hour: undefined, dayType: undefined });
+  for (const bad of [undefined, null, [], {}, { speed: 3 }, { speed: '5' }, { paused: 1 }, { speed: 5, x: 1 }, { corridorThreshold: 5 }, { corridorEnabled: 1 }, { hour: 24 }, { dayType: 'monday' }]) {
     assert.throws(() => parseSettings(bad), { status: 400 });
   }
 });

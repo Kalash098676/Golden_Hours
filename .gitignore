@@ -6,3 +6,6 @@ dist/
 __pycache__/
 .venv/
 *.log
+
+# Simulated measurements: large, and easy to create again
+ml/data/

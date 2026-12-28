@@ -2,16 +2,19 @@
 
 import { secondsRemaining } from '../core/movement.js';
 import { pathGeometry } from '../core/routing/graph.js';
+import { secondsOfDay, travelTimesNow } from '../core/traffic/travelTimes.js';
 
 const round = (value, digits) => Number(value.toFixed(digits));
 
 /** Small and frequent: about 5 per second. */
 export function stateMessage(graph, world, settings) {
+  const cost = travelTimesNow(graph, world);
   return {
     type: 'state',
     payload: {
       tick: world.tick,
       simTime: round(world.simTime, 1),
+      clockSeconds: Math.floor(secondsOfDay(world)),
       ...settings,
       ambulances: world.ambulances.map((ambulance) => ({
         id: ambulance.id,
@@ -20,7 +23,7 @@ export function stateMessage(graph, world, settings) {
         position: ambulance.position.map((value) => round(value, 6)), // about 10 cm
         speedKmh: ambulance.speedKmh,
         atRed: ambulance.atRed,
-        etaSeconds: ambulance.route && Math.ceil(secondsRemaining(graph, ambulance.route)),
+        etaSeconds: ambulance.route && Math.ceil(secondsRemaining(graph, ambulance.route, cost)),
       })),
       // Short on purpose, as this is sent 5 times a second:
       // [junction id, green or changing phase, state, ambulance being helped]
@@ -43,6 +46,7 @@ export function snapshotMessage(graph, world, settings) {
       })),
       hospitals: world.hospitals.map(({ id, name, freeBeds }) => ({ id, name, freeBeds })),
       emergencies: world.emergencies.map(publicEmergency),
+      congestion: world.congestion.map(publicCongestion),
     },
   };
 }
@@ -62,6 +66,8 @@ export function eventMessage(graph, event) {
         type: 'hospital.updated',
         payload: { id: event.hospital.id, freeBeds: event.hospital.freeBeds },
       };
+    case 'TRAFFIC_UPDATED':
+      return { type: 'traffic.updated', payload: { congestion: event.congestion.map(publicCongestion) } };
     case 'SIGNAL_DECISION':
       return { type: 'signal.decision', payload: event.decision };
     default:
@@ -73,3 +79,4 @@ const routeShape = (graph, { route }) => (route ? pathGeometry(graph, route.edge
 
 // The browser gets route shapes separately, so it does not need the road ids.
 const publicEmergency = ({ routes, ...rest }) => rest;
+export const publicCongestion = ({ edgeIds, ...rest }) => ({ ...rest, roadCount: edgeIds.length });

@@ -8,7 +8,7 @@ export default function EmergencyList({ emergencies, finished, ambulances, hospi
       <h2>Emergencies</h2>
       {emergencies.length === 0 && <p className="muted">None open. Click the map to add one.</p>}
       <ul className="cards">
-        {emergencies.map(({ id, type, severity, status, ambulanceId, hospitalId }) => (
+        {emergencies.map(({ id, type, severity, status, ambulanceId, hospitalId, reroutes }) => (
           <li key={id}>
             <span className="card-title">
               <strong>{TYPES[type]}</strong>
@@ -17,6 +17,12 @@ export default function EmergencyList({ emergencies, finished, ambulances, hospi
             <span>{ambulanceId ? `${codeOf(ambulanceId)}: ${STATUSES[status]}` : STATUSES[status]}</span>
             {ambulanceId && (
               <span className="muted">{hospitals[hospitalId]?.name ?? 'Waiting for a suitable hospital bed'}</span>
+            )}
+            {reroutes.length > 0 && (
+              <span className="muted">
+                Rerouted {reroutes.length === 1 ? 'once' : `${reroutes.length} times`}, last change saved about{' '}
+                {formatDuration(reroutes.at(-1).savedSeconds)}
+              </span>
             )}
           </li>
         ))}

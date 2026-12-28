@@ -1,19 +1,21 @@
 // The green corridor: which junctions each ambulance needs soon, and who wins
 // when two ambulances need different greens at the same junction.
 
+import { freeFlowSeconds } from '../routing/search.js';
+
 const CLEARANCE_M = 15; // still "inside" until this far past the junction
 
 /**
  * Looks ahead along an ambulance's route and lists the junctions it will reach
  * within the threshold. The time ignores red lights on the way.
  */
-export function junctionsAhead(graph, route, thresholdSeconds) {
+export function junctionsAhead(graph, route, thresholdSeconds, cost = freeFlowSeconds) {
   const found = new Map();
   let seconds = 0;
   // The last edge is skipped: the trip ends there, so nothing is crossed.
   for (let i = route.edgeIndex; i < route.edgeIds.length - 1; i++) {
     const edge = graph.edges.get(route.edgeIds[i]);
-    seconds += (edge.length - (i === route.edgeIndex ? route.offset : 0)) / edge.speedMps;
+    seconds += cost(edge) * (i === route.edgeIndex ? 1 - route.offset / edge.length : 1);
     if (seconds > thresholdSeconds) break;
     const entry = graph.junctions.entries.get(edge.id);
     if (entry && !found.has(entry.junctionId)) found.set(entry.junctionId, { ...entry, etaSeconds: seconds });

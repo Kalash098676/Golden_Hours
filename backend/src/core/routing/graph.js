@@ -3,8 +3,12 @@
 import { distanceMeters } from '../geo.js';
 import { buildJunctions } from '../signals/junctions.js';
 
-/** @param {{nodes: object[], edges: object[]}} data  contents of graph.json */
-export function createGraph(data) {
+/**
+ * @param {{nodes: object[], edges: object[]}} data  contents of graph.json
+ * @param {Map<string, {weekday: number[], weekend: number[]}>} predictions
+ *   edge id -> slowdown for each hour. Empty means no traffic.
+ */
+export function createGraph(data, predictions = new Map()) {
   const nodes = new Map(data.nodes.map((node) => [node.id, node]));
   const edges = new Map();
   const outgoing = new Map(data.nodes.map((node) => [node.id, []]));
@@ -32,7 +36,7 @@ export function createGraph(data) {
   }
 
   const graph = { nodes, edges, outgoing, incoming, maxSpeedMps };
-  return { ...graph, junctions: buildJunctions(graph) };
+  return { ...graph, predictions, junctions: buildJunctions(graph) };
 }
 
 /** Checks every node. With about a thousand nodes this is fast enough. */

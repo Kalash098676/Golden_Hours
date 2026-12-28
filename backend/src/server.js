@@ -10,6 +10,7 @@ import { createEmergencyRepository } from './db/repositories/emergencies.js';
 import { createHospitalRepository } from './db/repositories/hospitals.js';
 import { createApp } from './http/app.js';
 import { createDecisionRepository, createSignalRepository } from './db/repositories/signals.js';
+import { createCongestionRepository, createPredictionRepository } from './db/repositories/traffic.js';
 import { loadGraph } from './loadGraph.js';
 import { createRecorder } from './sim/recorder.js';
 import { createSimRunner } from './sim/simRunner.js';
@@ -18,9 +19,15 @@ import { eventMessage, snapshotMessage, stateMessage } from './ws/messages.js';
 
 async function main() {
   const config = readConfig();
-  const graph = await loadGraph();
   const { client, db } = await connectDb(config);
   await ensureIndexes(db);
+
+  const predictions = await createPredictionRepository(db).loadLatest();
+  const graph = await loadGraph(predictions);
+  const missing = [...graph.edges.keys()].filter((id) => !predictions.has(id)).length;
+  if (missing > 0) {
+    console.warn(`${missing} roads have no traffic prediction and use free-flow speed. Run "npm run load:predictions".`);
+  }
 
   const ambulances = createAmbulanceRepository(db);
   const hospitals = createHospitalRepository(db);
@@ -41,6 +48,8 @@ async function main() {
   const decisions = createDecisionRepository(db, runId);
   const recorder = createRecorder({ save: (emergency) => emergencies.save(emergency, runId) });
   const decisionRecorder = createRecorder({ save: (decision) => decisions.save(decision) });
+  const congestionEvents = createCongestionRepository(db, runId);
+  const congestionRecorder = createRecorder({ save: (congestion) => congestionEvents.save(congestion) });
   const world = createWorld(graph, {
     ambulances: fleet.map(({ id, code, homeNodeId }) => ({ id, code, nodeId: homeNodeId })),
     hospitals: hospitalList,
@@ -73,6 +82,7 @@ async function main() {
     emergencies,
     signals,
     decisions,
+    recordCongestion: congestionRecorder.record,
     runner,
     pingDb: () => db.command({ ping: 1 }, { timeoutMS: 2000 }),
   });
@@ -85,7 +95,7 @@ async function main() {
     runner.stop();
     hub?.close();
     server.close();
-    await Promise.all([recorder.stop(), decisionRecorder.stop()]);
+    await Promise.all([recorder, decisionRecorder, congestionRecorder].map((each) => each.stop()));
     await client.close();
     process.exit(exitCode);
   }

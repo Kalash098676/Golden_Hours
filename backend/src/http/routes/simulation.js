@@ -1,13 +1,14 @@
 import { Router } from 'express';
 import { ALLOWED_SPEEDS } from '../../config.js';
+import { DAY_TYPES } from '../../core/traffic/travelTimes.js';
 import { invalidInput, requireObject, requireWholeNumber } from '../validate.js';
 
-const FIELDS = ['paused', 'speed', 'corridorEnabled', 'corridorThreshold'];
+const FIELDS = ['paused', 'speed', 'corridorEnabled', 'corridorThreshold', 'hour', 'dayType'];
 // Below 10 s there is no time for minimum green (5) + yellow (3) + all-red (2).
 const THRESHOLD_SECONDS = { min: 10, max: 120 };
 
 export function parseSettings(body) {
-  const { paused, speed, corridorEnabled, corridorThreshold } = requireObject(body, FIELDS);
+  const { paused, speed, corridorEnabled, corridorThreshold, hour, dayType } = requireObject(body, FIELDS);
   if (Object.keys(body).length === 0) throw invalidInput(`Send at least one of ${FIELDS.join(', ')}`);
   if (paused !== undefined && typeof paused !== 'boolean') throw invalidInput('paused must be true or false');
   if (speed !== undefined && !ALLOWED_SPEEDS.includes(speed)) {
@@ -19,7 +20,11 @@ export function parseSettings(body) {
   if (corridorThreshold !== undefined) {
     requireWholeNumber(corridorThreshold, 'corridorThreshold', THRESHOLD_SECONDS);
   }
-  return { paused, speed, corridorEnabled, corridorThreshold };
+  if (hour !== undefined) requireWholeNumber(hour, 'hour', { min: 0, max: 23 });
+  if (dayType !== undefined && !DAY_TYPES.includes(dayType)) {
+    throw invalidInput(`dayType must be one of ${DAY_TYPES.join(', ')}`);
+  }
+  return { paused, speed, corridorEnabled, corridorThreshold, hour, dayType };
 }
 
 export function simulationRoutes(runner) {

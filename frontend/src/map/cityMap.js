@@ -27,6 +27,12 @@ function popupText(title, lines) {
   return element;
 }
 
+// White, because red, yellow and green are only for signals and severity.
+const TRAFFIC_STYLES = [
+  { from: 1.25, weight: 1.5, opacity: 0.45 },
+  { from: 1.6, weight: 3, opacity: 0.65 },
+  { from: 2.2, weight: 5, opacity: 0.9 },
+];
 const SEVERITY_MARKS = { 1: 'C', 2: 'S', 3: 'M' }; // letters, so colour is not the only sign
 
 export function createCityMap(container, { onClick }) {
@@ -37,10 +43,17 @@ export function createCityMap(container, { onClick }) {
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
   }).addTo(map);
 
+  // Roads and traffic go below routes, which Leaflet draws at level 400.
+  const roadPane = map.createPane('roads');
+  roadPane.style.zIndex = 350;
+  roadPane.style.pointerEvents = 'none';
+  const canvas = L.canvas({ pane: 'roads' }); // one canvas is much lighter than thousands of SVG elements
   const roadLayer = L.layerGroup();
   const signalLayer = L.layerGroup().addTo(map);
   const hospitalLayer = L.layerGroup().addTo(map);
   const routeLayer = L.layerGroup().addTo(map);
+  const trafficLayer = L.layerGroup().addTo(map);
+  const congestionLayer = L.layerGroup().addTo(map);
   const compareLayer = L.layerGroup().addTo(map);
   const junctions = new Map(); // id -> { ring, lights: [{ element, phase }], last }
   const ambulances = new Map(); // id -> { marker, samples }
@@ -48,6 +61,7 @@ export function createCityMap(container, { onClick }) {
   const emergencies = new Map(); // id -> marker
   const hospitals = new Map(); // id -> { marker, hospital }
   let pin = null;
+  let roadShapes = [];
 
   map.on('click', ({ latlng }) => onClick([latlng.lat, latlng.lng]));
 
@@ -110,8 +124,8 @@ export function createCityMap(container, { onClick }) {
       roadLayer.clearLayers();
       signalLayer.clearLayers();
       junctions.clear();
-      // One canvas is much lighter than thousands of SVG elements.
-      L.polyline(roads, { renderer: L.canvas(), color: '#5b8296', weight: 1.5, interactive: false }).addTo(roadLayer);
+      roadShapes = roads;
+      L.polyline(roads, { renderer: canvas, pane: 'roads', color: '#5b8296', weight: 1.5, interactive: false }).addTo(roadLayer);
       for (const { id, name, position, approaches } of list) {
         const ring = L.circleMarker(position, { radius: 20, className: 'corridor-ring', interactive: false }).addTo(signalLayer);
         const lights = approaches.map((approach) => {
@@ -169,6 +183,27 @@ export function createCityMap(container, { onClick }) {
 
     setRoute,
     setEmergency,
+
+    /** Slower roads are drawn thicker and brighter. Pass null to hide them. */
+    setTraffic(levels) {
+      trafficLayer.clearLayers();
+      if (!levels) return;
+      TRAFFIC_STYLES.forEach(({ from, weight, opacity }, i) => {
+        const to = TRAFFIC_STYLES[i + 1]?.from ?? Infinity;
+        const roads = roadShapes.filter((_, road) => levels[road] >= from && levels[road] < to);
+        L.polyline(roads, { renderer: canvas, pane: 'roads', color: '#ffffff', weight, opacity, interactive: false }).addTo(trafficLayer);
+      });
+    },
+
+    setCongestion(areas) {
+      congestionLayer.clearLayers();
+      for (const { position, radiusMeters, multiplier } of areas) {
+        L.circle(position, { radius: radiusMeters, className: 'congestion-area', interactive: false }).addTo(congestionLayer);
+        L.marker(position, {
+          icon: labelIcon('congestion-label', `${multiplier}x slower`, [80, 20]), alt: 'Congestion', interactive: false, keyboard: false,
+        }).addTo(congestionLayer);
+      }
+    },
 
     /** Shows where the user clicked, or nothing when position is null. */
     setPin(position) {

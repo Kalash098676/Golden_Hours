@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { pathGeometry } from '../../core/routing/graph.js';
 import { astar, dijkstra } from '../../core/routing/search.js';
+import { travelTimesNow } from '../../core/traffic/travelTimes.js';
 import { requireNodeNear, requireObject } from '../validate.js';
 
 const RUNS = 11;
@@ -18,7 +19,7 @@ function measure(search, ...args) {
   return { result, runtimeMs: Number(times[Math.floor(RUNS / 2)].toFixed(3)) };
 }
 
-export function routingRoutes({ graph }) {
+export function routingRoutes({ graph, runner }) {
   const router = Router();
   router.post('/compare', (req, res) => {
     const { from, to } = requireObject(req.body, ['from', 'to']);
@@ -30,8 +31,9 @@ export function routingRoutes({ graph }) {
       seconds: result.seconds,
       meters: result.meters,
     });
-    const plain = measure(dijkstra, graph, start.id, goal.id);
-    const guided = measure(astar, graph, start.id, goal.id);
+    const cost = travelTimesNow(graph, runner.getWorld()); // include current traffic
+    const plain = measure(dijkstra, graph, start.id, goal.id, cost);
+    const guided = measure(astar, graph, start.id, goal.id, cost);
     res.json({
       dijkstra: summary(plain),
       astar: summary(guided),

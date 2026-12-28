@@ -7,6 +7,7 @@ export const initialState = {
   hospitals: {}, // id -> { id, name, freeBeds }
   emergencies: [], // unfinished ones
   finished: [], // completed ones, newest first
+  congestion: [], // areas slowed down by an admin
   decisions: [], // signal conflicts, newest first
 };
 
@@ -15,10 +16,11 @@ const MAX_LISTED = 5;
 export function liveReducer(state, { type, payload }) {
   switch (type) {
     case 'snapshot': {
-      const { ambulances, hospitals, emergencies, signals, ...sim } = payload;
+      const { ambulances, hospitals, emergencies, signals, congestion, ...sim } = payload;
       return {
         ...state,
         sim,
+        congestion,
         decisions: [], // the server may have restarted; the page loads them again
         ambulances,
         hospitals: Object.fromEntries(hospitals.map((hospital) => [hospital.id, hospital])),
@@ -53,6 +55,8 @@ export function liveReducer(state, { type, payload }) {
         finished: addNewest(payload.finished, state.finished),
         decisions: addNewest(payload.decisions, state.decisions),
       };
+    case 'traffic.updated':
+      return { ...state, congestion: payload.congestion };
     case 'signal.decision':
       return { ...state, decisions: addNewest(state.decisions, [payload]) };
     default:

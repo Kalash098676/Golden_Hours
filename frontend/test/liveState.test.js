@@ -10,6 +10,7 @@ const start = liveReducer(initialState, {
     ambulances: [{ id: 'a', code: 'AMB-1', status: 'AVAILABLE' }],
     hospitals: [{ id: 'h', name: 'City', freeBeds: 3 }],
     emergencies: [emergency('e1', 3)],
+    congestion: [],
   },
 });
 const update = (state, payload) => liveReducer(state, { type: 'emergency.updated', payload });
@@ -39,6 +40,11 @@ test('signal decisions are listed newest first', () => {
   let state = start;
   for (const id of ['1', '2', '2']) state = liveReducer(state, { type: 'signal.decision', payload: { id } });
   assert.deepEqual(state.decisions.map((d) => d.id), ['2', '1']);
+});
+
+test('congestion is replaced as a whole', () => {
+  const next = liveReducer(start, { type: 'traffic.updated', payload: { congestion: [{ id: 'c' }] } });
+  assert.deepEqual(next.congestion, [{ id: 'c' }]);
 });
 
 test('bed updates keep the hospital name', () => {

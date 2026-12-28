@@ -1,7 +1,9 @@
 // Connects the pure engine to real time: decides how many ticks to run and
 // when to broadcast. The engine itself knows nothing about clocks.
 
-import { createEmergency, tick, updateCorridor, updateSignalTimings } from '../core/engine.js';
+import {
+  addCongestion, createEmergency, removeCongestion, tick, updateClock, updateCorridor, updateSignalTimings,
+} from '../core/engine.js';
 import { TICK_SECONDS } from '../core/time.js';
 
 const LOOP_MS = 50;
@@ -37,11 +39,19 @@ export function createSimRunner({ graph, world, speed = 1, onState, onEvents, on
     }
   }
 
+  /** Commands run between ticks, so they never see a half-finished world. */
+  function apply(result) {
+    currentWorld = result.world;
+    onEvents(result.events);
+    return result;
+  }
+
   const getSettings = () => ({
     paused,
     speed,
     corridorEnabled: currentWorld.corridor.enabled,
     corridorThreshold: currentWorld.corridor.thresholdSeconds,
+    dayType: currentWorld.clock.dayType,
   });
 
   function stop() {
@@ -67,13 +77,9 @@ export function createSimRunner({ graph, world, speed = 1, onState, onEvents, on
         }
       }, LOOP_MS);
     },
-    /** Runs between ticks, so it can never see a half-finished world. */
-    createEmergency(input) {
-      const result = createEmergency(graph, currentWorld, input);
-      currentWorld = result.world;
-      onEvents(result.events);
-      return result.emergency;
-    },
+    createEmergency: (input) => apply(createEmergency(graph, currentWorld, input)).emergency,
+    addCongestion: (input) => apply(addCongestion(graph, currentWorld, input)).congestion,
+    removeCongestion: (id) => { apply(removeCongestion(currentWorld, id)); },
     getWorld: () => currentWorld,
     getSettings,
     updateSignalTimings(junctionId, timings) {
@@ -86,6 +92,9 @@ export function createSimRunner({ graph, world, speed = 1, onState, onEvents, on
         enabled: changes.corridorEnabled ?? currentWorld.corridor.enabled,
         thresholdSeconds: changes.corridorThreshold ?? currentWorld.corridor.thresholdSeconds,
       });
+      if (changes.hour !== undefined || changes.dayType !== undefined) {
+        apply(updateClock(currentWorld, { hour: changes.hour, dayType: changes.dayType }));
+      }
       return getSettings();
     },
   };

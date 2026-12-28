@@ -6,6 +6,6 @@ export async function readDataFile(name) {
   return JSON.parse(await readFile(new URL(`../data/${name}`, import.meta.url), 'utf8'));
 }
 
-export async function loadGraph() {
-  return createGraph(await readDataFile('graph.json'));
+export async function loadGraph(predictions) {
+  return createGraph(await readDataFile('graph.json'), predictions);
 }

@@ -1,6 +1,7 @@
 // Moves a vehicle along a list of edges.
 
 import { bearingDegrees } from './geo.js';
+import { freeFlowSeconds } from './routing/search.js';
 
 /**
  * A route in progress: which edge we are on, and how far along it.
@@ -8,23 +9,25 @@ import { bearingDegrees } from './geo.js';
  */
 
 /**
- * Drives for dt seconds at each road's speed. If an edge ends partway through
+ * Drives for dt seconds at each road's current speed. If an edge ends partway through
  * the step, the leftover TIME is spent on the next edge. This way no distance
  * is lost at junctions and the tick size does not change the trip time.
  *
  * @param {RouteProgress} route
- * @param {(edge: object) => boolean} mayPass  false = stop at the end of this edge (red light)
+ * @param {(edge: object) => number} options.cost      seconds to drive a whole edge now
+ * @param {(edge: object) => boolean} options.mayPass  false = stop at the end of this edge (red light)
  * @returns {{route: RouteProgress, leftoverSeconds: number, arrived: boolean, stopped: boolean}}
  */
-export function advanceAlongRoute(graph, route, dt, mayPass = () => true) {
+export function advanceAlongRoute(graph, route, dt, { cost = freeFlowSeconds, mayPass = () => true } = {}) {
   let { edgeIndex, offset } = route;
   let secondsLeft = dt;
 
   while (true) {
     const edge = graph.edges.get(route.edgeIds[edgeIndex]);
-    const secondsToEnd = (edge.length - offset) / edge.speedMps;
+    const speed = edge.length / cost(edge); // metres per second
+    const secondsToEnd = (edge.length - offset) / speed;
     if (secondsLeft < secondsToEnd) {
-      offset += secondsLeft * edge.speedMps;
+      offset += secondsLeft * speed;
       return { route: { ...route, edgeIndex, offset }, leftoverSeconds: 0, arrived: false, stopped: false };
     }
     secondsLeft -= secondsToEnd;
@@ -45,11 +48,12 @@ export function advanceAlongRoute(graph, route, dt, mayPass = () => true) {
 }
 
 /** Driving time left on a route, in seconds. */
-export function secondsRemaining(graph, { edgeIds, edgeIndex, offset }) {
+export function secondsRemaining(graph, { edgeIds, edgeIndex, offset }, cost = freeFlowSeconds) {
   let seconds = 0;
   for (let i = edgeIndex; i < edgeIds.length; i++) {
     const edge = graph.edges.get(edgeIds[i]);
-    seconds += (edge.length - (i === edgeIndex ? offset : 0)) / edge.speedMps;
+    const shareLeft = i === edgeIndex ? 1 - offset / edge.length : 1;
+    seconds += shareLeft * cost(edge);
   }
   return seconds;
 }

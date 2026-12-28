@@ -4,7 +4,7 @@ import { locateOnEdge } from '../../core/movement.js';
 const LIGHT_DISTANCE_M = 8;
 
 /** Data that describes the city: roads, junctions, hospitals and ambulances. */
-export function cityRoutes({ graph, ambulances, hospitals, runner }) {
+export function cityRoutes({ graph, roads, ambulances, hospitals, runner }) {
   const router = Router();
 
   // The network never changes while running, so build the response once.
@@ -12,7 +12,7 @@ export function cityRoutes({ graph, ambulances, hospitals, runner }) {
     attribution: 'OpenStreetMap contributors (ODbL)',
     nodeCount: graph.nodes.size,
     edgeCount: graph.edges.size,
-    roads: roadShapes(graph),
+    roads: roads.map(({ geometry }) => geometry),
     junctions: graph.junctions.list.map(({ id, name, position, approaches }) => ({
       id,
       name,
@@ -35,17 +35,4 @@ export function cityRoutes({ graph, ambulances, hospitals, runner }) {
     res.json(list.map((hospital) => ({ ...hospital, freeBeds: live.get(hospital.id) ?? hospital.freeBeds })));
   });
   return router;
-}
-
-/** One shape per road segment: a two-way road is two edges but one line. */
-function roadShapes(graph) {
-  const seen = new Set();
-  const shapes = [];
-  for (const { geometry } of graph.edges.values()) {
-    const key = JSON.stringify(geometry);
-    if (seen.has(JSON.stringify(geometry.toReversed()))) continue;
-    seen.add(key);
-    shapes.push(geometry);
-  }
-  return shapes;
 }

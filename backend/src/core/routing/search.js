@@ -3,7 +3,7 @@
 import { distanceMeters } from '../geo.js';
 import { PriorityQueue } from './priorityQueue.js';
 
-/** Travel time with no traffic. Phase 4 passes in predicted times instead. */
+/** Travel time with no traffic. The simulation passes in current times instead. */
 export const freeFlowSeconds = (edge) => edge.length / edge.speedMps;
 
 /** Always explores the place that is closest to the start so far. */

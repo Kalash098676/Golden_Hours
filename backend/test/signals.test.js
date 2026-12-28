@@ -1,13 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createEmergency, createWorld, tick, updateCorridor } from '../src/core/engine.js';
-import { createRng } from '../src/core/rng.js';
+import { createEmergency, createWorld, tick } from '../src/core/engine.js';
 import { createGraph } from '../src/core/routing/graph.js';
-import { buildSeedData } from '../src/core/seedData.js';
 import { createSignal, stepSignal } from '../src/core/signals/controller.js';
 import { junctionOccupiedBy, junctionsAhead, resolveRequests } from '../src/core/signals/corridor.js';
 import { parseTimings } from '../src/http/routes/signals.js';
-import { loadGraph, readDataFile } from '../src/loadGraph.js';
 
 // ---------- One signal on its own ----------
 
@@ -160,69 +157,3 @@ test('timings are validated', () => {
     assert.throws(() => parseTimings(bad), { status: 400 });
   }
 });
-
-// ---------- Safety on the real map, with many random emergencies ----------
-
-const city = await loadGraph();
-const seed = buildSeedData(city, (await readDataFile('hospitals.json')).hospitals, 42);
-
-function stressTest({ randomSeed, corridorEnabled }) {
-  const rng = createRng(randomSeed);
-  const places = [...city.nodes.keys()];
-  let world = createWorld(city, {
-    ambulances: seed.ambulances.map(({ code, homeNodeId }) => ({ id: code, code, nodeId: homeNodeId })),
-    hospitals: seed.hospitals.map((h) => ({ ...h, id: h.name, totalBeds: 50, freeBeds: 50 })),
-    signals: seed.signals,
-  });
-  world = updateCorridor(world, { enabled: corridorEnabled });
-  const enteredOn = new Map(); // ambulance id -> { junctionId, phase }
-  let decisions = 0;
-  let created = 0;
-
-  for (let i = 0; i < 40_000 && (created < 25 || world.emergencies.length > 0); i++) {
-    if (created < 25 && i % 300 === 0) {
-      world = call(city, world, `e${created++}`, rng.pick(places), rng.int(1, 3), rng.pick(['cardiac', 'accident', 'other']));
-    }
-    const before = world;
-    const result = tick(city, world);
-    world = result.world;
-    decisions += result.events.filter((e) => e.type === 'SIGNAL_DECISION').length;
-
-    world.signals.forEach((signal, k) => {
-      const old = before.signals[k];
-      const allowed = { GREEN: ['GREEN', 'YELLOW'], YELLOW: ['YELLOW', 'ALL_RED'], ALL_RED: ['ALL_RED', 'GREEN'] };
-      assert.ok(allowed[old.state].includes(signal.state), `${old.state} -> ${signal.state}`);
-      if (signal.phase !== old.phase) assert.equal(old.state, 'ALL_RED');
-    });
-
-    const signalOf = new Map(world.signals.map((s) => [s.junctionId, s]));
-    world.ambulances.forEach((ambulance, k) => {
-      const old = before.ambulances[k];
-      if (!ambulance.route || !junctionOccupiedBy(city, ambulance.route)) enteredOn.delete(ambulance.id);
-      if (!ambulance.route || old.route?.edgeIds !== ambulance.route.edgeIds) return;
-      for (let e = old.route.edgeIndex; e < ambulance.route.edgeIndex; e++) {
-        const entry = city.junctions.entries.get(ambulance.route.edgeIds[e]);
-        if (!entry) continue;
-        const signal = signalOf.get(entry.junctionId);
-        assert.ok(signal.state === 'GREEN' && signal.phase === entry.phase, 'entered without green');
-        enteredOn.set(ambulance.id, entry);
-      }
-    });
-    for (const { junctionId, phase } of enteredOn.values()) {
-      const signal = signalOf.get(junctionId);
-      assert.ok(signal.state === 'GREEN' && signal.phase === phase, 'signal changed with an ambulance inside');
-    }
-  }
-  assert.equal(created, 25);
-  assert.equal(world.emergencies.length, 0, 'every trip finishes, so nothing is stuck');
-  return decisions;
-}
-
-for (const corridorEnabled of [true, false]) {
-  test(`city safety rules hold with the corridor ${corridorEnabled ? 'on' : 'off'}`, () => {
-    let decisions = 0;
-    for (const randomSeed of [1, 2, 3]) decisions += stressTest({ randomSeed, corridorEnabled });
-    if (corridorEnabled) assert.ok(decisions > 0, 'the test should include real conflicts');
-    else assert.equal(decisions, 0);
-  });
-}

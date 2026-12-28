@@ -1,25 +1,41 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import {
-  compareRoutes, createEmergency, getFinishedEmergencies, getHospitals, getNetwork, getSignalDecisions,
-  updateSimulation,
+  addCongestion, compareRoutes, createEmergency, getFinishedEmergencies, getHospitals, getNetwork,
+  getSignalDecisions, getTrafficLevels, removeCongestion, updateSimulation,
 } from '../api/rest.js';
 import { openSocket } from '../api/socket.js';
 import CorridorPanel from '../components/CorridorPanel.jsx';
-import EmergencyForm from '../components/EmergencyForm.jsx';
 import EmergencyList from '../components/EmergencyList.jsx';
 import FleetList from '../components/FleetList.jsx';
+import MapForm from '../components/MapForm.jsx';
 import RouteCompare from '../components/RouteCompare.jsx';
 import SimControls from '../components/SimControls.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
+import TrafficPanel from '../components/TrafficPanel.jsx';
+import { SEVERITIES, TYPES } from '../labels.js';
 import { createCityMap } from '../map/cityMap.js';
 import { initialState, liveReducer } from '../state/liveState.js';
 
+const EMERGENCY_FIELDS = [
+  { name: 'type', label: 'Type', options: Object.entries(TYPES) },
+  { name: 'severity', label: 'Severity', options: Object.entries(SEVERITIES).map(([value, text]) => [Number(value), text]) },
+];
+const CONGESTION_FIELDS = [
+  { name: 'multiplier', label: 'Slowdown', options: [[3, '3x slower'], [2, '2x slower'], [6, '6x slower'], [10, '10x slower']] },
+  { name: 'radiusMeters', label: 'Radius', options: [[150, '150 m'], [80, '80 m'], [300, '300 m']] },
+  { name: 'durationMinutes', label: 'Lasts for', options: [[15, '15 minutes'], [5, '5 minutes'], [60, '1 hour']], wide: true },
+];
+
 /** Passes a server message to the map. React state is updated separately. */
 function updateMap(map, { type, payload }) {
-  if (type === 'snapshot') map.applySnapshot(payload);
+  if (type === 'snapshot') {
+    map.applySnapshot(payload);
+    map.setCongestion(payload.congestion);
+  }
   else if (type === 'state') map.applyState(payload);
   else if (type === 'route.updated') map.setRoute(payload.ambulanceId, payload.route);
   else if (type === 'emergency.updated') map.setEmergency(payload);
+  else if (type === 'traffic.updated') map.setCongestion(payload.congestion);
   else if (type === 'hospital.updated') map.setFreeBeds(payload.id, payload.freeBeds);
 }
 
@@ -32,8 +48,11 @@ export default function LivePage() {
   const [city, setCity] = useState(null);
   const [showRoads, setShowRoads] = useState(false);
   const [error, setError] = useState('');
-  const [place, setPlace] = useState(null); // where the new emergency will be
-  const [comparePoints, setComparePoints] = useState(null); // null when the tool is off
+  // What a click on the map does: 'emergency' | 'congestion' | 'compare'
+  const [mode, setMode] = useState('emergency');
+  const [place, setPlace] = useState(null); // the clicked place, while its form is open
+  const [comparePoints, setComparePoints] = useState([]);
+  const [showTraffic, setShowTraffic] = useState(false);
   const [comparison, setComparison] = useState(null);
   const offline = connection !== 'live' || !live.sim;
 
@@ -88,8 +107,25 @@ export default function LivePage() {
 
   useEffect(() => { cityMap.current.setPin(place); }, [place]);
   useEffect(() => {
-    cityMap.current.setComparison(comparePoints ?? [], comparison?.path);
+    cityMap.current.setComparison(comparePoints, comparison?.path);
   }, [comparePoints, comparison]);
+
+  // Load traffic again when the hour, the day type or the congestion changes.
+  const hour = Math.floor((live.sim?.clockSeconds ?? 0) / 3600);
+  const dayType = live.sim?.dayType;
+  useEffect(() => {
+    if (!showTraffic) return undefined;
+    let current = true; // ignore this answer if a newer request has started
+    getTrafficLevels()
+      .then((levels) => current && cityMap.current.setTraffic(levels))
+      .catch((loadError) => current && setError(loadError.message));
+    return () => { current = false; };
+  }, [showTraffic, hour, dayType, live.congestion]);
+
+  function toggleTraffic(visible) {
+    setShowTraffic(visible);
+    if (!visible) cityMap.current.setTraffic(null);
+  }
 
   /** Runs a request and shows any problem. Returns null if it failed. */
   async function attempt(request) {
@@ -115,20 +151,22 @@ export default function LivePage() {
 
   useEffect(() => {
     handleMapClick.current = (position) => {
-      if (comparePoints) chooseComparePoint(position);
+      if (mode === 'compare') chooseComparePoint(position);
       else setPlace(position);
     };
   });
 
-  function setCompareMode(on) {
+  function changeMode(next) {
+    setMode(next);
     setPlace(null);
     setComparison(null);
-    setComparePoints(on ? [] : null);
+    setComparePoints([]);
   }
 
-  async function submitEmergency(details) {
-    // The new emergency comes back over the socket, like for every other client.
-    if (await attempt(() => createEmergency({ ...details, position: place }))) setPlace(null);
+  async function submitPlace(details) {
+    // The result comes back over the socket, like for every other client.
+    const send = mode === 'congestion' ? addCongestion : createEmergency;
+    if (await attempt(() => send({ ...details, position: place }))) changeMode('emergency');
   }
 
   function toggleRoads(event) {
@@ -146,7 +184,17 @@ export default function LivePage() {
 
       <main className="map-area">
         <div className="map" ref={mapElement} aria-label="Live city map" />
-        {place && <EmergencyForm disabled={offline} onSubmit={submitEmergency} onCancel={() => setPlace(null)} />}
+        {place && (
+          <MapForm
+            key={mode}
+            title={mode === 'congestion' ? 'Add congestion' : 'New emergency'}
+            fields={mode === 'congestion' ? CONGESTION_FIELDS : EMERGENCY_FIELDS}
+            submitLabel={mode === 'congestion' ? 'Slow traffic here' : 'Send ambulance'}
+            disabled={offline}
+            onSubmit={submitPlace}
+            onCancel={() => changeMode('emergency')}
+          />
+        )}
       </main>
 
       <aside className="panel">
@@ -164,15 +212,26 @@ export default function LivePage() {
           ambulances={live.ambulances}
           hospitals={live.hospitals}
           disabled={offline}
-          onAdd={() => { setCompareMode(false); setPlace(cityMap.current.getCenter()); }}
+          onAdd={() => { changeMode('emergency'); setPlace(cityMap.current.getCenter()); }}
         />
         <FleetList ambulances={live.ambulances} onSelect={(id) => cityMap.current.focusAmbulance(id)} />
+        <TrafficPanel
+          sim={live.sim}
+          congestion={live.congestion}
+          disabled={offline}
+          showTraffic={showTraffic}
+          choosing={mode === 'congestion'}
+          onShowTraffic={toggleTraffic}
+          onChangeClock={(changes) => attempt(() => updateSimulation(changes))}
+          onChoose={() => changeMode(mode === 'congestion' ? 'emergency' : 'congestion')}
+          onRemove={(id) => attempt(() => removeCongestion(id))}
+        />
         <RouteCompare
-          points={comparePoints}
+          points={mode === 'compare' ? comparePoints : null}
           result={comparison}
           disabled={offline}
-          onStart={() => setCompareMode(true)}
-          onStop={() => setCompareMode(false)}
+          onStart={() => changeMode('compare')}
+          onStop={() => changeMode('emergency')}
         />
 
         <section>
