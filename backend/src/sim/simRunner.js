@@ -79,6 +79,8 @@ export function createSimRunner({ graph, world, speed = 1, onState, onEvents, on
     },
     createEmergency: (input) => apply(createEmergency(graph, currentWorld, input)).emergency,
     addCongestion: (input) => apply(addCongestion(graph, currentWorld, input)).congestion,
+    /** Applies any change: a function from the current world to { world, events }. */
+    change: (makeChange) => { apply(makeChange(currentWorld)); },
     removeCongestion: (id) => { apply(removeCongestion(currentWorld, id)); },
     getWorld: () => currentWorld,
     getSettings,

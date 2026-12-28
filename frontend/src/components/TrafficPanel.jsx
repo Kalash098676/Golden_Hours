@@ -3,7 +3,7 @@ import { formatDuration } from '../labels.js';
 const pad = (value) => String(value).padStart(2, '0');
 
 export default function TrafficPanel({
-  sim, congestion, disabled, showTraffic, choosing, onShowTraffic, onChangeClock, onChoose, onRemove,
+  sim, canAdmin, congestion, disabled, showTraffic, choosing, onShowTraffic, onChangeClock, onChoose, onRemove,
 }) {
   const seconds = sim?.clockSeconds ?? 0;
   const hour = Math.floor(seconds / 3600);
@@ -25,7 +25,7 @@ export default function TrafficPanel({
           <li><span style={{ height: 5, opacity: 0.9 }} />More than twice as slow</li>
         </ul>
       )}
-      <div className="fields">
+      {canAdmin && <div className="fields">
         <label>
           Change hour
           <select value={hour} disabled={disabled} onChange={(event) => onChangeClock({ hour: Number(event.target.value) })}>
@@ -39,15 +39,16 @@ export default function TrafficPanel({
             <option value="weekend">Weekend</option>
           </select>
         </label>
-      </div>
+      </div>}
 
       <h3>Added congestion</h3>
+      {congestion.length === 0 && <p className="muted">None</p>}
       <ul className="cards">
         {congestion.map(({ id, multiplier, roadCount, endsAt }) => (
           <li key={id}>
             <span className="card-title">
               <strong>{multiplier}x slower</strong>
-              <button type="button" disabled={disabled} onClick={() => onRemove(id)}>Remove</button>
+              {canAdmin && <button type="button" disabled={disabled} onClick={() => onRemove(id)}>Remove</button>}
             </span>
             <span className="muted">
               {roadCount} road directions, ends in {formatDuration(Math.max(0, endsAt - (sim?.simTime ?? 0)))}
@@ -55,11 +56,11 @@ export default function TrafficPanel({
           </li>
         ))}
       </ul>
-      <div className="buttons spaced">
+      {canAdmin && <div className="buttons spaced">
         <button type="button" disabled={disabled} aria-pressed={choosing} onClick={onChoose}>
           {choosing ? 'Click the map, or press to cancel' : 'Add congestion'}
         </button>
-      </div>
+      </div>}
     </section>
   );
 }

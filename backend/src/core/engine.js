@@ -5,7 +5,9 @@
 // Emergency:  WAITING -> TO_PATIENT -> ON_SCENE -> TO_HOSPITAL -> COMPLETED
 
 import { chooseAmbulance, chooseHospital, compareUrgency } from './dispatch.js';
+import { newAmbulance, newHospital } from './fleet.js';
 import { advanceAlongRoute, locateOnEdge } from './movement.js';
+import { getNode } from './routing/graph.js';
 import { findBetterRoute } from './routing/reroute.js';
 import { astar } from './routing/search.js';
 import { createSignal, isGreenFor, stepSignal } from './signals/controller.js';
@@ -32,26 +34,12 @@ export function createWorld(graph, { ambulances, hospitals = [], signals = [], c
     corridor,
     clock: DEFAULT_CLOCK,
     congestion: [], // areas slowed down by an admin
-    ambulances: ambulances.map(({ id, code, nodeId }) => {
-      const node = getNode(graph, nodeId, `Ambulance ${code}`);
-      return {
-        id, code, status: 'AVAILABLE', emergencyId: null, nodeId, route: null,
-        position: [node.lat, node.lon], heading: 0, speedKmh: 0, atRed: false,
-      };
-    }),
-    hospitals: hospitals.map(({ id, name, nodeId, specialties, totalBeds, freeBeds }) => {
-      getNode(graph, nodeId, `Hospital ${name}`);
-      return { id, name, nodeId, specialties, totalBeds, freeBeds, bedsFreeAt: [] };
-    }),
+    fixedTraffic: false, // races keep the traffic of their first moment
+    ambulances: ambulances.map((ambulance) => newAmbulance(graph, ambulance)),
+    hospitals: hospitals.map((hospital) => newHospital(graph, hospital)),
     signals: graph.junctions.list.map(({ id }) => createSignal(id, signalSettings.get(id))),
     emergencies: [], // unfinished ones only; finished ones live in the database
   };
-}
-
-function getNode(graph, nodeId, owner) {
-  const node = graph.nodes.get(nodeId);
-  if (!node) throw new Error(`${owner} is at unknown node ${nodeId}`);
-  return node;
 }
 
 /**
@@ -66,6 +54,7 @@ export function createEmergency(graph, world, { id, type, severity, nodeId }) {
     status: 'WAITING',
     ambulanceId: null,
     hospitalId: null,
+    hospitalName: null,
     times: { created: world.simTime, assigned: null, atPatient: null, leftScene: null, atHospital: null },
     routes: [],
     secondsAtRed: 0,
@@ -126,13 +115,14 @@ export function tick(graph, world) {
     corridor: world.corridor,
     clock: world.clock,
     congestion: world.congestion,
+    fixedTraffic: world.fixedTraffic,
     ambulances: world.ambulances.map((ambulance) => ({ ...ambulance })),
     hospitals: world.hospitals.map((hospital) => ({ ...hospital })),
     emergencies: world.emergencies.map((emergency) => ({ ...emergency })),
   };
   const changed = { emergencies: new Set(), ambulances: new Set(), hospitals: new Set(), decisions: [] };
 
-  if (next.congestion.some(({ endsAt }) => endsAt <= next.simTime)) {
+  if (!next.fixedTraffic && next.congestion.some(({ endsAt }) => endsAt <= next.simTime)) {
     next.congestion = next.congestion.filter(({ endsAt }) => endsAt > next.simTime);
   }
   const trafficChanged = next.congestion !== world.congestion || hourOfDay(next) !== hourOfDay(world);
@@ -141,7 +131,7 @@ export function tick(graph, world) {
   releaseBeds(next, changed);
   // Signals first: an ambulance only enters on the light as it is now.
   next.signals = updateSignals(graph, next, world.signals, changed, cost);
-  if (next.tick % REROUTE_CHECK_TICKS === 0) rerouteAmbulances(graph, next, changed, cost);
+  if (!next.fixedTraffic && next.tick % REROUTE_CHECK_TICKS === 0) rerouteAmbulances(graph, next, changed, cost);
   for (const ambulance of next.ambulances) updateAmbulance(graph, next, ambulance, changed, cost);
   sendAmbulances(graph, next, changed, cost);
   reserveHospitals(graph, next, changed, cost);
@@ -165,7 +155,7 @@ function releaseBeds(world, changed) {
     const released = hospital.bedsFreeAt.length - stillUsed.length;
     if (released === 0) continue;
     hospital.bedsFreeAt = stillUsed;
-    hospital.freeBeds += released;
+    hospital.freeBeds = Math.min(hospital.totalBeds, hospital.freeBeds + released);
     changed.hospitals.add(hospital);
   }
 }
@@ -323,6 +313,7 @@ function reserveHospitals(graph, world, changed, cost) {
     if (!hospital) continue; // none has a bed now, so try again next tick
     hospital.freeBeds -= 1;
     emergency.hospitalId = hospital.id;
+    emergency.hospitalName = hospital.name;
     changed.emergencies.add(emergency);
     changed.hospitals.add(hospital);
   }

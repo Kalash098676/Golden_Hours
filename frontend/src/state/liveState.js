@@ -4,7 +4,6 @@
 export const initialState = {
   sim: null, // tick, simTime, paused, speed
   ambulances: [],
-  hospitals: {}, // id -> { id, name, freeBeds }
   emergencies: [], // unfinished ones
   finished: [], // completed ones, newest first
   congestion: [], // areas slowed down by an admin
@@ -16,6 +15,7 @@ const MAX_LISTED = 5;
 export function liveReducer(state, { type, payload }) {
   switch (type) {
     case 'snapshot': {
+      // Only the map draws hospitals and signals, so they are left out here.
       const { ambulances, hospitals, emergencies, signals, congestion, ...sim } = payload;
       return {
         ...state,
@@ -23,7 +23,6 @@ export function liveReducer(state, { type, payload }) {
         congestion,
         decisions: [], // the server may have restarted; the page loads them again
         ambulances,
-        hospitals: Object.fromEntries(hospitals.map((hospital) => [hospital.id, hospital])),
         emergencies: sortByUrgency(emergencies),
       };
     }
@@ -44,11 +43,6 @@ export function liveReducer(state, { type, payload }) {
         finished: addNewest(state.finished, [payload]),
       };
     }
-    case 'hospital.updated':
-      return {
-        ...state,
-        hospitals: { ...state.hospitals, [payload.id]: { ...state.hospitals[payload.id], ...payload } },
-      };
     case 'history.loaded':
       return {
         ...state,

@@ -26,6 +26,18 @@ export const DECISION_ACTIONS = {
   WAIT_UNTIL_CLEAR: 'Waiting for the junction to clear',
 };
 
+export const MODELS = {
+  historical_average: 'Historical average',
+  linear_regression: 'Linear regression',
+  random_forest: 'Random forest',
+};
+
+/** The two sides of a race, always in this order and with these colours. */
+export const RACE_SERIES = [
+  { name: 'Normal signals', className: 'series-normal' },
+  { name: 'Green corridor', className: 'series-corridor' },
+];
+
 /** 75 -> "1:15" */
 export function formatDuration(seconds) {
   const whole = Math.round(seconds);

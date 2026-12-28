@@ -1,11 +1,14 @@
-// Manages WebSocket connections: who is connected, and sending to all of them.
+// Manages WebSocket connections: who is connected, and what each one receives.
 
 import { WebSocket, WebSocketServer } from 'ws';
+import { visibleTo } from './visibility.js';
 
 const HEARTBEAT_MS = 30_000;
 const MAX_BUFFERED_BYTES = 1_000_000;
+export const NOT_LOGGED_IN = 4401; // our own close code, like HTTP 401
 
-export function createHub({ server, allowedOrigins, getSnapshot }) {
+export function createHub({ server, allowedOrigins, verifyToken, getSnapshot, getRaceMessages, authTimeoutMs = 5000 }) {
+  const clients = new Map(); // logged-in socket -> { user, raceId, expiry }
   const wss = new WebSocketServer({
     server,
     path: '/ws',
@@ -16,10 +19,62 @@ export function createHub({ server, allowedOrigins, getSnapshot }) {
 
   wss.on('connection', (socket) => {
     socket.isAlive = true;
+    const authTimer = setTimeout(() => socket.close(NOT_LOGGED_IN, 'Log in first'), authTimeoutMs);
+
     socket.on('pong', () => { socket.isAlive = true; });
     socket.on('error', (error) => console.warn('WebSocket error:', error.message));
-    socket.send(JSON.stringify(getSnapshot()));
+    socket.on('close', () => {
+      clearTimeout(authTimer);
+      clearTimeout(clients.get(socket)?.expiry);
+      clients.delete(socket);
+    });
+    socket.on('message', (data) => {
+      const message = parse(data);
+      const client = clients.get(socket);
+      if (!client) {
+        clearTimeout(authTimer);
+        logIn(socket, message);
+      } else if (message?.type === 'race.subscribe' && client.user.role !== 'driver') {
+        client.raceId = String(message.payload?.raceId);
+        for (const update of getRaceMessages(client.raceId)) send(socket, JSON.stringify(update));
+      } else if (message?.type === 'race.unsubscribe') {
+        client.raceId = null;
+      } else {
+        send(socket, JSON.stringify({ type: 'error', payload: { message: 'Unknown or forbidden message' } }));
+      }
+    });
   });
+
+  // The token comes in the first message. In the URL it could end up in logs.
+  function logIn(socket, message) {
+    const user = message?.type === 'auth' ? verifyToken(message.payload?.token) : null;
+    if (!user) {
+      socket.close(NOT_LOGGED_IN, 'Invalid or expired login');
+      return;
+    }
+    const expiry = setTimeout(() => socket.close(NOT_LOGGED_IN, 'Login expired'), user.expiresAt - Date.now());
+    clients.set(socket, { user, raceId: null, expiry });
+    send(socket, JSON.stringify({ type: 'auth.ok', payload: { role: user.role } }));
+    sendVisible(socket, user, getSnapshot());
+  }
+
+  function parse(data) {
+    try {
+      return JSON.parse(data);
+    } catch {
+      return null;
+    }
+  }
+
+  function send(socket, text) {
+    // Skip slow clients: a newer update is coming in 200 ms anyway.
+    if (socket.readyState === WebSocket.OPEN && socket.bufferedAmount < MAX_BUFFERED_BYTES) socket.send(text);
+  }
+
+  function sendVisible(socket, user, message) {
+    const visible = visibleTo(user, message);
+    if (visible) send(socket, JSON.stringify(visible));
+  }
 
   // A client that misses a whole ping cycle has gone away without saying so.
   const heartbeat = setInterval(() => {
@@ -35,13 +90,15 @@ export function createHub({ server, allowedOrigins, getSnapshot }) {
 
   return {
     broadcast(message) {
-      const text = JSON.stringify(message); // once, not once per client
-      for (const socket of wss.clients) {
-        // Skip slow clients: a newer update is coming in 200 ms anyway.
-        if (socket.readyState === WebSocket.OPEN && socket.bufferedAmount < MAX_BUFFERED_BYTES) {
-          socket.send(text);
-        }
+      const fullText = JSON.stringify(message); // once for everyone who may see it all
+      for (const [socket, { user }] of clients) {
+        const visible = visibleTo(user, message);
+        if (visible) send(socket, visible === message ? fullText : JSON.stringify(visible));
       }
+    },
+    sendToRace(raceId, message) {
+      const text = JSON.stringify(message);
+      for (const [socket, client] of clients) if (client.raceId === raceId) send(socket, text);
     },
     close() {
       clearInterval(heartbeat);

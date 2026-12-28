@@ -46,8 +46,3 @@ test('congestion is replaced as a whole', () => {
   const next = liveReducer(start, { type: 'traffic.updated', payload: { congestion: [{ id: 'c' }] } });
   assert.deepEqual(next.congestion, [{ id: 'c' }]);
 });
-
-test('bed updates keep the hospital name', () => {
-  const next = liveReducer(start, { type: 'hospital.updated', payload: { id: 'h', freeBeds: 2 } });
-  assert.deepEqual(next.hospitals.h, { id: 'h', name: 'City', freeBeds: 2 });
-});

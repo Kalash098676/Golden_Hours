@@ -1,11 +1,45 @@
 # GoldenHour
 
-An ambulance green corridor **simulator** for Indiranagar, Bengaluru.
-Status: Phase 4 of 5 (simulated traffic, travel-time model, rerouting).
+An ambulance green corridor **simulator** for Indiranagar, Bengaluru. Drop an
+emergency on the map: the system picks an ambulance and a hospital, finds the
+fastest route, turns signals green ahead of the ambulance, and compares the
+trip with and without the corridor.
 
-The road network and signal locations come from OpenStreetMap. Ambulances,
-bed counts and hospital specialties are simulated. The results are not
-evidence of real-world time savings.
+**This is a simulation.** Roads, one-way rules, signal locations and hospital
+names come from OpenStreetMap. Ambulances, emergencies, traffic, signal
+timings, beds and hospital specialties are made up. Nothing here is evidence of
+real-world time savings.
+
+## Features
+
+- Live map over WebSockets, with the simulation running only on the server
+- Dijkstra and A* with a hand-written priority queue, compared side by side
+- Dispatch by road travel time, with a queue ordered by severity and waiting time
+- Signals that always pass through yellow and all-red, with ranked conflicts
+- Predicted traffic, congestion added by an admin, and rerouting
+- Race view: the same trip with normal signals and with the corridor
+- Analytics drawn with plain SVG
+- JWT login with three roles
+
+## Architecture
+
+```
+React + Leaflet  <-- WebSocket: state, 5 per second --  Node server
+                 --- REST: commands and lists ------->    |
+                                                          |- src/core   pure rules: engine, routing, signals, race
+                                                          |- src/sim    runs the core on a clock, saves in the background
+                                                          |- src/http   Express routes, validation, role checks
+                                                          |- src/ws     sockets, and what each role may see
+                                                          `- src/db     the only code that talks to MongoDB
+
+Python (offline) --> predictions.json --> MongoDB --> road graph in memory
+```
+
+- `src/core` knows nothing about Express or MongoDB. `tick(graph, world)`
+  returns the next world, so tests can run whole trips in milliseconds.
+- The server simulates 10 ticks per second and sends 5 updates. The browser
+  draws slightly in the past and slides markers between known positions.
+- The simulation never waits for the database. Failed saves are retried.
 
 ## Setup
 
@@ -14,7 +48,8 @@ You need Node.js 22.9 or newer and a MongoDB database (Atlas or local).
 ```powershell
 cd backend
 npm install
-Copy-Item .env.example .env    # then set MONGODB_URI in .env
+npm run setup:env          # creates .env with random secrets
+# now set MONGODB_URI in backend/.env
 npm run seed
 npm run load:predictions
 npm run dev
@@ -28,14 +63,37 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173
+Open http://localhost:5173 and log in. The passwords are in `backend/.env`.
 
-Click the map to create an emergency. Use "Compare a route" to see Dijkstra
-and A* side by side.
+| Username | Role | Can do |
+|---|---|---|
+| `admin` | admin | Everything below, plus ambulances, hospitals, signals, traffic and simulation speed |
+| `dispatcher` | dispatcher | Create emergencies, live map, races, analytics |
+| `driver1` to `driver6` | driver | Only their own ambulance, route and current job |
+
+The server checks the role on every REST route and filters every WebSocket
+message. Hiding buttons in the browser is only for convenience.
+
+`npm run seed` puts the starting data and passwords back, including changes made on
+the Manage page to seeded ambulances, hospitals and signals.
 
 Run `npm test` in either folder. `npm run import:osm` (in backend) downloads
 the roads again, but you do not need it: `graph.json` is already saved. If you
 do run it, run `npm run seed` afterwards so all locations match the new roads.
+
+There is a [2-minute demo script](docs/DEMO.md).
+
+## How a race stays fair
+
+Both sides are separate worlds built from the same inputs: ambulance, hospital,
+traffic, start time and seed. The seed sets where each signal is in its cycle.
+Traffic is frozen at the start, because otherwise the slower side could reach a
+new hour and drive in different traffic. A test checks that both sides use the same
+roads and that all the time saved comes from shorter waits at red.
+
+**Assumption:** on the normal side the ambulance waits at every red light. Real
+ambulances often pass red lights carefully, so the result may overstate the
+time saved.
 
 ## Traffic model
 
@@ -65,6 +123,27 @@ python -m venv .venv
 ```
 
 Then run `npm run load:predictions` in `backend` and restart the server.
+
+## Libraries
+
+| Library | Why |
+|---|---|
+| express, ws | HTTP routes and WebSockets |
+| mongodb | Official database driver |
+| jsonwebtoken | Signs and checks logins |
+| react, vite, leaflet | Interface, build tool, map |
+| scikit-learn, pandas, numpy | Traffic model, offline only |
+
+Password hashing uses `scrypt`, which is built into Node.
+
+## Known limits
+
+- The live state is in memory: a restart ends active trips, and only one server can run.
+- Each junction has two phases, without separate turn signals. Turn restrictions are ignored.
+- The cost of the corridor to other traffic is not measured.
+- Ambulances drive exactly at the predicted speed, so predictions are never wrong here.
+- A token stays valid for up to 8 hours. Changing a user's role does not cancel it.
+- Analytics cover completed trips only, at any simulation speed.
 
 Map data © OpenStreetMap contributors, available under the
 [ODbL](https://www.openstreetmap.org/copyright).

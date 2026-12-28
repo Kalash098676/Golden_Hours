@@ -80,3 +80,29 @@ const routeShape = (graph, { route }) => (route ? pathGeometry(graph, route.edge
 // The browser gets route shapes separately, so it does not need the road ids.
 const publicEmergency = ({ routes, ...rest }) => rest;
 export const publicCongestion = ({ edgeIds, ...rest }) => ({ ...rest, roadCount: edgeIds.length });
+
+/** Both sides of a running race, for the two maps. */
+export function raceStateMessage(graph, { id, info, race }) {
+  const side = (name) => {
+    const world = race.worlds[name];
+    const emergency = world.emergencies[0]; // gone once the trip is complete
+    const ambulance = world.ambulances.find((item) => item.id === (emergency?.ambulanceId ?? race.results[name]?.ambulanceId));
+    const { payload } = stateMessage(graph, world, {});
+    return {
+      simTime: payload.simTime,
+      signals: payload.signals,
+      emergency: emergency ? publicEmergency(emergency) : null,
+      ambulance: ambulance
+        ? { ...payload.ambulances.find((item) => item.id === ambulance.id), code: ambulance.code, route: routeShape(graph, ambulance) }
+        : null,
+      result: publicResult(race.results[name]),
+    };
+  };
+  return { type: 'race.state', payload: { raceId: id, seed: info.seed, normal: side('normal'), corridor: side('corridor') } };
+}
+
+export const publicResult = (result) => {
+  if (!result) return null;
+  const { edgeIds, ...rest } = result;
+  return rest;
+};

@@ -6,7 +6,8 @@ const THRESHOLDS = [15, 30, 45, 60];
 const describe = ({ code, severity, patientOnBoard }) =>
   `${code} (${SEVERITIES[severity].toLowerCase()}${patientOnBoard ? ', patient on board' : ''})`;
 
-export default function CorridorPanel({ sim, decisions, disabled, onChange }) {
+export default function CorridorPanel({ sim, canAdmin, decisions, disabled: offline, onChange }) {
+  const disabled = offline || !canAdmin; // dispatchers can see the settings but not change them
   const threshold = sim?.corridorThreshold ?? 30;
   // The API accepts other values too, so make sure the current one is listed.
   const options = [...new Set([...THRESHOLDS, threshold])].sort((a, b) => a - b);

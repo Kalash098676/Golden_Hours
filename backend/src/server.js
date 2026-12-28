@@ -2,20 +2,23 @@
 
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
+import { createTokens } from './auth/tokens.js';
 import { readConfig } from './config.js';
 import { createWorld } from './core/engine.js';
 import { connectDb, ensureIndexes } from './db/connect.js';
-import { createAmbulanceRepository } from './db/repositories/ambulances.js';
 import { createEmergencyRepository } from './db/repositories/emergencies.js';
-import { createHospitalRepository } from './db/repositories/hospitals.js';
-import { createApp } from './http/app.js';
+import { createAmbulanceRepository, createHospitalRepository } from './db/repositories/named.js';
+import { createAnalyticsRepository, createRaceRepository } from './db/repositories/races.js';
 import { createDecisionRepository, createSignalRepository } from './db/repositories/signals.js';
 import { createCongestionRepository, createPredictionRepository } from './db/repositories/traffic.js';
+import { createUserRepository } from './db/repositories/users.js';
+import { createApp } from './http/app.js';
 import { loadGraph } from './loadGraph.js';
+import { createRaceRunner } from './sim/raceRunner.js';
 import { createRecorder } from './sim/recorder.js';
 import { createSimRunner } from './sim/simRunner.js';
 import { createHub } from './ws/hub.js';
-import { eventMessage, snapshotMessage, stateMessage } from './ws/messages.js';
+import { eventMessage, publicResult, raceStateMessage, snapshotMessage, stateMessage } from './ws/messages.js';
 
 async function main() {
   const config = readConfig();
@@ -34,7 +37,7 @@ async function main() {
   const emergencies = createEmergencyRepository(db);
   const signals = createSignalRepository(db);
   const [fleet, hospitalList, signalList] = await Promise.all([
-    ambulances.listActive(), hospitals.list(), signals.list(),
+    ambulances.listActive(), hospitals.listActive(), signals.list(),
   ]);
   if ([fleet, hospitalList, signalList].some((list) => list.length === 0)) {
     await client.close();
@@ -56,7 +59,39 @@ async function main() {
     signals: signalList,
   });
 
+  const races = createRaceRepository(db);
+  const raceRecorder = createRecorder({ save: (race) => races.save(race) });
+  const finishedRace = ({ id, info, race: { results } }) => ({
+    id,
+    ...info,
+    status: 'FINISHED',
+    normal: publicResult(results.normal),
+    corridor: publicResult(results.corridor),
+    savedSeconds: Math.round((results.normal.totalSeconds - results.corridor.totalSeconds) * 10) / 10,
+  });
+  const raceRunner = createRaceRunner({
+    graph,
+    onUpdate: (entry) => hub.sendToRace(entry.id, raceStateMessage(graph, entry)),
+    onFinish: (entry) => {
+      const race = finishedRace(entry);
+      raceRecorder.record(race);
+      hub.sendToRace(entry.id, { type: 'race.finished', payload: race });
+    },
+    onError: (error, { id }) => {
+      console.error('A race stopped:', error);
+      hub.sendToRace(id, { type: 'error', payload: { message: 'The race stopped because of a problem' } });
+    },
+  });
+  /** What someone who joins a race needs first. */
+  function getRaceMessages(id) {
+    const entry = raceRunner.get(id);
+    if (!entry) return [{ type: 'error', payload: { message: 'That race is no longer available' } }];
+    const state = raceStateMessage(graph, entry);
+    return entry.timer ? [state] : [state, { type: 'race.finished', payload: finishedRace(entry) }];
+  }
+
   let hub;
+  const getSnapshot = () => snapshotMessage(graph, runner.getWorld(), runner.getSettings());
   const runner = createSimRunner({
     graph,
     world,
@@ -64,6 +99,10 @@ async function main() {
     onState: (current) => hub.broadcast(stateMessage(graph, current, runner.getSettings())),
     onEvents: (events) => {
       for (const event of events) {
+        if (event.type === 'FLEET_CHANGED') {
+          hub.broadcast(getSnapshot());
+          continue;
+        }
         hub.broadcast(eventMessage(graph, event));
         if (event.type === 'EMERGENCY_UPDATED') recorder.record(event.emergency);
         if (event.type === 'SIGNAL_DECISION') decisionRecorder.record(event.decision);
@@ -75,8 +114,14 @@ async function main() {
     },
   });
 
+  const tokens = createTokens(config.jwtSecret);
   const app = createApp({
     graph,
+    tokens,
+    users: createUserRepository(db),
+    races,
+    raceRunner,
+    analytics: createAnalyticsRepository(db),
     ambulances,
     hospitals,
     emergencies,
@@ -93,9 +138,10 @@ async function main() {
     if (stopping) return;
     stopping = true;
     runner.stop();
+    raceRunner.stopAll();
     hub?.close();
     server.close();
-    await Promise.all([recorder, decisionRecorder, congestionRecorder].map((each) => each.stop()));
+    await Promise.all([recorder, decisionRecorder, congestionRecorder, raceRecorder].map((each) => each.stop()));
     await client.close();
     process.exit(exitCode);
   }
@@ -114,7 +160,9 @@ async function main() {
     hub = createHub({
       server,
       allowedOrigins: config.allowedOrigins,
-      getSnapshot: () => snapshotMessage(graph, runner.getWorld(), runner.getSettings()),
+      verifyToken: tokens.verify,
+      getSnapshot,
+      getRaceMessages,
     });
     runner.start();
     console.log(`GoldenHour server: http://${config.host}:${config.port}`);

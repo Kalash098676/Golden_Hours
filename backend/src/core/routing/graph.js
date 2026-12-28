@@ -39,6 +39,12 @@ export function createGraph(data, predictions = new Map()) {
   return { ...graph, predictions, junctions: buildJunctions(graph) };
 }
 
+export function getNode(graph, nodeId, owner) {
+  const node = graph.nodes.get(nodeId);
+  if (!node) throw new Error(`${owner} is at unknown node ${nodeId}`);
+  return node;
+}
+
 /** Checks every node. With about a thousand nodes this is fast enough. */
 export function findNearestNode(graph, point) {
   let best = null;

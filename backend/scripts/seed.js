@@ -1,18 +1,31 @@
-// Puts the starting ambulances, hospitals and signals in MongoDB. Run: npm run seed
+// Puts the starting users, ambulances, hospitals and signals in MongoDB. Run: npm run seed
 // Safe to run again: it resets the seeded records and deletes nothing.
 
+import { hashPassword } from '../src/auth/passwords.js';
 import { readConfig } from '../src/config.js';
 import { buildSeedData } from '../src/core/seedData.js';
 import { connectDb, ensureIndexes } from '../src/db/connect.js';
-import { createAmbulanceRepository } from '../src/db/repositories/ambulances.js';
-import { createHospitalRepository } from '../src/db/repositories/hospitals.js';
+import { createAmbulanceRepository, createHospitalRepository } from '../src/db/repositories/named.js';
 import { createSignalRepository } from '../src/db/repositories/signals.js';
+import { createUserRepository } from '../src/db/repositories/users.js';
 import { loadGraph, readDataFile } from '../src/loadGraph.js';
 
 const SEED = 42;
+
+function readPassword(name) {
+  const password = process.env[name]?.trim() ?? '';
+  if (password.length < 8) throw new Error(`${name} needs at least 8 characters. Run "npm run setup:env" to create it.`);
+  return password;
+}
+
 let client;
 try {
   const config = readConfig();
+  const passwords = {
+    admin: readPassword('SEED_ADMIN_PASSWORD'),
+    dispatcher: readPassword('SEED_DISPATCHER_PASSWORD'),
+    driver: readPassword('SEED_DRIVER_PASSWORD'),
+  };
   const [graph, hospitalFile] = await Promise.all([
     loadGraph(),
     readDataFile('hospitals.json'),
@@ -23,10 +36,23 @@ try {
   client = connection.client;
   await ensureIndexes(connection.db);
   await createHospitalRepository(connection.db).upsertMany(data.hospitals);
-  await createAmbulanceRepository(connection.db).upsertMany(data.ambulances);
+  const ambulances = createAmbulanceRepository(connection.db);
+  await ambulances.upsertMany(data.ambulances);
+
+  // driver1 drives AMB-1, driver2 drives AMB-2 and so on.
+  const seeded = new Set(data.ambulances.map(({ code }) => code));
+  const fleet = (await ambulances.listActive()).filter(({ code }) => seeded.has(code));
+  const users = [
+    { username: 'admin', role: 'admin' },
+    { username: 'dispatcher', role: 'dispatcher' },
+    ...fleet.map(({ id, code }) => ({ username: code.replace('AMB-', 'driver'), role: 'driver', ambulanceId: id })),
+  ];
+  await createUserRepository(connection.db).upsertMany(
+    await Promise.all(users.map(async (user) => ({ ...user, passwordHash: await hashPassword(passwords[user.role]) }))),
+  );
   await createSignalRepository(connection.db).upsertMany(data.signals);
   console.log(
-    `Seeded ${data.ambulances.length} ambulances, ${data.hospitals.length} hospitals and ${data.signals.length} signals.`,
+    `Seeded ${users.length} users, ${data.ambulances.length} ambulances, ${data.hospitals.length} hospitals and ${data.signals.length} signals.`,
   );
 } catch (error) {
   console.error(error.message);

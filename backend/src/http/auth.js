@@ -1,0 +1,53 @@
+import { Router } from 'express';
+import { hashPassword, verifyPassword } from '../auth/passwords.js';
+import { HttpError } from './errors.js';
+import { createLimiter } from './rateLimit.js';
+import { invalidInput, requireObject } from './validate.js';
+
+/** Middleware: only continue with a valid token. Adds req.user. */
+export function authenticate(tokens) {
+  return (req, res, next) => {
+    const [scheme, token] = (req.get('authorization') ?? '').split(' ');
+    req.user = scheme === 'Bearer' ? tokens.verify(token) : null;
+    next(req.user ? undefined : new HttpError(401, 'NOT_LOGGED_IN', 'Please log in'));
+  };
+}
+
+/** Middleware: only continue if the user has one of these roles. */
+export function allow(...roles) {
+  return (req, res, next) => {
+    next(roles.includes(req.user.role) ? undefined : new HttpError(403, 'FORBIDDEN', 'Your role cannot do this'));
+  };
+}
+
+const publicUser = ({ username, role, ambulanceId = null }) => ({ username, role, ambulanceId });
+
+export function authRoutes({ users, tokens }) {
+  const router = Router();
+  const limiter = createLimiter({ max: 10, windowMs: 15 * 60 * 1000 });
+  // Checked when the username does not exist, so both failures take equally long.
+  const dummyHash = hashPassword('no such user');
+
+  router.post('/login', async (req, res) => {
+    const { username, password } = requireObject(req.body, ['username', 'password']);
+    if (typeof username !== 'string' || typeof password !== 'string' || !username || password.length > 200) {
+      throw invalidInput('Send a username and a password');
+    }
+    const name = username.trim().toLowerCase();
+    const key = `${req.ip} ${name}`;
+    if (limiter.isBlocked(key)) {
+      throw new HttpError(429, 'TOO_MANY_ATTEMPTS', 'Too many failed logins. Try again in 15 minutes.');
+    }
+    const user = await users.findByUsername(name);
+    const correct = await verifyPassword(password, user?.passwordHash ?? (await dummyHash));
+    if (!user || !correct) {
+      limiter.fail(key);
+      throw new HttpError(401, 'WRONG_LOGIN', 'Wrong username or password'); // does not say which
+    }
+    limiter.reset(key);
+    res.json({ token: tokens.sign(user), user: publicUser(user) });
+  });
+
+  router.get('/me', authenticate(tokens), (req, res) => res.json(publicUser(req.user)));
+  return router;
+}

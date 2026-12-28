@@ -1,0 +1,159 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  addAmbulance, addHospital, getAmbulances, getHospitals, getNetwork, getSignals, moveAmbulance, removeAmbulance,
+  removeHospital, updateHospital, updateSignal,
+} from '../api/rest.js';
+import RemoveButton from '../components/RemoveButton.jsx';
+import { useAttempt } from '../hooks/useAttempt.js';
+
+const SPECIALTIES = ['general', 'cardiac', 'trauma', 'stroke', 'maternity'];
+
+const NumberField = ({ label, ...props }) => (
+  <label>{label}<input type="number" step="1" required {...props} /></label>
+);
+
+function PlaceField({ junctions, label }) {
+  return (
+    <label>{label}
+      <select name="place" required defaultValue="">
+        <option value="" disabled>Choose a junction</option>
+        {junctions.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+      </select>
+    </label>
+  );
+}
+
+export default function AdminPage() {
+  const [data, setData] = useState(null);
+  const [done, setDone] = useState('');
+  const { error, attempt } = useAttempt();
+
+  const load = useCallback(async () => {
+    const [ambulances, hospitals, signals, network] = await Promise.all([
+      getAmbulances(), getHospitals(), getSignals(), getNetwork(),
+    ]);
+    setData({ ambulances, hospitals, signals, junctions: network.junctions });
+  }, []);
+  useEffect(() => { attempt(load); }, [attempt, load]);
+
+  /** Sends a change, then loads the lists again so they show what was saved. */
+  async function change(message, request) {
+    setDone('');
+    const worked = await attempt(async () => {
+      await request();
+      await load();
+    });
+    if (worked) setDone(message);
+    return worked;
+  }
+
+  /** Makes a submit handler that reads the form's values by name. */
+  const onSubmit = (message, request, { reset = false } = {}) => async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    if ((await change(message, () => request(values))) && reset) form.reset();
+  };
+
+  if (!data) return <main className="page"><p className="muted" role="status">{error || 'Loading…'}</p></main>;
+  const { ambulances, hospitals, signals, junctions } = data;
+  const placeOf = (values) => junctions.find(({ id }) => id === values.get('place')).position;
+
+  return (
+    <main className="page">
+      <h2>Manage</h2>
+      <p className="muted">Changes apply to the live simulation at once and are saved.</p>
+      {error && <p className="error" role="alert">{error}</p>}
+      <p className="muted" role="status">{done}</p>
+
+      <section>
+        <h3>Ambulances</h3>
+        <ul className="rows">
+          {ambulances.map(({ id, code }) => (
+            <li key={id}>
+              <strong>{code}</strong>
+              <form onSubmit={onSubmit(`${code} moved.`, (values) => moveAmbulance(id, placeOf(values)))}>
+                <PlaceField junctions={junctions} label={`Move ${code} to`} />
+                <button type="submit">Move</button>
+              </form>
+              <RemoveButton label="Retire" onConfirm={() => change(`${code} retired.`, () => removeAmbulance(id))} />
+            </li>
+          ))}
+        </ul>
+        <form
+          className="add-form"
+          onSubmit={onSubmit('Ambulance added.', (values) => addAmbulance({ code: values.get('code').trim().toUpperCase(), position: placeOf(values) }), { reset: true })}
+        >
+          <label>New code<input name="code" placeholder="AMB-7" required /></label>
+          <PlaceField junctions={junctions} label="Starts at" />
+          <button type="submit" className="primary">Add ambulance</button>
+        </form>
+      </section>
+
+      <section>
+        <h3>Hospitals</h3>
+        <p className="muted">Specialties and bed counts are made up for this simulation.</p>
+        <ul className="rows">
+          {hospitals.map(({ id, name, specialties, totalBeds, freeBeds }) => (
+            <li key={id}>
+              <span><strong>{name}</strong><br /><span className="muted">{specialties.join(', ')}</span></span>
+              <form
+                key={`${totalBeds}-${freeBeds}`}
+                onSubmit={onSubmit(`${name} updated.`, (values) => updateHospital(id, {
+                  totalBeds: Number(values.get('totalBeds')), freeBeds: Number(values.get('freeBeds')),
+                }))}
+              >
+                <NumberField label="Total beds" name="totalBeds" min="0" max="500" defaultValue={totalBeds} />
+                <NumberField label="Free beds" name="freeBeds" min="0" max="500" defaultValue={freeBeds} />
+                <button type="submit">Save</button>
+              </form>
+              <RemoveButton label="Close" onConfirm={() => change(`${name} closed.`, () => removeHospital(id))} />
+            </li>
+          ))}
+        </ul>
+        <form
+          className="add-form"
+          onSubmit={onSubmit('Hospital added.', (values) => addHospital({
+            name: values.get('name'), specialties: values.getAll('specialties'),
+            totalBeds: Number(values.get('totalBeds')), position: placeOf(values),
+          }), { reset: true })}
+        >
+          <label>New hospital<input name="name" minLength="3" maxLength="60" required /></label>
+          <PlaceField junctions={junctions} label="Near" />
+          <NumberField label="Beds" name="totalBeds" min="1" max="500" defaultValue="5" />
+          <fieldset>
+            <legend>Specialties</legend>
+            {SPECIALTIES.map((specialty, i) => (
+              <label key={specialty} className="check"><input type="checkbox" name="specialties" value={specialty} defaultChecked={i === 0} />{specialty}</label>
+            ))}
+          </fieldset>
+          <button type="submit" className="primary">Add hospital</button>
+        </form>
+      </section>
+
+      <section>
+        <h3>Signals</h3>
+        <p className="muted">Seconds per phase. The main road is phase 1 and the crossing road is phase 2.</p>
+        <ul className="rows">
+          {signals.map(({ junctionId, name, timings: { green, yellow, allRed } }) => (
+            <li key={junctionId}>
+              <strong>{name}</strong>
+              <form
+                onSubmit={onSubmit(`${name} updated.`, (values) => updateSignal(junctionId, {
+                  green: [Number(values.get('green1')), Number(values.get('green2'))],
+                  yellow: Number(values.get('yellow')), allRed: Number(values.get('allRed')),
+                }))}
+              >
+                <NumberField label="Main green" name="green1" min="10" max="120" defaultValue={green[0]} />
+                <NumberField label="Cross green" name="green2" min="10" max="120" defaultValue={green[1]} />
+                <NumberField label="Yellow" name="yellow" min="3" max="6" defaultValue={yellow} />
+                <NumberField label="All red" name="allRed" min="1" max="5" defaultValue={allRed} />
+                <button type="submit">Save</button>
+              </form>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </main>
+  );
+}

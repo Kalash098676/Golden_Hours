@@ -18,6 +18,9 @@ export function compareUrgency(a, b) {
   return a.severity - b.severity || a.times.created - b.times.created || (a.id < b.id ? -1 : 1);
 }
 
+export const canTreat = (hospitals, emergencyType) =>
+  hospitals.some((hospital) => hospital.specialties.includes(SPECIALTY_FOR_TYPE[emergencyType]));
+
 /** The available ambulance with the lowest road travel time to the patient. */
 export function chooseAmbulance(graph, ambulances, patientNodeId, cost) {
   const available = ambulances.filter((ambulance) => ambulance.status === 'AVAILABLE');

@@ -1,31 +1,57 @@
+import { endSession, getSession } from './session.js';
+
 /** Calls the backend and turns every failure into an Error with a clear message. */
-async function request(path, options) {
+async function request(method, path, body) {
+  const token = getSession()?.token;
   let response;
   try {
-    response = await fetch(`/api${path}`, options);
+    response = await fetch(`/api${path}`, {
+      method,
+      headers: {
+        ...(body !== undefined && { 'Content-Type': 'application/json' }),
+        ...(token && { Authorization: `Bearer ${token}` }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
   } catch {
     throw new Error('Cannot reach the server. Is it running?');
   }
   if (response.status === 204) return null; // success, with nothing to read
-  const body = await response.json().catch(() => null);
+  const answer = await response.json().catch(() => null);
   if (!response.ok) {
-    throw new Error(body?.error?.message ?? `The server is not available (${response.status})`);
+    if (response.status === 401 && token) endSession('Your login has expired. Please log in again.');
+    throw new Error(answer?.error?.message ?? `The server is not available (${response.status})`);
   }
-  return body;
+  return answer;
 }
 
-export const getNetwork = () => request('/network');
-export const getHospitals = () => request('/hospitals');
-export const getFinishedEmergencies = () => request('/emergencies?status=COMPLETED&limit=5');
+const get = (path) => request('GET', path);
 
-export const getSignalDecisions = () => request('/signal-decisions?limit=5');
+export const logIn = (username, password) => request('POST', '/auth/login', { username, password });
 
-const send = (method, path, body) =>
-  request(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+export const getNetwork = () => get('/network');
+export const getFinishedEmergencies = () => get('/emergencies?status=COMPLETED&limit=5');
+export const getSignalDecisions = () => get('/signal-decisions?limit=5');
+export const getTrafficLevels = () => get('/traffic/levels');
+export const createEmergency = (emergency) => request('POST', '/emergencies', emergency);
+export const compareRoutes = (from, to) => request('POST', '/routes/compare', { from, to });
 
-export const updateSimulation = (changes) => send('PATCH', '/simulation', changes);
-export const createEmergency = (emergency) => send('POST', '/emergencies', emergency);
-export const getTrafficLevels = () => request('/traffic/levels');
-export const addCongestion = (area) => send('POST', '/traffic/congestion', area);
-export const removeCongestion = (id) => request(`/traffic/congestion/${id}`, { method: 'DELETE' });
-export const compareRoutes = (from, to) => send('POST', '/routes/compare', { from, to });
+export const updateSimulation = (changes) => request('PATCH', '/simulation', changes);
+export const addCongestion = (area) => request('POST', '/traffic/congestion', area);
+export const removeCongestion = (id) => request('DELETE', `/traffic/congestion/${id}`);
+
+export const startRace = (race) => request('POST', '/races', race);
+export const getRaces = (limit) => get(`/races?limit=${limit}`);
+export const getSummary = () => get('/analytics/summary');
+export const getModel = () => get('/analytics/model');
+
+export const getAmbulances = () => get('/ambulances');
+export const addAmbulance = (ambulance) => request('POST', '/ambulances', ambulance);
+export const moveAmbulance = (id, position) => request('PATCH', `/ambulances/${id}`, { position });
+export const removeAmbulance = (id) => request('DELETE', `/ambulances/${id}`);
+export const getHospitals = () => get('/hospitals');
+export const addHospital = (hospital) => request('POST', '/hospitals', hospital);
+export const updateHospital = (id, changes) => request('PATCH', `/hospitals/${id}`, changes);
+export const removeHospital = (id) => request('DELETE', `/hospitals/${id}`);
+export const getSignals = () => get('/signals');
+export const updateSignal = (id, timings) => request('PATCH', `/signals/${id}`, timings);

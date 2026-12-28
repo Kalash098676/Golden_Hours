@@ -9,7 +9,8 @@ export const DEFAULT_CLOCK = { dayType: 'weekday', startSeconds: 9 * 3600 }; // 
 const DAY_SECONDS = 24 * 3600;
 
 /** Time of day in the simulated city, in seconds after midnight. */
-export const secondsOfDay = ({ clock, simTime }) => (clock.startSeconds + simTime) % DAY_SECONDS;
+export const secondsOfDay = ({ clock, simTime, fixedTraffic }) =>
+  (clock.startSeconds + (fixedTraffic ? 0 : simTime)) % DAY_SECONDS;
 export const hourOfDay = (world) => Math.floor(secondsOfDay(world) / 3600);
 
 /** Starts the given hour now. Simulated time itself never jumps. */

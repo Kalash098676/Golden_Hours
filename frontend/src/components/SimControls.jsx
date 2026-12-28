@@ -6,12 +6,13 @@ export function formatSimTime(seconds) {
   return parts.map((part) => String(part).padStart(2, '0')).join(':');
 }
 
-export default function SimControls({ sim, disabled, onChange }) {
+export default function SimControls({ sim, canAdmin, disabled, onChange }) {
   return (
     <section>
       <h2>Simulated time</h2>
       <p className="clock">{sim ? formatSimTime(sim.simTime) : '--:--:--'}</p>
-      <div className="buttons">
+      {!canAdmin && sim && <p className="muted">{sim.paused ? 'Paused' : `Running at ${sim.speed}x`}</p>}
+      {canAdmin && <div className="buttons">
         <button type="button" disabled={disabled || !sim} onClick={() => onChange({ paused: !sim.paused })}>
           {sim?.paused ? 'Resume' : 'Pause'}
         </button>
@@ -28,7 +29,7 @@ export default function SimControls({ sim, disabled, onChange }) {
             </button>
           ))}
         </div>
-      </div>
+      </div>}
     </section>
   );
 }

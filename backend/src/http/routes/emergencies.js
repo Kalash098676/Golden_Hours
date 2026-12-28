@@ -1,23 +1,19 @@
 import { Router } from 'express';
-import { SEVERITIES, SPECIALTY_FOR_TYPE } from '../../core/dispatch.js';
+import { allow } from '../auth.js';
 import { HttpError } from '../errors.js';
-import { invalidInput, requireNodeNear, requireObject } from '../validate.js';
+import { invalidInput, requireEmergencyDetails, requireNodeNear, requireObject } from '../validate.js';
 
 const MAX_UNFINISHED = 50;
 const STATUSES = ['WAITING', 'TO_PATIENT', 'ON_SCENE', 'TO_HOSPITAL', 'COMPLETED', 'INTERRUPTED'];
 
 export function emergencyRoutes({ graph, runner, emergencies }) {
   const router = Router();
+  router.use(allow('admin', 'dispatcher'));
 
   router.post('/', (req, res) => {
-    const { position, type, severity } = requireObject(req.body, ['position', 'type', 'severity']);
-    if (typeof type !== 'string' || !Object.hasOwn(SPECIALTY_FOR_TYPE, type)) {
-      throw invalidInput(`type must be one of ${Object.keys(SPECIALTY_FOR_TYPE).join(', ')}`);
-    }
-    if (typeof severity !== 'number' || !Object.hasOwn(SEVERITIES, severity)) {
-      throw invalidInput('severity must be 1 (critical), 2 (serious) or 3 (minor)');
-    }
-    const node = requireNodeNear(graph, position, 'position');
+    const body = requireObject(req.body, ['position', 'type', 'severity']);
+    const { type, severity } = requireEmergencyDetails(body);
+    const node = requireNodeNear(graph, body.position, 'position');
     if (runner.getWorld().emergencies.length >= MAX_UNFINISHED) {
       throw new HttpError(409, 'TOO_MANY', `At most ${MAX_UNFINISHED} emergencies can be open at once`);
     }

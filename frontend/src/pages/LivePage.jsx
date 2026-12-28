@@ -10,8 +10,8 @@ import FleetList from '../components/FleetList.jsx';
 import MapForm from '../components/MapForm.jsx';
 import RouteCompare from '../components/RouteCompare.jsx';
 import SimControls from '../components/SimControls.jsx';
-import StatusBadge from '../components/StatusBadge.jsx';
 import TrafficPanel from '../components/TrafficPanel.jsx';
+import { useAttempt } from '../hooks/useAttempt.js';
 import { SEVERITIES, TYPES } from '../labels.js';
 import { createCityMap } from '../map/cityMap.js';
 import { initialState, liveReducer } from '../state/liveState.js';
@@ -39,7 +39,8 @@ function updateMap(map, { type, payload }) {
   else if (type === 'hospital.updated') map.setFreeBeds(payload.id, payload.freeBeds);
 }
 
-export default function LivePage() {
+export default function LivePage({ user, onConnection }) {
+  const canAdmin = user.role === 'admin';
   const mapElement = useRef(null);
   const cityMap = useRef(null);
   const handleMapClick = useRef(null);
@@ -47,7 +48,7 @@ export default function LivePage() {
   const [connection, setConnection] = useState('connecting');
   const [city, setCity] = useState(null);
   const [showRoads, setShowRoads] = useState(false);
-  const [error, setError] = useState('');
+  const { error, setError, attempt } = useAttempt();
   // What a click on the map does: 'emergency' | 'congestion' | 'compare'
   const [mode, setMode] = useState('emergency');
   const [place, setPlace] = useState(null); // the clicked place, while its form is open
@@ -61,17 +62,18 @@ export default function LivePage() {
     const map = createCityMap(mapElement.current, { onClick: (position) => handleMapClick.current(position) });
     cityMap.current = map;
     let active = true;
-    let cityLoaded = false;
+    let networkLoaded = false;
 
     async function loadCity() {
       try {
-        const [network, hospitals] = await Promise.all([getNetwork(), getHospitals()]);
+        // Hospitals can change, but the road network cannot.
+        const [hospitals, network] = await Promise.all([getHospitals(), networkLoaded ? null : getNetwork()]);
         if (!active) return;
-        map.setNetwork(network);
         map.setHospitals(hospitals);
-        cityLoaded = true;
+        if (!network) return;
+        map.setNetwork(network);
+        networkLoaded = true;
         setCity({ nodes: network.nodeCount, edges: network.edgeCount, junctions: network.junctions.length });
-        setError('');
       } catch (loadError) {
         if (active) setError(loadError.message);
       }
@@ -86,24 +88,28 @@ export default function LivePage() {
       }
     }
 
-    const closeSocket = openSocket({
-      onStatus: setConnection,
+    const socket = openSocket({
+      onStatus(status) {
+        setConnection(status);
+        onConnection(status);
+      },
       onMessage(message) {
         updateMap(map, message);
         dispatch(message);
+        // A snapshot arrives after every connection and every fleet change.
         if (message.type !== 'snapshot') return;
         loadHistory();
-        // Also covers the case where the page was opened before the server.
-        if (!cityLoaded) loadCity();
+        loadCity();
       },
     });
 
     return () => {
       active = false;
-      closeSocket();
+      socket.close();
       map.destroy();
+      onConnection(null);
     };
-  }, []);
+  }, [onConnection, setError]);
 
   useEffect(() => { cityMap.current.setPin(place); }, [place]);
   useEffect(() => {
@@ -120,23 +126,11 @@ export default function LivePage() {
       .then((levels) => current && cityMap.current.setTraffic(levels))
       .catch((loadError) => current && setError(loadError.message));
     return () => { current = false; };
-  }, [showTraffic, hour, dayType, live.congestion]);
+  }, [showTraffic, hour, dayType, live.congestion, setError]);
 
   function toggleTraffic(visible) {
     setShowTraffic(visible);
     if (!visible) cityMap.current.setTraffic(null);
-  }
-
-  /** Runs a request and shows any problem. Returns null if it failed. */
-  async function attempt(request) {
-    try {
-      const result = await request();
-      setError('');
-      return result ?? true;
-    } catch (requestError) {
-      setError(requestError.message);
-      return null;
-    }
   }
 
   async function chooseComparePoint(position) {
@@ -176,12 +170,6 @@ export default function LivePage() {
 
   return (
     <div className="layout">
-      <header className="topbar">
-        <h1>GoldenHour</h1>
-        <p>Simulation of Indiranagar, Bengaluru</p>
-        <StatusBadge connection={connection} />
-      </header>
-
       <main className="map-area">
         <div className="map" ref={mapElement} aria-label="Live city map" />
         {place && (
@@ -199,8 +187,9 @@ export default function LivePage() {
 
       <aside className="panel">
         {error && <p className="error" role="alert">{error}</p>}
-        <SimControls sim={live.sim} disabled={offline} onChange={(changes) => attempt(() => updateSimulation(changes))} />
+        <SimControls canAdmin={canAdmin} sim={live.sim} disabled={offline} onChange={(changes) => attempt(() => updateSimulation(changes))} />
         <CorridorPanel
+          canAdmin={canAdmin}
           sim={live.sim}
           decisions={live.decisions}
           disabled={offline}
@@ -210,12 +199,12 @@ export default function LivePage() {
           emergencies={live.emergencies}
           finished={live.finished}
           ambulances={live.ambulances}
-          hospitals={live.hospitals}
           disabled={offline}
           onAdd={() => { changeMode('emergency'); setPlace(cityMap.current.getCenter()); }}
         />
         <FleetList ambulances={live.ambulances} onSelect={(id) => cityMap.current.focusAmbulance(id)} />
         <TrafficPanel
+          canAdmin={canAdmin}
           sim={live.sim}
           congestion={live.congestion}
           disabled={offline}

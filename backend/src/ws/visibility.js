@@ -1,0 +1,37 @@
+// Decides what each user may see. Drivers get only their own ambulance, route
+// and current job. The filter lists what IS allowed, so a new message or field
+// stays hidden from drivers until someone adds it here on purpose.
+
+export function visibleTo(user, message) {
+  if (user.role === 'admin' || user.role === 'dispatcher') return message;
+  if (user.role !== 'driver' || !user.ambulanceId) return null;
+
+  const { type, payload } = message;
+  switch (type) {
+    case 'snapshot':
+      return {
+        type,
+        payload: {
+          ...ownState(user, payload),
+          emergencies: payload.emergencies.filter((emergency) => emergency.ambulanceId === user.ambulanceId),
+          hospitals: [],
+          congestion: [],
+        },
+      };
+    case 'state':
+      return { type, payload: ownState(user, payload) };
+    case 'emergency.updated':
+    case 'route.updated':
+      return payload.ambulanceId === user.ambulanceId ? message : null;
+    default:
+      return null;
+  }
+}
+
+function ownState(user, { tick, simTime, paused, ambulances }) {
+  return {
+    tick, simTime, paused,
+    ambulances: ambulances.filter(({ id }) => id === user.ambulanceId),
+    signals: [],
+  };
+}

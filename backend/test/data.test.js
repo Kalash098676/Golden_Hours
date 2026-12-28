@@ -46,9 +46,9 @@ test('a graph with a missing node or a repeated edge is rejected', () => {
 });
 
 test('bad settings are explained', () => {
-  assert.throws(() => readConfig({}), /MONGODB_URI/);
+  assert.throws(() => readConfig({}), /MONGODB_URI[\s\S]*JWT_SECRET/);
   assert.throws(() => readConfig({ MONGODB_URI: 'mongodb://x', PORT: 'abc', SIM_SPEED: '3' }), /PORT[\s\S]*SIM_SPEED/);
-  assert.equal(readConfig({ MONGODB_URI: 'mongodb://x' }).port, 4000);
+  assert.equal(readConfig({ MONGODB_URI: 'mongodb://x', JWT_SECRET: 's'.repeat(32) }).port, 4000);
 });
 
 test('simulation settings are validated', () => {

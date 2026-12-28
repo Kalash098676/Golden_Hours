@@ -3,8 +3,8 @@ import { locateOnEdge } from '../../core/movement.js';
 
 const LIGHT_DISTANCE_M = 8;
 
-/** Data that describes the city: roads, junctions, hospitals and ambulances. */
-export function cityRoutes({ graph, roads, ambulances, hospitals, runner }) {
+/** Data that describes the city: roads and junctions. */
+export function cityRoutes({ graph, roads }) {
   const router = Router();
 
   // The network never changes while running, so build the response once.
@@ -25,14 +25,6 @@ export function cityRoutes({ graph, roads, ambulances, hospitals, runner }) {
     })),
   };
 
-  router.get('/network', (req, res) => res.json(network));
-  router.get('/ambulances', async (req, res) => res.json(await ambulances.listActive()));
-
-  // Bed counts change during a run, so take them from the live simulation.
-  router.get('/hospitals', async (req, res) => {
-    const live = new Map(runner.getWorld().hospitals.map(({ id, freeBeds }) => [id, freeBeds]));
-    const list = await hospitals.list();
-    res.json(list.map((hospital) => ({ ...hospital, freeBeds: live.get(hospital.id) ?? hospital.freeBeds })));
-  });
+  router.get('/network', (req, res) => res.json(network)); // any logged-in user
   return router;
 }

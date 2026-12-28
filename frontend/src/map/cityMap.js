@@ -35,9 +35,9 @@ const TRAFFIC_STYLES = [
 ];
 const SEVERITY_MARKS = { 1: 'C', 2: 'S', 3: 'M' }; // letters, so colour is not the only sign
 
-export function createCityMap(container, { onClick }) {
+export function createCityMap(container, { onClick, zoom = 15, wheelZoom = true }) {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const map = L.map(container, { center: CENTER, zoom: 15, minZoom: 13, maxZoom: 19 });
+  const map = L.map(container, { center: CENTER, zoom, minZoom: 13, maxZoom: 19, scrollWheelZoom: wheelZoom });
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
@@ -243,9 +243,9 @@ export function createCityMap(container, { onClick }) {
       else roadLayer.remove();
     },
 
-    focusAmbulance(id) {
+    focusAmbulance(id, zoom = 17) {
       const ambulance = ambulances.get(id);
-      if (ambulance) map.setView(ambulance.marker.getLatLng(), 17, { animate: !reducedMotion.matches });
+      if (ambulance) map.setView(ambulance.marker.getLatLng(), zoom, { animate: !reducedMotion.matches });
     },
 
     destroy() {

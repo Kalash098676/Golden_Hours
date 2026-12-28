@@ -20,6 +20,8 @@ export async function connectDb({ mongoUri, mongoDb }) {
 /** Safe to run on every start: MongoDB ignores indexes that already exist. */
 export async function ensureIndexes(db) {
   await Promise.all([
+    db.collection('users').createIndex({ username: 1 }, { unique: true }),
+    db.collection('races').createIndex({ createdAt: -1 }),
     db.collection('ambulances').createIndex({ code: 1 }, { unique: true }),
     db.collection('hospitals').createIndex({ name: 1 }, { unique: true }),
     db.collection('signals').createIndex({ junctionId: 1 }, { unique: true }),

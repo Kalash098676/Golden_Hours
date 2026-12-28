@@ -12,6 +12,7 @@ export function buildSeedData(graph, hospitalList, seed) {
   const hospitals = hospitalList.map(({ name, position, specialties }) => {
     const totalBeds = rng.int(4, 10);
     return {
+      active: true,
       name,
       position,
       nodeId: findNearestNode(graph, position).node.id, // where ambulances arrive

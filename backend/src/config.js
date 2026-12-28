@@ -22,9 +22,14 @@ export function readConfig(env = process.env) {
     problems.push(`SIM_SPEED must be one of ${ALLOWED_SPEEDS.join(', ')}`);
   }
 
+  const jwtSecret = env.JWT_SECRET?.trim() ?? '';
+  if (jwtSecret.length < 32) {
+    problems.push('JWT_SECRET must have at least 32 characters. Run "npm run setup:env" to create one');
+  }
+
   if (problems.length > 0) {
     throw new Error(
-      `Invalid settings:\n- ${problems.join('\n- ')}\nCopy .env.example to .env and fill it in.`,
+      `Invalid settings:\n- ${problems.join('\n- ')}\nSee .env.example for all settings.`,
     );
   }
 
@@ -34,6 +39,7 @@ export function readConfig(env = process.env) {
     host: env.HOST || '127.0.0.1',
     port,
     simSpeed,
+    jwtSecret,
     allowedOrigins: (env.ALLOWED_ORIGINS || 'http://localhost:5173,http://127.0.0.1:5173')
       .split(',')
       .map((origin) => origin.trim())

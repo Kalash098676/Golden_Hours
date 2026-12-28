@@ -1,30 +1,47 @@
 import express from 'express';
+import { authenticate, authRoutes } from './auth.js';
 import { errorHandler, notFound } from './errors.js';
 import { roadShapes } from './roadShapes.js';
+import { analyticsRoutes } from './routes/analytics.js';
 import { cityRoutes } from './routes/city.js';
 import { emergencyRoutes } from './routes/emergencies.js';
+import { fleetRoutes } from './routes/fleet.js';
+import { raceRoutes } from './routes/races.js';
 import { routingRoutes } from './routes/routing.js';
 import { signalRoutes } from './routes/signals.js';
 import { simulationRoutes } from './routes/simulation.js';
 import { trafficRoutes } from './routes/traffic.js';
 
-/** Builds the Express app. Everything it needs is passed in, so it is easy to test. */
-export function createApp({ graph, ambulances, hospitals, emergencies, signals, decisions, runner, recordCongestion, pingDb }) {
-  const roads = roadShapes(graph);
+/**
+ * Builds the Express app. Everything it needs is passed in, so it is easy to test.
+ * @param {object} deps  graph, runner, raceRunner, tokens, recordCongestion, pingDb
+ *   and the repositories: users, ambulances, hospitals, signals, decisions,
+ *   emergencies, races, analytics
+ */
+export function createApp(deps) {
+  const roads = roadShapes(deps.graph);
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '20kb' }));
 
+  // Public: nothing else works without a login.
   app.get('/api/health', async (req, res) => {
-    const dbOk = await pingDb().then(() => true, () => false);
+    const dbOk = await deps.pingDb().then(() => true, () => false);
     res.status(dbOk ? 200 : 503).json({ server: 'ok', database: dbOk ? 'ok' : 'unavailable' });
   });
-  app.use('/api/simulation', simulationRoutes(runner));
-  app.use('/api/emergencies', emergencyRoutes({ graph, runner, emergencies }));
-  app.use('/api/routes', routingRoutes({ graph, runner }));
-  app.use('/api/traffic', trafficRoutes({ graph, roads, runner, recordCongestion }));
-  app.use('/api', signalRoutes({ signals, decisions, runner }));
-  app.use('/api', cityRoutes({ graph, roads, ambulances, hospitals, runner }));
+  app.use('/api/auth', authRoutes(deps));
+
+  // Every route below needs a valid token. Each one then checks the role.
+  app.use('/api', authenticate(deps.tokens));
+  app.use('/api/simulation', simulationRoutes(deps.runner));
+  app.use('/api/emergencies', emergencyRoutes(deps));
+  app.use('/api/routes', routingRoutes(deps));
+  app.use('/api/traffic', trafficRoutes({ ...deps, roads }));
+  app.use('/api/races', raceRoutes(deps));
+  app.use('/api/analytics', analyticsRoutes(deps));
+  app.use('/api', signalRoutes(deps));
+  app.use('/api', fleetRoutes(deps));
+  app.use('/api', cityRoutes({ ...deps, roads }));
 
   app.use(notFound);
   app.use(errorHandler);

@@ -1,0 +1,170 @@
+// Starts the real HTTP and WebSocket servers with fake storage, and checks
+// what each role can do.
+
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { after, before, test } from 'node:test';
+import WebSocket from 'ws';
+import { hashPassword } from '../src/auth/passwords.js';
+import { createTokens } from '../src/auth/tokens.js';
+import { createWorld } from '../src/core/engine.js';
+import { createApp } from '../src/http/app.js';
+import { createSimRunner } from '../src/sim/simRunner.js';
+import { createHub, NOT_LOGGED_IN } from '../src/ws/hub.js';
+import { eventMessage, snapshotMessage, stateMessage } from '../src/ws/messages.js';
+import { squareGraph } from './helpers.js';
+
+const ORIGIN = 'http://localhost:5173';
+const graph = squareGraph();
+const tokens = createTokens('x'.repeat(40));
+const ID = 'a'.repeat(24);
+let server;
+let hub;
+let runner;
+let base;
+
+before(async () => {
+  const world = createWorld(graph, {
+    ambulances: [{ id: 'amb1', code: 'AMB-1', nodeId: 'a' }, { id: 'amb2', code: 'AMB-2', nodeId: 'c' }],
+    hospitals: [{ id: 'h1', name: 'Hospital', nodeId: 'd', specialties: ['general'], totalBeds: 9, freeBeds: 9 }],
+  });
+  runner = createSimRunner({
+    graph, world,
+    onState: (current) => hub.broadcast(stateMessage(graph, current, runner.getSettings())),
+    onEvents: (events) => events.forEach((event) => hub.broadcast(eventMessage(graph, event))),
+    onError: assert.fail,
+  });
+  const passwordHash = await hashPassword('right-password');
+  const empty = async () => [];
+  const app = createApp({
+    graph, runner, tokens,
+    raceRunner: { canStart: () => false, get: () => undefined },
+    recordCongestion: () => {},
+    pingDb: async () => {},
+    users: { findByUsername: async (username) => (username === 'sam' ? { id: 'u', username, role: 'dispatcher', passwordHash } : null) },
+    ambulances: { listActive: empty, create: async () => null, update: async () => ({}) },
+    hospitals: { listActive: empty, create: async () => null, update: async () => ({}) },
+    signals: { list: empty, setTimings: async () => null },
+    decisions: { listRecent: empty },
+    emergencies: { newId: () => ID, listRecent: empty, findById: async () => null },
+    races: { listRecent: empty, findById: async () => null },
+    analytics: { tripSummary: async () => ({}), raceSummary: async () => ({}), latestModel: async () => ({}) },
+  });
+  server = createServer(app);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  hub = createHub({
+    server, allowedOrigins: [ORIGIN], verifyToken: tokens.verify, authTimeoutMs: 100,
+    getSnapshot: () => snapshotMessage(graph, runner.getWorld(), runner.getSettings()),
+    getRaceMessages: () => [{ type: 'race.state', payload: {} }],
+  });
+  base = `127.0.0.1:${server.address().port}`;
+});
+
+after(() => {
+  hub.close();
+  server.close();
+  server.closeAllConnections();
+});
+
+const tokenFor = (role, ambulanceId) => tokens.sign({ id: role, username: role, role, ambulanceId });
+const request = (method, path, token, body) => fetch(`http://${base}/api${path}`, {
+  method,
+  headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) },
+  body: body && JSON.stringify(body),
+});
+
+const STAFF = ['admin', 'dispatcher'];
+const ROUTES = [
+  ['GET', '/auth/me', ['admin', 'dispatcher', 'driver']],
+  ['GET', '/network', ['admin', 'dispatcher', 'driver']],
+  ['GET', '/ambulances', STAFF], ['POST', '/ambulances', ['admin']],
+  ['PATCH', `/ambulances/${ID}`, ['admin']], ['DELETE', `/ambulances/${ID}`, ['admin']],
+  ['GET', '/hospitals', STAFF], ['POST', '/hospitals', ['admin']],
+  ['PATCH', `/hospitals/${ID}`, ['admin']], ['DELETE', `/hospitals/${ID}`, ['admin']],
+  ['GET', '/signals', STAFF], ['PATCH', '/signals/J1', ['admin']], ['GET', '/signal-decisions', STAFF],
+  ['GET', '/emergencies', STAFF], ['POST', '/emergencies', STAFF], ['GET', `/emergencies/${ID}`, STAFF],
+  ['POST', '/routes/compare', STAFF], ['PATCH', '/simulation', ['admin']],
+  ['GET', '/traffic/levels', STAFF], ['GET', '/traffic/congestion', STAFF],
+  ['POST', '/traffic/congestion', ['admin']], ['DELETE', '/traffic/congestion/x', ['admin']],
+  ['GET', '/races', STAFF], ['POST', '/races', STAFF], ['GET', '/races/x', STAFF],
+  ['GET', '/analytics/summary', STAFF], ['GET', '/analytics/model', STAFF],
+];
+
+test('every route checks the role, and nothing works without a login', async () => {
+  for (const [method, path, allowed] of ROUTES) {
+    const body = method === 'GET' || method === 'DELETE' ? undefined : {};
+    assert.equal((await request(method, path, null, body)).status, 401, `${method} ${path} without login`);
+    for (const role of ['admin', 'dispatcher', 'driver']) {
+      const { status } = await request(method, path, tokenFor(role, 'amb1'), body);
+      const message = `${method} ${path} as ${role} gave ${status}`;
+      if (allowed.includes(role)) assert.ok(status !== 401 && status !== 403 && status !== 500, message);
+      else assert.equal(status, 403, message);
+    }
+  }
+});
+
+test('login works, and failures do not say what was wrong', async () => {
+  const login = (username, password) => request('POST', '/auth/login', null, { username, password });
+  const good = await login(' SAM ', 'right-password');
+  const { token, user } = await good.json();
+  assert.deepEqual(user, { username: 'sam', role: 'dispatcher', ambulanceId: null });
+  assert.equal((await request('GET', '/emergencies', token)).status, 200);
+  const [wrongPassword, wrongUser] = await Promise.all([login('sam', 'nope'), login('nobody', 'nope')]);
+  assert.equal(wrongPassword.status, 401);
+  assert.deepEqual(await wrongPassword.json(), await wrongUser.json());
+  assert.equal((await login({ $ne: null }, { $ne: null })).status, 400);
+});
+
+test('repeated wrong passwords are blocked', async () => {
+  const statuses = [];
+  for (let i = 0; i < 11; i++) {
+    statuses.push((await request('POST', '/auth/login', null, { username: 'target', password: 'guess' })).status);
+  }
+  assert.deepEqual(statuses, [...Array(10).fill(401), 429]);
+});
+
+/** Connects and collects messages. first: what to send after opening. */
+function connect(first, origin = ORIGIN) {
+  const socket = new WebSocket(`ws://${base}/ws`, { origin });
+  const messages = [];
+  socket.on('message', (data) => messages.push(JSON.parse(data)));
+  if (first) socket.on('open', () => socket.send(typeof first === 'string' ? first : JSON.stringify(first)));
+  const closed = new Promise((resolve) => socket.on('close', resolve));
+  socket.on('error', () => {});
+  return { socket, messages, closed };
+}
+const auth = (token) => ({ type: 'auth', payload: { token } });
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+test('sockets are closed without a valid login', async () => {
+  const attempts = [
+    connect(null), connect('not json'), connect(auth('fake')), connect({ type: 'race.subscribe', payload: { raceId: 'x' } }),
+  ];
+  for (const { closed, messages } of attempts) {
+    assert.equal(await closed, NOT_LOGGED_IN);
+    assert.equal(messages.length, 0);
+  }
+  assert.equal(await connect(auth(tokenFor('admin')), 'http://evil.example').closed, 1006); // wrong website
+});
+
+test('a driver receives only their own ambulance, route and job', async () => {
+  const staff = connect(auth(tokenFor('dispatcher')));
+  const driver = connect(auth(tokenFor('driver', 'amb1')));
+  const other = connect(auth(tokenFor('driver', 'amb2')));
+  await pause(80);
+  runner.createEmergency({ id: 'job1', type: 'other', severity: 1, nodeId: 'a' }); // amb1 is already there
+  for (let i = 0; i < 8; i++) runner.step(100);
+  driver.socket.send(JSON.stringify({ type: 'race.subscribe', payload: { raceId: 'x' } }));
+  await pause(80);
+
+  const types = (client) => new Set(client.messages.map((message) => message.type));
+  assert.ok(types(staff).has('hospital.updated'));
+  assert.deepEqual(types(driver), new Set(['auth.ok', 'snapshot', 'emergency.updated', 'route.updated', 'state', 'error']));
+  assert.ok(!types(other).has('emergency.updated'));
+
+  const driverText = JSON.stringify(driver.messages);
+  assert.ok(driverText.includes('job1') && driverText.includes('amb1'));
+  assert.ok(!driverText.includes('amb2') && !driverText.includes('AMB-2'));
+  assert.ok(!JSON.stringify(other.messages).includes('job1'));
+  for (const { socket } of [staff, driver, other]) socket.close();
+});

@@ -1,5 +1,6 @@
 // Small input checks shared by the routes.
 
+import { SEVERITIES, SPECIALTY_FOR_TYPE } from '../core/dispatch.js';
 import { findNearestNode } from '../core/routing/graph.js';
 import { HttpError } from './errors.js';
 
@@ -22,6 +23,17 @@ export function requireWholeNumber(value, field, { min, max }) {
     throw invalidInput(`${field} must be a whole number from ${min} to ${max}`);
   }
   return value;
+}
+
+/** Checks the type and severity of a new emergency or race. */
+export function requireEmergencyDetails({ type, severity }) {
+  if (typeof type !== 'string' || !Object.hasOwn(SPECIALTY_FOR_TYPE, type)) {
+    throw invalidInput(`type must be one of ${Object.keys(SPECIALTY_FOR_TYPE).join(', ')}`);
+  }
+  if (typeof severity !== 'number' || !Object.hasOwn(SEVERITIES, severity)) {
+    throw invalidInput('severity must be 1 (critical), 2 (serious) or 3 (minor)');
+  }
+  return { type, severity };
 }
 
 /** Turns a clicked [latitude, longitude] into the nearest road node. */

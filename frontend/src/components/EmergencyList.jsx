@@ -1,6 +1,6 @@
 import { formatDuration, SEVERITIES, STATUSES, TYPES } from '../labels.js';
 
-export default function EmergencyList({ emergencies, finished, ambulances, hospitals, onAdd, disabled }) {
+export default function EmergencyList({ emergencies, finished, ambulances, onAdd, disabled }) {
   const codeOf = (id) => ambulances.find((ambulance) => ambulance.id === id)?.code;
 
   return (
@@ -8,7 +8,7 @@ export default function EmergencyList({ emergencies, finished, ambulances, hospi
       <h2>Emergencies</h2>
       {emergencies.length === 0 && <p className="muted">None open. Click the map to add one.</p>}
       <ul className="cards">
-        {emergencies.map(({ id, type, severity, status, ambulanceId, hospitalId, reroutes }) => (
+        {emergencies.map(({ id, type, severity, status, ambulanceId, hospitalName, reroutes }) => (
           <li key={id}>
             <span className="card-title">
               <strong>{TYPES[type]}</strong>
@@ -16,7 +16,7 @@ export default function EmergencyList({ emergencies, finished, ambulances, hospi
             </span>
             <span>{ambulanceId ? `${codeOf(ambulanceId)}: ${STATUSES[status]}` : STATUSES[status]}</span>
             {ambulanceId && (
-              <span className="muted">{hospitals[hospitalId]?.name ?? 'Waiting for a suitable hospital bed'}</span>
+              <span className="muted">{hospitalName ?? 'Waiting for a suitable hospital bed'}</span>
             )}
             {reroutes.length > 0 && (
               <span className="muted">

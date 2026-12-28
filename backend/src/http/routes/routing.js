@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { pathGeometry } from '../../core/routing/graph.js';
 import { astar, dijkstra } from '../../core/routing/search.js';
 import { travelTimesNow } from '../../core/traffic/travelTimes.js';
+import { allow } from '../auth.js';
 import { requireNodeNear, requireObject } from '../validate.js';
 
 const RUNS = 11;
@@ -21,7 +22,7 @@ function measure(search, ...args) {
 
 export function routingRoutes({ graph, runner }) {
   const router = Router();
-  router.post('/compare', (req, res) => {
+  router.post('/compare', allow('admin', 'dispatcher'), (req, res) => {
     const { from, to } = requireObject(req.body, ['from', 'to']);
     const start = requireNodeNear(graph, from, 'from');
     const goal = requireNodeNear(graph, to, 'to');
