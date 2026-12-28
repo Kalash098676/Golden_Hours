@@ -5,7 +5,7 @@ import { findNearestNode } from './routing/graph.js';
 
 export const AMBULANCE_COUNT = 6;
 
-export function buildSeedData(graph, hospitalList, patrolEdgeIds, seed) {
+export function buildSeedData(graph, hospitalList, seed) {
   const rng = createRng(seed);
 
   const hospitals = hospitalList.map(({ name, position, specialties }) => {
@@ -30,7 +30,7 @@ export function buildSeedData(graph, hospitalList, patrolEdgeIds, seed) {
   ];
   const ambulances = Array.from({ length: AMBULANCE_COUNT }, (_, i) => ({
     code: `AMB-${i + 1}`,
-    homeNodeId: i === 0 ? graph.edges.get(patrolEdgeIds[0]).from : rng.pick(mainRoadNodes),
+    homeNodeId: rng.pick(mainRoadNodes),
     active: true,
   }));
 

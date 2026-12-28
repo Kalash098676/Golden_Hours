@@ -1,0 +1,46 @@
+import { formatDuration, SEVERITIES, STATUSES, TYPES } from '../labels.js';
+
+export default function EmergencyList({ emergencies, finished, ambulances, hospitals, onAdd, disabled }) {
+  const codeOf = (id) => ambulances.find((ambulance) => ambulance.id === id)?.code;
+
+  return (
+    <section>
+      <h2>Emergencies</h2>
+      {emergencies.length === 0 && <p className="muted">None open. Click the map to add one.</p>}
+      <ul className="cards">
+        {emergencies.map(({ id, type, severity, status, ambulanceId, hospitalId }) => (
+          <li key={id}>
+            <span className="card-title">
+              <strong>{TYPES[type]}</strong>
+              <span className={`severity severity-${severity}`}>{SEVERITIES[severity]}</span>
+            </span>
+            <span>{ambulanceId ? `${codeOf(ambulanceId)}: ${STATUSES[status]}` : STATUSES[status]}</span>
+            {ambulanceId && (
+              <span className="muted">{hospitals[hospitalId]?.name ?? 'Waiting for a suitable hospital bed'}</span>
+            )}
+          </li>
+        ))}
+      </ul>
+      <div className="buttons spaced">
+        <button type="button" onClick={onAdd} disabled={disabled}>Add at map centre</button>
+      </div>
+
+      {finished.length > 0 && (
+        <>
+          <h2>Recently completed</h2>
+          <ul className="cards">
+            {finished.map(({ id, type, times }) => (
+              <li key={id}>
+                <strong>{TYPES[type]}</strong>
+                <span className="muted">
+                  Reached in {formatDuration(times.atPatient - times.created)}, total{' '}
+                  {formatDuration(times.atHospital - times.created)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}

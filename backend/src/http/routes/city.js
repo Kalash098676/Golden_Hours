@@ -1,7 +1,7 @@
 import { Router } from 'express';
 
 /** Data that describes the city: roads, signals, hospitals and ambulances. */
-export function cityRoutes({ graph, ambulances, hospitals }) {
+export function cityRoutes({ graph, ambulances, hospitals, runner }) {
   const router = Router();
 
   // The network never changes while running, so build the response once.
@@ -17,7 +17,13 @@ export function cityRoutes({ graph, ambulances, hospitals }) {
 
   router.get('/network', (req, res) => res.json(network));
   router.get('/ambulances', async (req, res) => res.json(await ambulances.listActive()));
-  router.get('/hospitals', async (req, res) => res.json(await hospitals.list()));
+
+  // Bed counts change during a run, so take them from the live simulation.
+  router.get('/hospitals', async (req, res) => {
+    const live = new Map(runner.getWorld().hospitals.map(({ id, freeBeds }) => [id, freeBeds]));
+    const list = await hospitals.list();
+    res.json(list.map((hospital) => ({ ...hospital, freeBeds: live.get(hospital.id) ?? hospital.freeBeds })));
+  });
   return router;
 }
 

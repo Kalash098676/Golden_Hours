@@ -1,48 +1,57 @@
 // Starts everything: settings, graph, database, simulation, HTTP and WebSocket.
 
+import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readConfig } from './config.js';
 import { createWorld } from './core/engine.js';
 import { connectDb, ensureIndexes } from './db/connect.js';
 import { createAmbulanceRepository } from './db/repositories/ambulances.js';
+import { createEmergencyRepository } from './db/repositories/emergencies.js';
 import { createHospitalRepository } from './db/repositories/hospitals.js';
 import { createApp } from './http/app.js';
-import { loadGraph, readDataFile } from './loadGraph.js';
+import { loadGraph } from './loadGraph.js';
+import { createRecorder } from './sim/recorder.js';
 import { createSimRunner } from './sim/simRunner.js';
 import { createHub } from './ws/hub.js';
-import { snapshotMessage, stateMessage } from './ws/messages.js';
+import { eventMessage, snapshotMessage, stateMessage } from './ws/messages.js';
 
 async function main() {
   const config = readConfig();
-  const [graph, patrol] = await Promise.all([loadGraph(), readDataFile('patrolPath.json')]);
+  const graph = await loadGraph();
   const { client, db } = await connectDb(config);
   await ensureIndexes(db);
 
   const ambulances = createAmbulanceRepository(db);
   const hospitals = createHospitalRepository(db);
-  const fleet = await ambulances.listActive();
-  if (fleet.length === 0) {
+  const emergencies = createEmergencyRepository(db);
+  const [fleet, hospitalList] = await Promise.all([ambulances.listActive(), hospitals.list()]);
+  if (fleet.length === 0 || hospitalList.length === 0) {
     await client.close();
-    throw new Error('The database has no ambulances. Run "npm run seed" first.');
+    throw new Error('The database has no ambulances or hospitals. Run "npm run seed" first.');
   }
 
-  // Phase 1: the first ambulance drives the patrol loop, the others are parked.
-  const world = createWorld(
-    graph,
-    fleet.map(({ id, code, homeNodeId }, i) => ({
-      id,
-      code,
-      nodeId: homeNodeId,
-      patrolEdgeIds: i === 0 ? patrol.edgeIds : null,
-    })),
-  );
+  const interrupted = await emergencies.interruptUnfinished();
+  if (interrupted > 0) console.log(`Marked ${interrupted} unfinished emergencies as INTERRUPTED.`);
+
+  const runId = randomUUID(); // tells apart the emergencies of each server run
+  const recorder = createRecorder({ save: (emergency) => emergencies.save(emergency, runId) });
+  const world = createWorld(graph, {
+    ambulances: fleet.map(({ id, code, homeNodeId }) => ({ id, code, nodeId: homeNodeId })),
+    hospitals: hospitalList,
+  });
 
   let hub;
   const runner = createSimRunner({
     graph,
     world,
     speed: config.simSpeed,
-    onState: (current) => hub.broadcast(stateMessage(current, runner.getSettings())),
+    onState: (current) => hub.broadcast(stateMessage(graph, current, runner.getSettings())),
+    onEvents: (events) => {
+      for (const event of events) {
+        hub.broadcast(eventMessage(graph, event));
+        if (event.type === 'EMERGENCY_UPDATED') recorder.record(event.emergency);
+      }
+    },
     onError: (error) => {
       console.error('The simulation stopped:', error);
       shutdown(1);
@@ -53,6 +62,7 @@ async function main() {
     graph,
     ambulances,
     hospitals,
+    emergencies,
     runner,
     pingDb: () => db.command({ ping: 1 }, { timeoutMS: 2000 }),
   });
@@ -65,6 +75,7 @@ async function main() {
     runner.stop();
     hub?.close();
     server.close();
+    await recorder.stop();
     await client.close();
     process.exit(exitCode);
   }

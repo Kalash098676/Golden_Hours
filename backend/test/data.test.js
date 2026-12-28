@@ -3,29 +3,25 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readConfig } from '../src/config.js';
 import { createRng } from '../src/core/rng.js';
-import { assertConnectedPath, createGraph } from '../src/core/routing/graph.js';
+import { createGraph } from '../src/core/routing/graph.js';
 import { largestConnectedPart } from '../src/core/routing/buildGraph.js';
 import { buildSeedData } from '../src/core/seedData.js';
 import { parseSettings } from '../src/http/routes/simulation.js';
+import { requireNodeNear } from '../src/http/validate.js';
 import { loadGraph, readDataFile } from '../src/loadGraph.js';
 import { squareData } from './helpers.js';
 
 const graph = await loadGraph();
-const patrol = await readDataFile('patrolPath.json');
 const { hospitals } = await readDataFile('hospitals.json');
 
 test('every place in the saved graph can reach every other', () => {
   assert.equal(largestConnectedPart([...graph.edges.values()]).size, graph.nodes.size);
 });
 
-test('the patrol path fits the saved graph', () => {
-  assertConnectedPath(graph, patrol.edgeIds, { closed: true });
-});
-
 test('the seed is repeatable and valid', () => {
-  const data = buildSeedData(graph, hospitals, patrol.edgeIds, 42);
-  assert.deepEqual(data, buildSeedData(graph, hospitals, patrol.edgeIds, 42));
-  assert.notDeepEqual(data, buildSeedData(graph, hospitals, patrol.edgeIds, 43));
+  const data = buildSeedData(graph, hospitals, 42);
+  assert.deepEqual(data, buildSeedData(graph, hospitals, 42));
+  assert.notDeepEqual(data, buildSeedData(graph, hospitals, 43));
   assert.equal(data.ambulances.length, 6);
   assert.ok(data.ambulances.every((a) => graph.nodes.has(a.homeNodeId)));
   assert.ok(data.hospitals.every((h) => h.freeBeds >= 2 && h.freeBeds <= h.totalBeds));
@@ -59,5 +55,13 @@ test('simulation settings are validated', () => {
   assert.deepEqual(parseSettings({ speed: 5 }), { paused: undefined, speed: 5 });
   for (const bad of [undefined, null, [], {}, { speed: 3 }, { speed: '5' }, { paused: 1 }, { speed: 5, x: 1 }]) {
     assert.throws(() => parseSettings(bad), { status: 400 });
+  }
+});
+
+test('clicked points snap to a road, and far or broken points are rejected', () => {
+  assert.ok(graph.nodes.has(requireNodeNear(graph, [12.9784, 77.6408], 'position').id));
+  assert.throws(() => requireNodeNear(graph, [13.5, 77.6], 'position'), { code: 'OUTSIDE_AREA' });
+  for (const bad of [undefined, 'x', [1], [NaN, 2], ['1', '2'], [95, 0]]) {
+    assert.throws(() => requireNodeNear(graph, bad, 'position'), { code: 'INVALID_INPUT' });
   }
 });

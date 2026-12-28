@@ -1,18 +1,13 @@
 import { Router } from 'express';
 import { ALLOWED_SPEEDS } from '../../config.js';
-import { HttpError } from '../errors.js';
+import { invalidInput, requireObject } from '../validate.js';
 
 export function parseSettings(body) {
-  const invalid = (message) => new HttpError(400, 'INVALID_INPUT', message);
-  if (body === null || typeof body !== 'object' || Array.isArray(body)) {
-    throw invalid('Send a JSON object');
-  }
-  const { paused, speed, ...unknown } = body;
-  if (Object.keys(unknown).length > 0) throw invalid(`Unknown field: ${Object.keys(unknown)[0]}`);
-  if (paused === undefined && speed === undefined) throw invalid('Send paused, speed or both');
-  if (paused !== undefined && typeof paused !== 'boolean') throw invalid('paused must be true or false');
+  const { paused, speed } = requireObject(body, ['paused', 'speed']);
+  if (paused === undefined && speed === undefined) throw invalidInput('Send paused, speed or both');
+  if (paused !== undefined && typeof paused !== 'boolean') throw invalidInput('paused must be true or false');
   if (speed !== undefined && !ALLOWED_SPEEDS.includes(speed)) {
-    throw invalid(`speed must be one of ${ALLOWED_SPEEDS.join(', ')}`);
+    throw invalidInput(`speed must be one of ${ALLOWED_SPEEDS.join(', ')}`);
   }
   return { paused, speed };
 }

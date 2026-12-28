@@ -39,6 +39,16 @@ export function advanceAlongRoute(graph, route, dt) {
   }
 }
 
+/** Driving time left on a route, in seconds. */
+export function secondsRemaining(graph, { edgeIds, edgeIndex, offset }) {
+  let seconds = 0;
+  for (let i = edgeIndex; i < edgeIds.length; i++) {
+    const edge = graph.edges.get(edgeIds[i]);
+    seconds += (edge.length - (i === edgeIndex ? offset : 0)) / edge.speedMps;
+  }
+  return seconds;
+}
+
 /** Map position and compass heading for a distance along an edge. */
 export function locateOnEdge(edge, offset) {
   const { geometry, cumulative } = edge;

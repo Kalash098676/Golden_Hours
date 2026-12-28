@@ -1,35 +1,56 @@
-import { useEffect, useRef, useState } from 'react';
-import { getHospitals, getNetwork, updateSimulation } from '../api/rest.js';
+import { useEffect, useReducer, useRef, useState } from 'react';
+import {
+  compareRoutes, createEmergency, getFinishedEmergencies, getHospitals, getNetwork, updateSimulation,
+} from '../api/rest.js';
 import { openSocket } from '../api/socket.js';
+import EmergencyForm from '../components/EmergencyForm.jsx';
+import EmergencyList from '../components/EmergencyList.jsx';
 import FleetList from '../components/FleetList.jsx';
+import RouteCompare from '../components/RouteCompare.jsx';
 import SimControls from '../components/SimControls.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import { createCityMap } from '../map/cityMap.js';
+import { initialState, liveReducer } from '../state/liveState.js';
+
+/** Passes a server message to the map. React state is updated separately. */
+function updateMap(map, { type, payload }) {
+  if (type === 'snapshot') map.applySnapshot(payload);
+  else if (type === 'state') map.applyState(payload.ambulances);
+  else if (type === 'route.updated') map.setRoute(payload.ambulanceId, payload.route);
+  else if (type === 'emergency.updated') map.setEmergency(payload);
+  else if (type === 'hospital.updated') map.setFreeBeds(payload.id, payload.freeBeds);
+}
 
 export default function LivePage() {
   const mapElement = useRef(null);
   const cityMap = useRef(null);
+  const handleMapClick = useRef(null);
+  const [live, dispatch] = useReducer(liveReducer, initialState);
   const [connection, setConnection] = useState('connecting');
-  const [sim, setSim] = useState(null);
-  const [codes, setCodes] = useState({});
   const [city, setCity] = useState(null);
   const [showRoads, setShowRoads] = useState(false);
   const [error, setError] = useState('');
+  const [place, setPlace] = useState(null); // where the new emergency will be
+  const [comparePoints, setComparePoints] = useState(null); // null when the tool is off
+  const [comparison, setComparison] = useState(null);
+  const offline = connection !== 'live' || !live.sim;
 
   useEffect(() => {
-    const map = createCityMap(mapElement.current);
+    // The map is created once, so its click handler looks up the latest function.
+    const map = createCityMap(mapElement.current, { onClick: (position) => handleMapClick.current(position) });
     cityMap.current = map;
     let active = true;
     let cityLoaded = false;
 
     async function loadCity() {
       try {
-        const [network, hospitals] = await Promise.all([getNetwork(), getHospitals()]);
+        const [network, hospitals, finished] = await Promise.all([getNetwork(), getHospitals(), getFinishedEmergencies()]);
         if (!active) return;
         map.setNetwork(network);
         map.setHospitals(hospitals);
+        dispatch({ type: 'history.loaded', payload: finished });
         cityLoaded = true;
-        setCity({ nodes: network.nodeCount, edges: network.edgeCount, signals: network.signals.length, hospitals: hospitals.length });
+        setCity({ nodes: network.nodeCount, edges: network.edgeCount, signals: network.signals.length });
         setError('');
       } catch (loadError) {
         if (active) setError(loadError.message);
@@ -38,17 +59,11 @@ export default function LivePage() {
 
     const closeSocket = openSocket({
       onStatus: setConnection,
-      onMessage({ type, payload }) {
-        if (type === 'snapshot') {
-          map.applySnapshot(payload.ambulances);
-          setCodes(Object.fromEntries(payload.ambulances.map(({ id, code }) => [id, code])));
-          setSim(payload);
-          // Also covers the case where the page was opened before the server.
-          if (!cityLoaded) loadCity();
-        } else if (type === 'state') {
-          map.applyState(payload.ambulances);
-          setSim(payload);
-        }
+      onMessage(message) {
+        updateMap(map, message);
+        dispatch(message);
+        // Also covers the case where the page was opened before the server.
+        if (message.type === 'snapshot' && !cityLoaded) loadCity();
       },
     });
 
@@ -59,13 +74,49 @@ export default function LivePage() {
     };
   }, []);
 
-  async function changeSimulation(changes) {
+  useEffect(() => { cityMap.current.setPin(place); }, [place]);
+  useEffect(() => {
+    cityMap.current.setComparison(comparePoints ?? [], comparison?.path);
+  }, [comparePoints, comparison]);
+
+  /** Runs a request and shows any problem. Returns null if it failed. */
+  async function attempt(request) {
     try {
-      await updateSimulation(changes); // the new value comes back over the socket
+      const result = await request();
       setError('');
-    } catch (changeError) {
-      setError(changeError.message);
+      return result ?? true;
+    } catch (requestError) {
+      setError(requestError.message);
+      return null;
     }
+  }
+
+  async function chooseComparePoint(position) {
+    if (comparePoints.length === 2) return;
+    const points = [...comparePoints, position];
+    setComparePoints(points);
+    if (points.length < 2) return;
+    const result = await attempt(() => compareRoutes(...points));
+    if (result) setComparison(result);
+    else setComparePoints([]); // let the user choose again
+  }
+
+  useEffect(() => {
+    handleMapClick.current = (position) => {
+      if (comparePoints) chooseComparePoint(position);
+      else setPlace(position);
+    };
+  });
+
+  function setCompareMode(on) {
+    setPlace(null);
+    setComparison(null);
+    setComparePoints(on ? [] : null);
+  }
+
+  async function submitEmergency(details) {
+    // The new emergency comes back over the socket, like for every other client.
+    if (await attempt(() => createEmergency({ ...details, position: place }))) setPlace(null);
   }
 
   function toggleRoads(event) {
@@ -81,12 +132,30 @@ export default function LivePage() {
         <StatusBadge connection={connection} />
       </header>
 
-      <main className="map" ref={mapElement} aria-label="Live city map" />
+      <main className="map-area">
+        <div className="map" ref={mapElement} aria-label="Live city map" />
+        {place && <EmergencyForm disabled={offline} onSubmit={submitEmergency} onCancel={() => setPlace(null)} />}
+      </main>
 
       <aside className="panel">
         {error && <p className="error" role="alert">{error}</p>}
-        <SimControls sim={sim} disabled={connection !== 'live'} onChange={changeSimulation} />
-        <FleetList ambulances={sim?.ambulances ?? []} codes={codes} onSelect={(id) => cityMap.current.focusAmbulance(id)} />
+        <SimControls sim={live.sim} disabled={offline} onChange={(changes) => attempt(() => updateSimulation(changes))} />
+        <EmergencyList
+          emergencies={live.emergencies}
+          finished={live.finished}
+          ambulances={live.ambulances}
+          hospitals={live.hospitals}
+          disabled={offline}
+          onAdd={() => { setCompareMode(false); setPlace(cityMap.current.getCenter()); }}
+        />
+        <FleetList ambulances={live.ambulances} onSelect={(id) => cityMap.current.focusAmbulance(id)} />
+        <RouteCompare
+          points={comparePoints}
+          result={comparison}
+          disabled={offline}
+          onStart={() => setCompareMode(true)}
+          onStop={() => setCompareMode(false)}
+        />
 
         <section>
           <h2>Road network</h2>
@@ -95,7 +164,6 @@ export default function LivePage() {
               <dt>Nodes</dt><dd>{city.nodes.toLocaleString()}</dd>
               <dt>Directed edges</dt><dd>{city.edges.toLocaleString()}</dd>
               <dt>Signal points</dt><dd>{city.signals}</dd>
-              <dt>Hospitals</dt><dd>{city.hospitals}</dd>
             </dl>
           ) : (
             <p className="muted">Loading…</p>

@@ -1,13 +1,13 @@
 // Connects the pure engine to real time: decides how many ticks to run and
 // when to broadcast. The engine itself knows nothing about clocks.
 
-import { TICK_SECONDS, tick } from '../core/engine.js';
+import { createEmergency, TICK_SECONDS, tick } from '../core/engine.js';
 
 const LOOP_MS = 50;
 const BROADCAST_MS = 200; // 5 updates per second
 const MAX_CATCH_UP_SECONDS = 0.5;
 
-export function createSimRunner({ graph, world, speed = 1, onState, onError }) {
+export function createSimRunner({ graph, world, speed = 1, onState, onEvents, onError }) {
   let currentWorld = world;
   let paused = false;
   let timer = null;
@@ -23,7 +23,9 @@ export function createSimRunner({ graph, world, speed = 1, onState, onError }) {
       unspentSeconds += realSeconds * speed;
       // Higher speed means MORE ticks, never bigger ones, so results match.
       while (unspentSeconds >= TICK_SECONDS - 1e-9) {
-        currentWorld = tick(graph, currentWorld).world;
+        const result = tick(graph, currentWorld);
+        currentWorld = result.world;
+        if (result.events.length > 0) onEvents(result.events);
         unspentSeconds -= TICK_SECONDS;
       }
     }
@@ -56,6 +58,13 @@ export function createSimRunner({ graph, world, speed = 1, onState, onError }) {
           onError(error);
         }
       }, LOOP_MS);
+    },
+    /** Runs between ticks, so it can never see a half-finished world. */
+    createEmergency(input) {
+      const result = createEmergency(graph, currentWorld, input);
+      currentWorld = result.world;
+      onEvents(result.events);
+      return result.emergency;
     },
     getWorld: () => currentWorld,
     getSettings: () => ({ paused, speed }),

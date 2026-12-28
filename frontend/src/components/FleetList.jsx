@@ -1,14 +1,16 @@
-export default function FleetList({ ambulances, codes, onSelect }) {
+import { formatDuration, STATUSES } from '../labels.js';
+
+export default function FleetList({ ambulances, onSelect }) {
   return (
     <section>
       <h2>Ambulances</h2>
       <ul className="fleet">
-        {ambulances.map(({ id, status, speedKmh }) => (
+        {ambulances.map(({ id, code, status, etaSeconds }) => (
           <li key={id}>
-            <button type="button" onClick={() => onSelect(id)} aria-label={`Show ${codes[id]} on the map`}>
-              <strong>{codes[id]}</strong>
-              <span>{status}</span>
-              <span className="muted">{speedKmh > 0 ? `${speedKmh} km/h` : 'Parked'}</span>
+            <button type="button" onClick={() => onSelect(id)} aria-label={`Show ${code} on the map, ${STATUSES[status]}`}>
+              <strong>{code}</strong>
+              <span>{STATUSES[status]}</span>
+              <span className="muted">{etaSeconds === null ? '' : `ETA ${formatDuration(etaSeconds)}`}</span>
             </button>
           </li>
         ))}

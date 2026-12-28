@@ -1,10 +1,12 @@
 import express from 'express';
 import { errorHandler, notFound } from './errors.js';
 import { cityRoutes } from './routes/city.js';
+import { emergencyRoutes } from './routes/emergencies.js';
+import { routingRoutes } from './routes/routing.js';
 import { simulationRoutes } from './routes/simulation.js';
 
 /** Builds the Express app. Everything it needs is passed in, so it is easy to test. */
-export function createApp({ graph, ambulances, hospitals, runner, pingDb }) {
+export function createApp({ graph, ambulances, hospitals, emergencies, runner, pingDb }) {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '20kb' }));
@@ -14,7 +16,9 @@ export function createApp({ graph, ambulances, hospitals, runner, pingDb }) {
     res.status(dbOk ? 200 : 503).json({ server: 'ok', database: dbOk ? 'ok' : 'unavailable' });
   });
   app.use('/api/simulation', simulationRoutes(runner));
-  app.use('/api', cityRoutes({ graph, ambulances, hospitals }));
+  app.use('/api/emergencies', emergencyRoutes({ graph, runner, emergencies }));
+  app.use('/api/routes', routingRoutes({ graph }));
+  app.use('/api', cityRoutes({ graph, ambulances, hospitals, runner }));
 
   app.use(notFound);
   app.use(errorHandler);

@@ -22,5 +22,9 @@ export async function ensureIndexes(db) {
   await Promise.all([
     db.collection('ambulances').createIndex({ code: 1 }, { unique: true }),
     db.collection('hospitals').createIndex({ name: 1 }, { unique: true }),
+    db.collection('emergencies').createIndex({ status: 1, severity: 1, createdAt: 1 }),
+    db.collection('emergencies').createIndex({ ambulanceId: 1, createdAt: -1 }),
+    db.collection('emergencies').createIndex({ hospitalId: 1, status: 1 }),
+    db.collection('emergencies').createIndex({ createdAt: -1 }),
   ]);
 }

@@ -15,9 +15,11 @@ async function request(path, options) {
 
 export const getNetwork = () => request('/network');
 export const getHospitals = () => request('/hospitals');
-export const updateSimulation = (changes) =>
-  request('/simulation', {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(changes),
-  });
+export const getFinishedEmergencies = () => request('/emergencies?status=COMPLETED&limit=5');
+
+const send = (method, path, body) =>
+  request(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+
+export const updateSimulation = (changes) => send('PATCH', '/simulation', changes);
+export const createEmergency = (emergency) => send('POST', '/emergencies', emergency);
+export const compareRoutes = (from, to) => send('POST', '/routes/compare', { from, to });

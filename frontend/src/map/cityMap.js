@@ -27,7 +27,9 @@ function popupText(title, lines) {
   return element;
 }
 
-export function createCityMap(container) {
+const SEVERITY_MARKS = { 1: 'C', 2: 'S', 3: 'M' }; // letters, so colour is not the only sign
+
+export function createCityMap(container, { onClick }) {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const map = L.map(container, { center: CENTER, zoom: 15, minZoom: 13, maxZoom: 19 });
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -39,7 +41,41 @@ export function createCityMap(container) {
   const signalLayer = L.layerGroup().addTo(map);
   const hospitalLayer = L.layerGroup().addTo(map);
   const routeLayer = L.layerGroup().addTo(map);
+  const compareLayer = L.layerGroup().addTo(map);
   const ambulances = new Map(); // id -> { marker, samples }
+  const routes = new Map(); // ambulance id -> Leaflet layer
+  const emergencies = new Map(); // id -> marker
+  const hospitals = new Map(); // id -> { marker, hospital }
+  let pin = null;
+
+  map.on('click', ({ latlng }) => onClick([latlng.lat, latlng.lng]));
+
+  function setRoute(ambulanceId, route) {
+    routes.get(ambulanceId)?.remove();
+    routes.delete(ambulanceId);
+    if (!route || route.length < 2) return;
+    const lines = ['route-glow', 'route-line'].map((className) => L.polyline(route, { className, interactive: false }));
+    routes.set(ambulanceId, L.layerGroup(lines).addTo(routeLayer));
+  }
+
+  function setEmergency({ id, position, severity, status }) {
+    // Once the patient is on board, the marker has done its job.
+    const visible = ['WAITING', 'TO_PATIENT', 'ON_SCENE'].includes(status);
+    if (visible && !emergencies.has(id)) {
+      const icon = labelIcon(`emergency-marker severity-${severity}`, SEVERITY_MARKS[severity], [26, 26]);
+      const marker = L.marker(position, { icon, alt: 'Emergency', interactive: false, keyboard: false, zIndexOffset: 500 });
+      emergencies.set(id, marker.addTo(map));
+    } else if (!visible && emergencies.has(id)) {
+      emergencies.get(id).remove();
+      emergencies.delete(id);
+    }
+  }
+
+  const hospitalPopup = ({ name, specialties, freeBeds, totalBeds }) => popupText(name, [
+    `Specialties: ${specialties.join(', ')}`,
+    `Beds: ${freeBeds} of ${totalBeds} free`,
+    'Beds and specialties are simulated',
+  ]);
 
   let frame = requestAnimationFrame(function draw() {
     const time = performance.now() - RENDER_DELAY_MS;
@@ -63,22 +99,34 @@ export function createCityMap(container) {
       }
     },
 
-    setHospitals(hospitals) {
+    setHospitals(list) {
       hospitalLayer.clearLayers();
-      for (const { name, position, specialties, freeBeds, totalBeds } of hospitals) {
-        L.marker(position, { icon: labelIcon('hospital-marker', 'H', [26, 26]), title: name, alt: `Hospital: ${name}` })
-          .bindPopup(popupText(name, [
-            `Specialties: ${specialties.join(', ')}`,
-            `Beds: ${freeBeds} of ${totalBeds} free`,
-            'Beds and specialties are simulated',
-          ]))
+      hospitals.clear();
+      for (const hospital of list) {
+        const { id, name, position } = hospital;
+        const icon = labelIcon('hospital-marker', 'H', [26, 26]);
+        const marker = L.marker(position, { icon, title: name, alt: `Hospital: ${name}` })
+          .bindPopup(hospitalPopup(hospital))
           .addTo(hospitalLayer);
+        hospitals.set(id, { marker, hospital });
       }
     },
 
+    setFreeBeds(id, freeBeds) {
+      const entry = hospitals.get(id);
+      if (!entry) return;
+      entry.hospital = { ...entry.hospital, freeBeds };
+      entry.marker.setPopupContent(hospitalPopup(entry.hospital));
+    },
+
     /** Full state: replaces all ambulances and routes. */
-    applySnapshot(list) {
+    applySnapshot({ ambulances: list, emergencies: open, hospitals: beds }) {
       routeLayer.clearLayers();
+      routes.clear();
+      for (const marker of emergencies.values()) marker.remove();
+      emergencies.clear();
+      open.forEach(setEmergency);
+      for (const { id, freeBeds } of beds) this.setFreeBeds(id, freeBeds);
       for (const { marker } of ambulances.values()) marker.remove();
       ambulances.clear();
       for (const { id, code, position, route } of list) {
@@ -87,12 +135,34 @@ export function createCityMap(container) {
           .bindPopup(popupText(code, ['Simulated ambulance']))
           .addTo(map);
         ambulances.set(id, { marker, samples: [{ time: performance.now(), position }] });
-        if (route) {
-          for (const className of ['route-glow', 'route-line']) {
-            L.polyline(route, { className, interactive: false }).addTo(routeLayer);
-          }
-        }
+        setRoute(id, route);
       }
+    },
+
+    setRoute,
+    setEmergency,
+
+    /** Shows where the user clicked, or nothing when position is null. */
+    setPin(position) {
+      pin?.remove();
+      pin = position && L.marker(position, {
+        icon: labelIcon('pin-marker', '+', [28, 28]), alt: 'Chosen place', interactive: false, keyboard: false,
+      }).addTo(map);
+    },
+
+    /** Draws the compare tool's points and, when known, its route. */
+    setComparison(points, path = null) {
+      compareLayer.clearLayers();
+      if (path) L.polyline(path, { className: 'compare-line', interactive: false }).addTo(compareLayer);
+      points.forEach((position, i) => {
+        const icon = labelIcon('pin-marker', i === 0 ? 'A' : 'B', [28, 28]);
+        L.marker(position, { icon, alt: i === 0 ? 'Start' : 'End', interactive: false, keyboard: false }).addTo(compareLayer);
+      });
+    },
+
+    getCenter() {
+      const { lat, lng } = map.getCenter();
+      return [lat, lng];
     },
 
     /** Frequent update: positions only. */

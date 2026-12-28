@@ -7,6 +7,8 @@ export function createGraph(data) {
   const nodes = new Map(data.nodes.map((node) => [node.id, node]));
   const edges = new Map();
   const outgoing = new Map(data.nodes.map((node) => [node.id, []]));
+  const incoming = new Map(data.nodes.map((node) => [node.id, []]));
+  let maxSpeedMps = 0; // A* needs the fastest speed anywhere on the map
 
   for (const edge of data.edges) {
     if (!nodes.has(edge.from) || !nodes.has(edge.to)) {
@@ -24,9 +26,11 @@ export function createGraph(data) {
     const full = { ...edge, cumulative, length: cumulative.at(-1), speedMps: edge.speedKmh / 3.6 };
     edges.set(edge.id, full);
     outgoing.get(edge.from).push(full);
+    incoming.get(edge.to).push(full);
+    maxSpeedMps = Math.max(maxSpeedMps, full.speedMps);
   }
 
-  return { nodes, edges, outgoing };
+  return { nodes, edges, outgoing, incoming, maxSpeedMps };
 }
 
 /** Checks every node. With about a thousand nodes this is fast enough. */
@@ -41,20 +45,6 @@ export function findNearestNode(graph, point) {
     }
   }
   return best && { node: best, distance: bestDistance };
-}
-
-/** Throws unless every edge exists and starts where the previous one ended. */
-export function assertConnectedPath(graph, edgeIds, { closed = false } = {}) {
-  if (edgeIds.length === 0) throw new Error('A path needs at least one edge');
-  const edges = edgeIds.map((id) => {
-    const edge = graph.edges.get(id);
-    if (!edge) throw new Error(`Path uses unknown edge ${id}`);
-    return edge;
-  });
-  for (let i = 1; i < edges.length; i++) {
-    if (edges[i - 1].to !== edges[i].from) throw new Error(`Path is broken before edge ${edges[i].id}`);
-  }
-  if (closed && edges.at(-1).to !== edges[0].from) throw new Error('Path does not end where it starts');
 }
 
 /** Joins the shapes of several edges into one line for drawing. */

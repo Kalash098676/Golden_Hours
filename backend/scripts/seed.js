@@ -12,12 +12,11 @@ const SEED = 42;
 let client;
 try {
   const config = readConfig();
-  const [graph, hospitalFile, patrol] = await Promise.all([
+  const [graph, hospitalFile] = await Promise.all([
     loadGraph(),
     readDataFile('hospitals.json'),
-    readDataFile('patrolPath.json'),
   ]);
-  const data = buildSeedData(graph, hospitalFile.hospitals, patrol.edgeIds, SEED);
+  const data = buildSeedData(graph, hospitalFile.hospitals, SEED);
 
   const connection = await connectDb(config);
   client = connection.client;
