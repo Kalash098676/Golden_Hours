@@ -35,7 +35,8 @@ const TRAFFIC_STYLES = [
 ];
 const SEVERITY_MARKS = { 1: 'C', 2: 'S', 3: 'M' }; // letters, so colour is not the only sign
 
-export function createCityMap(container, { onClick, zoom = 15, wheelZoom = true }) {
+/** @param {() => void} [options.onFollowEnd]  called when the user drags the map away from a followed ambulance */
+export function createCityMap(container, { onClick, onFollowEnd = () => {}, zoom = 15, wheelZoom = true }) {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const map = L.map(container, { center: CENTER, zoom, minZoom: 13, maxZoom: 19, scrollWheelZoom: wheelZoom });
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -61,9 +62,27 @@ export function createCityMap(container, { onClick, zoom = 15, wheelZoom = true 
   const emergencies = new Map(); // id -> marker
   const hospitals = new Map(); // id -> { marker, hospital }
   let pin = null;
+  let followed = null; // id of the ambulance that stays in the middle
+  let zooming = false;
   let roadShapes = [];
 
   map.on('click', ({ latlng }) => onClick([latlng.lat, latlng.lng]));
+  map.on('zoomstart', () => { zooming = true; });
+  map.on('zoomend', () => { zooming = false; });
+  map.on('dragstart', () => {
+    if (followed === null) return;
+    follow(null);
+    onFollowEnd();
+  });
+
+  function follow(id, zoom = 16) {
+    ambulances.get(followed)?.marker.getElement()?.classList.remove('followed');
+    const ambulance = ambulances.get(id);
+    followed = ambulance ? id : null;
+    if (!ambulance) return;
+    ambulance.marker.getElement()?.classList.add('followed');
+    map.setView(ambulance.marker.getLatLng(), Math.max(map.getZoom(), zoom), { animate: false });
+  }
 
   // Signals can arrive before the network has loaded, so keep the latest.
   let latestSignals = [];
@@ -112,9 +131,11 @@ export function createCityMap(container, { onClick, zoom = 15, wheelZoom = true 
 
   let frame = requestAnimationFrame(function draw() {
     const time = performance.now() - RENDER_DELAY_MS;
-    for (const { marker, samples } of ambulances.values()) {
+    for (const [id, { marker, samples }] of ambulances) {
       const position = reducedMotion.matches ? samples.at(-1)?.position : positionAt(samples, time);
-      if (position) marker.setLatLng(position);
+      if (!position) continue;
+      marker.setLatLng(position);
+      if (id === followed && !zooming) map.panTo(position, { animate: false });
     }
     frame = requestAnimationFrame(draw);
   });
@@ -179,6 +200,7 @@ export function createCityMap(container, { onClick, zoom = 15, wheelZoom = true 
         ambulances.set(id, { marker, samples: [{ time: performance.now(), position }] });
         setRoute(id, route);
       }
+      if (followed !== null) follow(followed);
     },
 
     setRoute,
@@ -243,9 +265,11 @@ export function createCityMap(container, { onClick, zoom = 15, wheelZoom = true 
       else roadLayer.remove();
     },
 
-    focusAmbulance(id, zoom = 17) {
-      const ambulance = ambulances.get(id);
-      if (ambulance) map.setView(ambulance.marker.getLatLng(), zoom, { animate: !reducedMotion.matches });
+    /** Keeps an ambulance in the middle of the map. Pass null to stop. */
+    follow,
+
+    showPlace(position) {
+      map.setView(position, Math.max(map.getZoom(), 16), { animate: !reducedMotion.matches });
     },
 
     destroy() {

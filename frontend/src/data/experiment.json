@@ -1,0 +1,60 @@
+{
+ "source": "Made by \"npm run experiment\" in backend. Trips are simulated.",
+ "summary": {
+  "races": 100,
+  "meanSavedSeconds": 24.9,
+  "confidence95": [
+   19.6,
+   30.1
+  ],
+  "meanSavedPercent": 4.7,
+  "medianSavedSeconds": 17.7,
+  "middleHalf": [
+   0,
+   39.6
+  ],
+  "leastSavedSeconds": 0,
+  "mostSavedSeconds": 112.3,
+  "faster": 67,
+  "same": 33,
+  "slower": 0
+ },
+ "bins": [
+  {
+   "label": "None",
+   "count": 33
+  },
+  {
+   "label": "1–14",
+   "count": 12
+  },
+  {
+   "label": "15–29",
+   "count": 22
+  },
+  {
+   "label": "30–44",
+   "count": 14
+  },
+  {
+   "label": "45–59",
+   "count": 7
+  },
+  {
+   "label": "60–74",
+   "count": 7
+  },
+  {
+   "label": "75–89",
+   "count": 2
+  },
+  {
+   "label": "90–104",
+   "count": 2
+  },
+  {
+   "label": "105–119",
+   "count": 1
+  }
+ ]
+}

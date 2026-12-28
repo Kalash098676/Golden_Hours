@@ -1,3 +1,5 @@
+import { SEVERITIES, TYPES } from '../labels.js';
+
 // Everything the live page knows, updated by server messages.
 // A reducer is a pure function: (old state, message) -> new state.
 
@@ -8,9 +10,11 @@ export const initialState = {
   finished: [], // completed ones, newest first
   congestion: [], // areas slowed down by an admin
   decisions: [], // signal conflicts, newest first
+  notices: [], // short messages about what just happened, newest last
 };
 
 const MAX_LISTED = 5;
+const MAX_NOTICES = 3;
 
 export function liveReducer(state, { type, payload }) {
   switch (type) {
@@ -34,11 +38,13 @@ export function liveReducer(state, { type, payload }) {
     }
     case 'emergency.updated': {
       const others = state.emergencies.filter(({ id }) => id !== payload.id);
+      const notices = addNotice(state, payload);
       if (payload.status !== 'COMPLETED') {
-        return { ...state, emergencies: sortByUrgency([...others, payload]) };
+        return { ...state, notices, emergencies: sortByUrgency([...others, payload]) };
       }
       return {
         ...state,
+        notices,
         emergencies: others,
         finished: addNewest(state.finished, [payload]),
       };
@@ -53,9 +59,27 @@ export function liveReducer(state, { type, payload }) {
       return { ...state, congestion: payload.congestion };
     case 'signal.decision':
       return { ...state, decisions: addNewest(state.decisions, [payload]) };
+    case 'notice.expired':
+      return { ...state, notices: state.notices.filter(({ id }) => id !== payload) };
     default:
       return state;
   }
+}
+
+/** Tells the user about a new step of an emergency. Other changes stay quiet. */
+function addNotice({ notices, emergencies, ambulances }, emergency) {
+  const { id, status, type, severity, ambulanceId, hospitalName } = emergency;
+  if (emergencies.find((known) => known.id === id)?.status === status) return notices;
+  const code = ambulances.find((ambulance) => ambulance.id === ambulanceId)?.code;
+  const patient = `${SEVERITIES[severity]?.toLowerCase()} ${TYPES[type]?.toLowerCase()} patient`;
+  const text = {
+    WAITING: `New call: ${patient}`,
+    TO_PATIENT: `${code} is on the way to a ${patient}`,
+    ON_SCENE: `${code} has reached the patient`,
+    TO_HOSPITAL: `${code} is driving to ${hospitalName}`,
+    COMPLETED: `${code} has arrived at ${hospitalName}`,
+  }[status];
+  return text ? [...notices, { id: `${id}-${status}`, text }].slice(-MAX_NOTICES) : notices;
 }
 
 function sortByUrgency(emergencies) {

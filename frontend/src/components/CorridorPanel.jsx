@@ -1,5 +1,4 @@
-import { DECISION_ACTIONS, SEVERITIES } from '../labels.js';
-import { formatSimTime } from './SimControls.jsx';
+import { DECISION_ACTIONS, formatSimTime, SEVERITIES } from '../labels.js';
 
 const THRESHOLDS = [15, 30, 45, 60];
 

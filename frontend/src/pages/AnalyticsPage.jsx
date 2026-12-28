@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { getModel, getRaces, getSummary } from '../api/rest.js';
 import BarChart from '../components/charts/BarChart.jsx';
+import ExperimentResult from '../components/ExperimentResult.jsx';
 import { useAttempt } from '../hooks/useAttempt.js';
 import { formatDuration, MODELS, RACE_SERIES, TYPES } from '../labels.js';
 
 const RACES_SHOWN = 8;
-const orDash = (seconds) => (seconds == null ? 'No data' : formatDuration(seconds));
+const orDash = (seconds) => (seconds == null ? <span className="no-data">Nothing yet</span> : formatDuration(seconds));
 
 export default function AnalyticsPage() {
   const [data, setData] = useState(null);
@@ -36,6 +37,12 @@ export default function AnalyticsPage() {
         <div><dt>Average time saved</dt><dd>{orDash(races.averageSavedSeconds)}</dd><dd className="muted">per race, corridor against normal</dd></div>
         <div><dt>Completed</dt><dd>{trips.trips}</dd><dd className="muted">live trips, and {races.races} races</dd></div>
       </dl>
+
+      <section>
+        <h3>Experiment: 100 random races</h3>
+        <p className="muted">Run once with fixed seeds and saved, so these numbers do not change when you use the simulator.</p>
+        <ExperimentResult />
+      </section>
 
       <div className="page-columns">
         <section>

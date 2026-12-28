@@ -43,3 +43,17 @@ export function formatDuration(seconds) {
   const whole = Math.round(seconds);
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
 }
+
+/** 1 -> "1 second", 48.2 -> "48 seconds", 75 -> "1:15 minutes" */
+export function formatSeconds(seconds) {
+  const whole = Math.round(seconds);
+  if (whole >= 60) return `${formatDuration(whole)} minutes`;
+  return `${whole} ${whole === 1 ? 'second' : 'seconds'}`;
+}
+
+/** 3675 -> "01:01:15" */
+export function formatSimTime(seconds) {
+  const whole = Math.floor(seconds);
+  const parts = [Math.floor(whole / 3600), Math.floor(whole / 60) % 60, whole % 60];
+  return parts.map((part) => String(part).padStart(2, '0')).join(':');
+}

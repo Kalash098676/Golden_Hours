@@ -46,3 +46,13 @@ test('congestion is replaced as a whole', () => {
   const next = liveReducer(start, { type: 'traffic.updated', payload: { congestion: [{ id: 'c' }] } });
   assert.deepEqual(next.congestion, [{ id: 'c' }]);
 });
+
+test('each new step gives one notice, and notices can expire', () => {
+  const call = { ...emergency('n1', 1, 'TO_PATIENT'), type: 'cardiac', ambulanceId: 'a' };
+  let state = update(start, call);
+  assert.deepEqual(state.notices, [{ id: 'n1-TO_PATIENT', text: 'AMB-1 is on the way to a critical cardiac patient' }]);
+  state = update(state, call); // the same status again
+  assert.equal(state.notices.length, 1);
+  state = liveReducer(state, { type: 'notice.expired', payload: 'n1-TO_PATIENT' });
+  assert.deepEqual(state.notices, []);
+});

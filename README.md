@@ -12,7 +12,7 @@ names come from OpenStreetMap. Ambulances, emergencies, traffic, signal
 timings, beds and hospital specialties are made up. Nothing here is evidence of
 real-world time savings.
 
-![Three emergencies on the live map, then a race between normal signals and the green corridor](docs/images/demo.gif)
+![Home page: a recorded race with normal signals and the green corridor on one map](docs/images/home.jpg)
 
 ## Result: 100 simulated races
 
@@ -32,7 +32,8 @@ state. In all 33 races with no difference, the trip met no red light even with
 normal signals, so there was nothing to save. The normal side waits at every red light, which may overstate the
 saving, and the extra waiting for other drivers is not counted.
 
-`npm run experiment` in `backend` repeats exactly these races without a database.
+`npm run experiment` in `backend` repeats exactly these races without a database. It also
+saves the race closest to the average, which the home page replays.
 The data for each race is in [docs/experiment.json](docs/experiment.json).
 
 ## Screenshots
@@ -45,6 +46,7 @@ The data for each race is in [docs/experiment.json](docs/experiment.json).
 
 ## Features
 
+- Public home page that replays a recorded race, with no login or server needed
 - Live map over WebSockets, with the simulation running only on the server
 - Dijkstra and A* with a hand-written priority queue, compared side by side
 - Dispatch by road travel time, with a queue ordered by severity and waiting time
@@ -98,7 +100,7 @@ npm run dev
 
 ### Log in
 
-Open http://localhost:5173. Each installation has its own random passwords, created
+Open http://localhost:5173 and choose **Log in**. Each installation has its own random passwords, created
 by `npm run setup:env`. To see yours, run this in `backend`:
 
 ```powershell
@@ -172,6 +174,7 @@ Then run `npm run load:predictions` in `backend` and restart the server.
 | mongodb | Official database driver |
 | jsonwebtoken | Signs and checks logins |
 | react, vite, leaflet | Interface, build tool, map |
+| @fontsource/barlow | Fonts, served with the site |
 | scikit-learn, pandas, numpy | Traffic model, offline only |
 
 Password hashing uses `scrypt`, which is built into Node.

@@ -4,7 +4,9 @@ import { openSocket } from '../api/socket.js';
 import BarChart from '../components/charts/BarChart.jsx';
 import RaceMap from '../components/RaceMap.jsx';
 import { useAttempt } from '../hooks/useAttempt.js';
-import { formatDuration, RACE_SERIES, SEVERITIES, TYPES } from '../labels.js';
+import { formatDuration, formatSeconds, RACE_SERIES, SEVERITIES, TYPES } from '../labels.js';
+
+const randomPlace = ({ junctions }) => junctions[Math.floor(Math.random() * junctions.length)].position;
 
 export default function RacePage({ onConnection }) {
   const socket = useRef(null);
@@ -18,7 +20,11 @@ export default function RacePage({ onConnection }) {
 
   useEffect(() => {
     let active = true;
-    attempt(getNetwork).then((loaded) => { if (active && loaded) setNetwork(loaded); });
+    attempt(getNetwork).then((loaded) => { 
+      if (!active || !loaded) return;
+      setNetwork(loaded);
+      setPlace((chosen) => chosen ?? randomPlace(loaded)); // ready to start at once
+    });
     socket.current = openSocket({
       onStatus: onConnection,
       onMessage({ type, payload }) {
@@ -74,6 +80,10 @@ export default function RacePage({ onConnection }) {
 
   return (
     <main className="page race-page">
+      <div>
+        <h2>Race</h2>
+        <p className="muted">The same emergency twice: once with normal signals, once with the green corridor.</p>
+      </div>
       <form className="race-form" onSubmit={submit}>
         <label>Type
           <select name="type" disabled={running}>{Object.entries(TYPES).map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select>
@@ -87,9 +97,10 @@ export default function RacePage({ onConnection }) {
         <label>Seed
           <input name="seed" type="number" min="0" max="999999" step="1" placeholder="Random" disabled={running} />
         </label>
+        <button type="button" disabled={!network || running} onClick={() => pickPlace(randomPlace(network))}>Random place</button>
         <button type="submit" className="primary" disabled={!place || !network || running}>{running ? 'Racing…' : 'Start race'}</button>
         <p className="muted" role="status">
-          {!running && (place ? 'Click a map to move the patient.' : 'Click either map to place the patient.')}
+          {!running && 'Click either map to move the patient.'}
           {race && ` This race uses seed ${race.seed}.`}
         </p>
       </form>
@@ -97,7 +108,7 @@ export default function RacePage({ onConnection }) {
 
       {result && (
         <section className="race-result" role="status">
-          <h2>{saved > 0 ? `The green corridor saved ${formatDuration(saved)}` : 'No time saved in this race'}</h2>
+          <h2>{saved > 0 ? `The green corridor saved ${formatSeconds(saved)}` : 'No time saved in this race'}</h2>
           <p className="muted">
             {(100 * saved / result.normal.totalSeconds).toFixed(1)}% of the normal trip. Both sides used {result.normal.hospitalName}.
           </p>

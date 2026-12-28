@@ -1,23 +1,23 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { endSession, getSession, saveSession, whenSessionEnds } from './api/session.js';
+import Logo from './components/Logo.jsx';
 import StatusBadge from './components/StatusBadge.jsx';
-import AdminPage from './pages/AdminPage.jsx';
-import AnalyticsPage from './pages/AnalyticsPage.jsx';
-import DriverPage from './pages/DriverPage.jsx';
-import LivePage from './pages/LivePage.jsx';
-import LoginPage from './pages/LoginPage.jsx';
-import RacePage from './pages/RacePage.jsx';
+
+// Each page is a separate download, so the home page does not load the map library.
+const HomePage = lazy(() => import('./pages/HomePage.jsx'));
+const LoginPage = lazy(() => import('./pages/LoginPage.jsx'));
 
 // Hiding a page is only for convenience. The server checks every request.
 const PAGES = [
-  { path: 'live', label: 'Live map', roles: ['admin', 'dispatcher'], Page: LivePage },
-  { path: 'race', label: 'Race', roles: ['admin', 'dispatcher'], Page: RacePage },
-  { path: 'analytics', label: 'Analytics', roles: ['admin', 'dispatcher'], Page: AnalyticsPage },
-  { path: 'manage', label: 'Manage', roles: ['admin'], Page: AdminPage },
-  { path: 'job', label: 'My job', roles: ['driver'], Page: DriverPage },
+  { path: 'live', label: 'Live map', roles: ['admin', 'dispatcher'], Page: lazy(() => import('./pages/LivePage.jsx')) },
+  { path: 'race', label: 'Race', roles: ['admin', 'dispatcher'], Page: lazy(() => import('./pages/RacePage.jsx')) },
+  { path: 'analytics', label: 'Analytics', roles: ['admin', 'dispatcher'], Page: lazy(() => import('./pages/AnalyticsPage.jsx')) },
+  { path: 'manage', label: 'Manage', roles: ['admin'], Page: lazy(() => import('./pages/AdminPage.jsx')) },
+  { path: 'job', label: 'My job', roles: ['driver'], Page: lazy(() => import('./pages/DriverPage.jsx')) },
 ];
 
 const readPath = () => window.location.hash.replace(/^#\/?/, '');
+const Loading = () => <main className="centre-page"><p className="muted" role="status">Loading…</p></main>;
 
 export default function App() {
   const [user, setUser] = useState(() => getSession()?.user ?? null);
@@ -35,40 +35,56 @@ export default function App() {
     return () => window.removeEventListener('hashchange', update);
   }, []);
 
+  const pages = PAGES.filter(({ roles }) => roles.includes(user?.role));
+  const page = pages.find((candidate) => candidate.path === path) ?? pages[0];
+  const atHome = path === 'home' || (!user && path === '');
+
+  let title = 'Log in';
+  if (atHome) title = 'Ambulance corridor simulator';
+  else if (user) title = page.label;
+  useEffect(() => { document.title = `${title} | GoldenHour`; }, [title]);
+
+  if (atHome) return <Suspense fallback={<Loading />}><HomePage user={user} /></Suspense>;
+
   if (!user) {
+    // The address stays the same, so logging in leads to the page that was asked for.
     return (
-      <LoginPage
-        message={message}
-        onLogIn={(session) => {
-          saveSession(session);
-          setMessage('');
-          setUser(session.user);
-        }}
-      />
+      <Suspense fallback={<Loading />}>
+        <LoginPage
+          message={message}
+          onLogIn={(session) => {
+            saveSession(session);
+            setMessage('');
+            setUser(session.user);
+          }}
+        />
+      </Suspense>
     );
   }
 
-  const pages = PAGES.filter(({ roles }) => roles.includes(user.role));
-  const { path: activePath, Page } = pages.find((page) => page.path === path) ?? pages[0];
+  function logOut() {
+    window.location.hash = '#/';
+    endSession();
+  }
 
   return (
     <div className="shell">
       <header className="topbar">
-        <h1>GoldenHour</h1>
+        <Logo />
         <nav aria-label="Pages">
-          {pages.map((page) => (
-            <a key={page.path} href={`#/${page.path}`} aria-current={page.path === activePath ? 'page' : undefined}>
-              {page.label}
-            </a>
+          {pages.map(({ path: target, label }) => (
+            <a key={target} href={`#/${target}`} aria-current={target === page.path ? 'page' : undefined}>{label}</a>
           ))}
         </nav>
         <div className="account">
           {connection && <StatusBadge connection={connection} />}
-          <span className="muted">{user.username}</span>
-          <button type="button" onClick={() => endSession()}>Log out</button>
+          <span className="muted account-name">{user.username}</span>
+          <button type="button" onClick={logOut}>Log out</button>
         </div>
       </header>
-      <Page user={user} onConnection={setConnection} />
+      <Suspense fallback={<Loading />}>
+        <page.Page user={user} onConnection={setConnection} />
+      </Suspense>
     </div>
   );
 }

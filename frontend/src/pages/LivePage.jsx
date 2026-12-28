@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import {
   addCongestion, compareRoutes, createEmergency, getFinishedEmergencies, getHospitals, getNetwork,
   getSignalDecisions, getTrafficLevels, removeCongestion, updateSimulation,
@@ -8,8 +8,11 @@ import CorridorPanel from '../components/CorridorPanel.jsx';
 import EmergencyList from '../components/EmergencyList.jsx';
 import FleetList from '../components/FleetList.jsx';
 import MapForm from '../components/MapForm.jsx';
+import MapLegend from '../components/MapLegend.jsx';
+import Notices from '../components/Notices.jsx';
 import RouteCompare from '../components/RouteCompare.jsx';
 import SimControls from '../components/SimControls.jsx';
+import Tabs from '../components/Tabs.jsx';
 import TrafficPanel from '../components/TrafficPanel.jsx';
 import { useAttempt } from '../hooks/useAttempt.js';
 import { SEVERITIES, TYPES } from '../labels.js';
@@ -25,6 +28,8 @@ const CONGESTION_FIELDS = [
   { name: 'radiusMeters', label: 'Radius', options: [[150, '150 m'], [80, '80 m'], [300, '300 m']] },
   { name: 'durationMinutes', label: 'Lasts for', options: [[15, '15 minutes'], [5, '5 minutes'], [60, '1 hour']], wide: true },
 ];
+
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 /** Passes a server message to the map. React state is updated separately. */
 function updateMap(map, { type, payload }) {
@@ -47,6 +52,7 @@ export default function LivePage({ user, onConnection }) {
   const [live, dispatch] = useReducer(liveReducer, initialState);
   const [connection, setConnection] = useState('connecting');
   const [city, setCity] = useState(null);
+  const [followed, setFollowed] = useState(null); // id of the ambulance the map stays on
   const [showRoads, setShowRoads] = useState(false);
   const { error, setError, attempt } = useAttempt();
   // What a click on the map does: 'emergency' | 'congestion' | 'compare'
@@ -59,7 +65,10 @@ export default function LivePage({ user, onConnection }) {
 
   useEffect(() => {
     // The map is created once, so its click handler looks up the latest function.
-    const map = createCityMap(mapElement.current, { onClick: (position) => handleMapClick.current(position) });
+    const map = createCityMap(mapElement.current, {
+      onClick: (position) => handleMapClick.current(position),
+      onFollowEnd: () => setFollowed(null),
+    });
     cityMap.current = map;
     let active = true;
     let networkLoaded = false;
@@ -73,7 +82,7 @@ export default function LivePage({ user, onConnection }) {
         if (!network) return;
         map.setNetwork(network);
         networkLoaded = true;
-        setCity({ nodes: network.nodeCount, edges: network.edgeCount, junctions: network.junctions.length });
+        setCity({ nodes: network.nodeCount, edges: network.edgeCount, junctions: network.junctions });
       } catch (loadError) {
         if (active) setError(loadError.message);
       }
@@ -168,10 +177,39 @@ export default function LivePage({ user, onConnection }) {
     cityMap.current.showRoads(event.target.checked);
   }
 
+  /** Handy for a quick look: a random patient at a random junction. */
+  function addRandomEmergency() {
+    attempt(() => createEmergency({
+      type: pick(Object.keys(TYPES)), severity: Number(pick(Object.keys(SEVERITIES))), position: pick(city.junctions).position,
+    }));
+  }
+
+  function follow(id) {
+    const next = id === followed ? null : id;
+    setFollowed(next);
+    cityMap.current.follow(next);
+  }
+
+  const removeNotice = useCallback((id) => dispatch({ type: 'notice.expired', payload: id }), []);
+  const change = (changes) => attempt(() => updateSimulation(changes));
+  const hint = place ? '' : {
+    emergency: live.sim && live.emergencies.length === 0 ? 'Click the map where the patient is' : '',
+    congestion: 'Click the map where traffic should slow down',
+    compare: ['Click the start of the route', 'Now click the end'][comparePoints.length] ?? '',
+  }[mode];
+
   return (
     <div className="layout">
       <main className="map-area">
         <div className="map" ref={mapElement} aria-label="Live city map" />
+        {hint && (
+          <div className="map-hint" role="status">
+            {hint}
+            {mode !== 'emergency' && <button type="button" onClick={() => changeMode('emergency')}>Cancel</button>}
+          </div>
+        )}
+        <Notices notices={live.notices} onExpire={removeNotice} />
+        <MapLegend />
         {place && (
           <MapForm
             key={mode}
@@ -187,57 +225,85 @@ export default function LivePage({ user, onConnection }) {
 
       <aside className="panel">
         {error && <p className="error" role="alert">{error}</p>}
-        <SimControls canAdmin={canAdmin} sim={live.sim} disabled={offline} onChange={(changes) => attempt(() => updateSimulation(changes))} />
-        <CorridorPanel
-          canAdmin={canAdmin}
-          sim={live.sim}
-          decisions={live.decisions}
-          disabled={offline}
-          onChange={(changes) => attempt(() => updateSimulation(changes))}
+        <SimControls canAdmin={canAdmin} sim={live.sim} disabled={offline} onChange={change} />
+        <Tabs
+          label="Simulation details"
+          tabs={[
+            {
+              key: 'dispatch',
+              label: 'Dispatch',
+              count: live.emergencies.length,
+              content: (
+                <>
+                  <EmergencyList
+                    emergencies={live.emergencies}
+                    finished={live.finished}
+                    ambulances={live.ambulances}
+                    disabled={offline}
+                    onShow={(position) => { setFollowed(null); cityMap.current.follow(null); cityMap.current.showPlace(position); }}
+                    onAdd={() => { changeMode('emergency'); setPlace(cityMap.current.getCenter()); }}
+                    onAddRandom={city && addRandomEmergency}
+                  />
+                  <FleetList ambulances={live.ambulances} followed={followed} onFollow={follow} />
+                </>
+              ),
+            },
+            {
+              key: 'signals',
+              label: 'Signals',
+              content: <CorridorPanel canAdmin={canAdmin} sim={live.sim} decisions={live.decisions} disabled={offline} onChange={change} />,
+            },
+            {
+              key: 'traffic',
+              label: 'Traffic',
+              count: live.congestion.length,
+              content: (
+                <TrafficPanel
+                  canAdmin={canAdmin}
+                  sim={live.sim}
+                  congestion={live.congestion}
+                  disabled={offline}
+                  showTraffic={showTraffic}
+                  choosing={mode === 'congestion'}
+                  onShowTraffic={toggleTraffic}
+                  onChangeClock={change}
+                  onChoose={() => changeMode(mode === 'congestion' ? 'emergency' : 'congestion')}
+                  onRemove={(id) => attempt(() => removeCongestion(id))}
+                />
+              ),
+            },
+            {
+              key: 'routes',
+              label: 'Routes',
+              content: (
+                <>
+                  <RouteCompare
+                    points={mode === 'compare' ? comparePoints : null}
+                    result={comparison}
+                    disabled={offline}
+                    onStart={() => changeMode('compare')}
+                    onStop={() => changeMode('emergency')}
+                  />
+                  <section>
+                    <h2>Road network</h2>
+                    {city ? (
+                      <dl className="facts">
+                        <dt>Nodes</dt><dd>{city.nodes.toLocaleString()}</dd>
+                        <dt>Directed edges</dt><dd>{city.edges.toLocaleString()}</dd>
+                        <dt>Signal junctions</dt><dd>{city.junctions.length}</dd>
+                      </dl>
+                    ) : (
+                      <p className="muted">Loading…</p>
+                    )}
+                    <label className="toggle">
+                      <input type="checkbox" checked={showRoads} onChange={toggleRoads} /> Show road graph
+                    </label>
+                  </section>
+                </>
+              ),
+            },
+          ]}
         />
-        <EmergencyList
-          emergencies={live.emergencies}
-          finished={live.finished}
-          ambulances={live.ambulances}
-          disabled={offline}
-          onAdd={() => { changeMode('emergency'); setPlace(cityMap.current.getCenter()); }}
-        />
-        <FleetList ambulances={live.ambulances} onSelect={(id) => cityMap.current.focusAmbulance(id)} />
-        <TrafficPanel
-          canAdmin={canAdmin}
-          sim={live.sim}
-          congestion={live.congestion}
-          disabled={offline}
-          showTraffic={showTraffic}
-          choosing={mode === 'congestion'}
-          onShowTraffic={toggleTraffic}
-          onChangeClock={(changes) => attempt(() => updateSimulation(changes))}
-          onChoose={() => changeMode(mode === 'congestion' ? 'emergency' : 'congestion')}
-          onRemove={(id) => attempt(() => removeCongestion(id))}
-        />
-        <RouteCompare
-          points={mode === 'compare' ? comparePoints : null}
-          result={comparison}
-          disabled={offline}
-          onStart={() => changeMode('compare')}
-          onStop={() => changeMode('emergency')}
-        />
-
-        <section>
-          <h2>Road network</h2>
-          {city ? (
-            <dl className="facts">
-              <dt>Nodes</dt><dd>{city.nodes.toLocaleString()}</dd>
-              <dt>Directed edges</dt><dd>{city.edges.toLocaleString()}</dd>
-              <dt>Signal junctions</dt><dd>{city.junctions}</dd>
-            </dl>
-          ) : (
-            <p className="muted">Loading…</p>
-          )}
-          <label className="toggle">
-            <input type="checkbox" checked={showRoads} onChange={toggleRoads} /> Show road graph
-          </label>
-        </section>
       </aside>
     </div>
   );

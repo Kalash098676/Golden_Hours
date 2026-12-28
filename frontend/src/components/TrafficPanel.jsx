@@ -11,9 +11,6 @@ export default function TrafficPanel({
   return (
     <section>
       <h2>Traffic</h2>
-      <p className="city-clock">
-        City time <strong>{pad(hour)}:{pad(Math.floor(seconds / 60) % 60)}</strong>, {sim?.dayType ?? 'weekday'}
-      </p>
       <label className="toggle">
         <input type="checkbox" checked={showTraffic} disabled={disabled} onChange={(event) => onShowTraffic(event.target.checked)} />
         Show predicted traffic
@@ -58,7 +55,7 @@ export default function TrafficPanel({
       </ul>
       {canAdmin && <div className="buttons spaced">
         <button type="button" disabled={disabled} aria-pressed={choosing} onClick={onChoose}>
-          {choosing ? 'Click the map, or press to cancel' : 'Add congestion'}
+          {choosing ? 'Cancel' : 'Add congestion'}
         </button>
       </div>}
     </section>

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { formatDuration, STATUSES } from '../labels.js';
+import TripSteps from './TripSteps.jsx';
 import { createCityMap } from '../map/cityMap.js';
 
 const EMPTY = { ambulances: [], emergencies: [], hospitals: [], signals: [] };
@@ -54,13 +55,14 @@ export default function RaceMap({ title, side, raceId, network, place, onPick })
   else if (ambulance) status = STATUSES[ambulance.status];
 
   return (
-    <section className="race-side">
+    <section className={`race-side ${result ? 'arrived' : ''}`}>
       <div className="race-heading">
         <h3>{title}</h3>
         <span className="clock">{formatDuration(result?.totalSeconds ?? side?.simTime ?? 0)}</span>
         <span>{status}</span>
         <span className="muted">Waited at red: {formatDuration(atRed)}</span>
       </div>
+      <TripSteps status={result ? 'COMPLETED' : ambulance?.status} />
       <div className="map" ref={element} aria-label={`Map: ${title}`} />
     </section>
   );

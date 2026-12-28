@@ -9,7 +9,6 @@ const ROWS = [
 
 /** points is null when the tool is off. */
 export default function RouteCompare({ points, result, disabled, onStart, onStop }) {
-  const hint = ['Click the map to choose the start.', 'Now click the end.'][points?.length] ?? '';
   return (
     <section>
       <h2>Dijkstra and A*</h2>
@@ -17,7 +16,7 @@ export default function RouteCompare({ points, result, disabled, onStart, onStop
         <button type="button" onClick={onStart} disabled={disabled}>{points ? 'Start again' : 'Compare a route'}</button>
         {points && <button type="button" onClick={onStop}>Close</button>}
       </div>
-      <p className="muted hint" role="status">{hint}</p>
+      {!result && <p className="muted hint">Choose two points to see how many places each algorithm visits before it finds the fastest route.</p>}
       {result && (
         <table>
           <thead>
