@@ -1,5 +1,7 @@
 # GoldenHour
 
+[![Tests](https://github.com/Kalash098676/Golden_Hours/actions/workflows/tests.yml/badge.svg)](https://github.com/Kalash098676/Golden_Hours/actions/workflows/tests.yml)
+
 An ambulance green corridor **simulator** for Indiranagar, Bengaluru. Drop an
 emergency on the map: the system picks an ambulance and a hospital, finds the
 fastest route, turns signals green ahead of the ambulance, and compares the
@@ -9,6 +11,37 @@ trip with and without the corridor.
 names come from OpenStreetMap. Ambulances, emergencies, traffic, signal
 timings, beds and hospital specialties are made up. Nothing here is evidence of
 real-world time savings.
+
+![Three emergencies on the live map, then a race between normal signals and the green corridor](docs/images/demo.gif)
+
+## Result: 100 simulated races
+
+![Chart: 33 of 100 races saved no time, and the rest saved between 1 and 112 seconds](docs/experiment.svg)
+
+| 100 paired races, same conditions on both sides | |
+|---|---|
+| Average time saved | 24.9 s, or 4.7% of the trip |
+| 95% confidence interval for that average | 19.6 to 30.1 s |
+| Median | 17.7 s |
+| Races where the corridor was faster | 67 |
+| Races with no difference | 33 |
+| Races where it was slower | 0 |
+
+Each race has a random patient location, emergency type, hour, day type and signal
+state. In all 33 races with no difference, the trip met no red light even with
+normal signals, so there was nothing to save. The normal side waits at every red light, which may overstate the
+saving, and the extra waiting for other drivers is not counted.
+
+`npm run experiment` in `backend` repeats exactly these races without a database.
+The data for each race is in [docs/experiment.json](docs/experiment.json).
+
+## Screenshots
+
+| Live map | Race |
+|---|---|
+| ![Live map with ambulances, routes and signals](docs/images/live-map.jpg) | ![Two maps side by side, the corridor side has arrived first](docs/images/race.jpg) |
+
+![Analytics page with average times and bar charts](docs/images/analytics.jpg)
 
 ## Features
 
@@ -84,7 +117,7 @@ message. Hiding buttons in the browser is only for convenience.
 `npm run seed` puts the starting data and passwords back, including changes made on
 the Manage page to seeded ambulances, hospitals and signals.
 
-Run `npm test` in either folder. `npm run import:osm` (in backend) downloads
+Run `npm test` in either folder. GitHub Actions runs every test on each push. `npm run import:osm` (in backend) downloads
 the roads again, but you do not need it: `graph.json` is already saved. If you
 do run it, run `npm run seed` afterwards so all locations match the new roads.
 

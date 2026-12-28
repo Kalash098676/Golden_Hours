@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 312" width="560" height="312" role="img" aria-label="Time saved by the green corridor in 100 simulated races. Average 24.9 seconds." font-family="Segoe UI, Arial, sans-serif">
+  <rect width="100%" height="100%" rx="8" fill="#11151b"/>
+  <text x="20" y="30" font-size="16" font-weight="600" fill="#e8edf2">Time saved by the green corridor in 100 simulated races</text>
+  <text x="20" y="50" font-size="12.5" fill="#9aa7b4">Number of races. Average saving: 24.9 s. Simulated data only.</text>
+  <path fill="#38acd9" d="M56,264 v-186 a4,4 0 0 1 4,-4 h16 a4,4 0 0 1 4,4 v186 z"/>
+  <text x="68" y="67" text-anchor="middle" font-size="12" fill="#e8edf2">33</text>
+  <text x="68" y="281" text-anchor="middle" font-size="10.5" fill="#9aa7b4">None</text>
+  <path fill="#38acd9" d="M100,264 v-65.0909090909091 a4,4 0 0 1 4,-4 h16 a4,4 0 0 1 4,4 v65.0909090909091 z"/>
+  <text x="112" y="187.9090909090909" text-anchor="middle" font-size="12" fill="#e8edf2">12</text>
+  <text x="112" y="281" text-anchor="middle" font-size="10.5" fill="#9aa7b4">1–14</text>
+  <path fill="#38acd9" d="M144,264 v-122.66666666666666 a4,4 0 0 1 4,-4 h16 a4,4 0 0 1 4,4 v122.66666666666666 z"/>
+  <text x="156" y="130.33333333333334" text-anchor="middle" font-size="12" fill="#e8edf2">22</text>
+  <text x="156" y="281" text-anchor="middle" font-size="10.5" fill="#9aa7b4">15–29</text>
+  <path fill="#38acd9" d="M188,264 v-76.60606060606061 a4,4 0 0 1 4,-4 h16 a4,4 0 0 1 4,4 v76.60606060606061 z"/>
+  <text x="200" y="176.39393939393938" text-anchor="middle" font-size="12" fill="#e8edf2">14</text>
+  <text x="200" y="281" text-anchor="middle" font-size="10.5" fill="#9aa7b4">30–44</text>
+  <path fill="#38acd9" d="M232,264 v-36.303030303030305 a4,4 0 0 1 4,-4 h16 a4,4 0 0 1 4,4 v36.303030303030305 z"/>
+  <text x="244" y="216.6969696969697" text-anchor="middle" font-size="12" fill="#e8edf2">7</text>
+  <text x="244" y="281" text-anchor="middle" font-size="10.5" fill="#9aa7b4">45–59</text>
+  <path fill="#38acd9" d="M276,264 v-36.303030303030305 a4,4 0 0 1 4,-4 h16 a4,4 0 0 1 4,4 v36.303030303030305 z"/>
+  <text x="288" y="216.6969696969697" text-anchor="middle" font-size="12" fill="#e8edf2">7</text>
+  <text x="288" y="281" text-anchor="middle" font-size="10.5" fill="#9aa7b4">60–74</text>
+  <path fill="#38acd9" d="M320,264 v-7.515151515151516 a4,4 0 0 1 4,-4 h16 a4,4 0 0 1 4,4 v7.515151515151516 z"/>
+  <text x="332" y="245.4848484848485" text-anchor="middle" font-size="12" fill="#e8edf2">2</text>
+  <text x="332" y="281" text-anchor="middle" font-size="10.5" fill="#9aa7b4">75–89</text>
+  <path fill="#38acd9" d="M364,264 v-7.515151515151516 a4,4 0 0 1 4,-4 h16 a4,4 0 0 1 4,4 v7.515151515151516 z"/>
+  <text x="376" y="245.4848484848485" text-anchor="middle" font-size="12" fill="#e8edf2">2</text>
+  <text x="376" y="281" text-anchor="middle" font-size="10.5" fill="#9aa7b4">90–104</text>
+  <path fill="#38acd9" d="M408,264 v-1.7575757575757578 a4,4 0 0 1 4,-4 h16 a4,4 0 0 1 4,4 v1.7575757575757578 z"/>
+  <text x="420" y="251.24242424242425" text-anchor="middle" font-size="12" fill="#e8edf2">1</text>
+  <text x="420" y="281" text-anchor="middle" font-size="10.5" fill="#9aa7b4">105–119</text>
+  <line x1="20" x2="540" y1="264" y2="264" stroke="#29313b"/>
+  <text x="280" y="302" text-anchor="middle" font-size="12" fill="#9aa7b4">Seconds saved</text>
+</svg>
