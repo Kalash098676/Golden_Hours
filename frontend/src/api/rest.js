@@ -1,3 +1,4 @@
+import { apiUrl } from './server.js';
 import { endSession, getSession } from './session.js';
 
 /** Calls the backend and turns every failure into an Error with a clear message. */
@@ -5,7 +6,7 @@ async function request(method, path, body) {
   const token = getSession()?.token;
   let response;
   try {
-    response = await fetch(`/api${path}`, {
+    response = await fetch(apiUrl(path), {
       method,
       headers: {
         ...(body !== undefined && { 'Content-Type': 'application/json' }),
@@ -14,7 +15,7 @@ async function request(method, path, body) {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
-    throw new Error('Cannot reach the server. Is it running?');
+    throw new Error('Cannot reach the server. If it was asleep, it needs about a minute to start. Please try again.');
   }
   if (response.status === 204) return null; // success, with nothing to read
   const answer = await response.json().catch(() => null);

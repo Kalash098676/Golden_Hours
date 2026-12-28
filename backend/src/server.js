@@ -129,6 +129,7 @@ async function main() {
     decisions,
     recordCongestion: congestionRecorder.record,
     runner,
+    allowedOrigins: config.allowedOrigins,
     pingDb: () => db.command({ ping: 1 }, { timeoutMS: 2000 }),
   });
   const server = createServer(app);

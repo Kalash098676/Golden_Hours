@@ -1,5 +1,6 @@
 import express from 'express';
 import { authenticate, authRoutes } from './auth.js';
+import { allowOrigins } from './cors.js';
 import { errorHandler, notFound } from './errors.js';
 import { roadShapes } from './roadShapes.js';
 import { analyticsRoutes } from './routes/analytics.js';
@@ -14,7 +15,7 @@ import { trafficRoutes } from './routes/traffic.js';
 
 /**
  * Builds the Express app. Everything it needs is passed in, so it is easy to test.
- * @param {object} deps  graph, runner, raceRunner, tokens, recordCongestion, pingDb
+ * @param {object} deps  graph, runner, raceRunner, tokens, recordCongestion, pingDb, allowedOrigins
  *   and the repositories: users, ambulances, hospitals, signals, decisions,
  *   emergencies, races, analytics
  */
@@ -22,6 +23,7 @@ export function createApp(deps) {
   const roads = roadShapes(deps.graph);
   const app = express();
   app.disable('x-powered-by');
+  app.use(allowOrigins(deps.allowedOrigins));
   app.use(express.json({ limit: '20kb' }));
 
   // Public: nothing else works without a login.

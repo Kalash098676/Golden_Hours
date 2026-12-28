@@ -65,3 +65,10 @@ test('clicked points snap to a road, and far or broken points are rejected', () 
     assert.throws(() => requireNodeNear(graph, bad, 'position'), { code: 'INVALID_INPUT' });
   }
 });
+
+test('on Render the server accepts outside connections, and elsewhere it does not', () => {
+  const env = { MONGODB_URI: 'mongodb://x', JWT_SECRET: 's'.repeat(32), HOST: '127.0.0.1' };
+  assert.equal(readConfig(env).host, '127.0.0.1');
+  assert.equal(readConfig({ ...env, RENDER: 'true' }).host, '0.0.0.0');
+  assert.deepEqual(readConfig({ ...env, ALLOWED_ORIGINS: 'https://a.app/, https://b.app' }).allowedOrigins, ['https://a.app', 'https://b.app']);
+});

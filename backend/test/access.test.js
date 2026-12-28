@@ -39,6 +39,7 @@ before(async () => {
   const app = createApp({
     graph, runner, tokens,
     raceRunner: { canStart: () => false, get: () => undefined },
+    allowedOrigins: [ORIGIN],
     recordCongestion: () => {},
     pingDb: async () => {},
     users: { findByUsername: async (username) => (username === 'sam' ? { id: 'u', username, role: 'dispatcher', passwordHash } : null) },
@@ -167,4 +168,15 @@ test('a driver receives only their own ambulance, route and job', async () => {
   assert.ok(!driverText.includes('amb2') && !driverText.includes('AMB-2'));
   assert.ok(!JSON.stringify(other.messages).includes('job1'));
   for (const { socket } of [staff, driver, other]) socket.close();
+});
+
+test('only the allowed website may call the API from another address', async () => {
+  const ask = (origin) => fetch(`http://${base}/api/ambulances`, {
+    method: 'OPTIONS', headers: { Origin: origin, 'Access-Control-Request-Method': 'GET' },
+  });
+  const allowed = await ask(ORIGIN);
+  assert.equal(allowed.status, 204);
+  assert.equal(allowed.headers.get('access-control-allow-origin'), ORIGIN);
+  assert.match(allowed.headers.get('access-control-allow-headers'), /Authorization/);
+  assert.equal((await ask('https://evil.example')).headers.get('access-control-allow-origin'), null);
 });

@@ -125,6 +125,21 @@ do run it, run `npm run seed` afterwards so all locations match the new roads.
 
 There is a [2-minute demo script](docs/DEMO.md).
 
+## Put it online
+
+The frontend can run on Vercel and the backend on Render. The browser then talks to Render directly.
+
+| Where | Setting | Value |
+|---|---|---|
+| Render | Root directory, build, start | `backend`, `npm install`, `npm start` |
+| Render | `MONGODB_URI`, `JWT_SECRET` | The same values as in `backend/.env` |
+| Render | `ALLOWED_ORIGINS` | The Vercel address, such as `https://example.vercel.app` |
+| Vercel | Root directory | `frontend` |
+| Vercel | `VITE_BACKEND_URL` | The Render address, such as `https://example.onrender.com` |
+
+Vercel reads `VITE_BACKEND_URL` while building, so deploy again after changing it. MongoDB Atlas must
+allow connections from Render under **Network Access**.
+
 ## How a race stays fair
 
 Both sides are separate worlds built from the same inputs: ambulance, hospital,

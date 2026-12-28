@@ -1,3 +1,4 @@
+import { socketUrl } from './server.js';
 import { endSession, getSession } from './session.js';
 
 const FIRST_RETRY_MS = 500;
@@ -10,7 +11,6 @@ const NOT_LOGGED_IN = 4401; // the server's close code for a bad or expired logi
  * @returns {{ send: (type: string, payload?: object) => void, close: () => void }}
  */
 export function openSocket({ onMessage, onStatus }) {
-  const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
   let socket;
   let retryTimer;
   let retryDelay = FIRST_RETRY_MS;
@@ -22,7 +22,7 @@ export function openSocket({ onMessage, onStatus }) {
 
   function connect() {
     onStatus('connecting');
-    const current = new WebSocket(`${protocol}://${window.location.host}/ws`);
+    const current = new WebSocket(socketUrl());
     socket = current;
     current.onopen = () => {
       if (closed) current.close();

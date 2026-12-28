@@ -36,13 +36,15 @@ export function readConfig(env = process.env) {
   return {
     mongoUri,
     mongoDb: env.MONGODB_DB || 'goldenhour',
-    host: env.HOST || '127.0.0.1',
+    // Render sets RENDER itself. Its visitors arrive from outside the machine,
+    // so listening on 127.0.0.1 can never work there.
+    host: env.RENDER ? '0.0.0.0' : env.HOST || '127.0.0.1',
     port,
     simSpeed,
     jwtSecret,
     allowedOrigins: (env.ALLOWED_ORIGINS || 'http://localhost:5173,http://127.0.0.1:5173')
       .split(',')
-      .map((origin) => origin.trim())
+      .map((origin) => origin.trim().replace(/\/+$/, '')) // browsers send it without a slash
       .filter(Boolean),
   };
 }
