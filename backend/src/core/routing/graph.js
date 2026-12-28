@@ -1,6 +1,7 @@
 // The road graph in memory, with fast lookups.
 
 import { distanceMeters } from '../geo.js';
+import { buildJunctions } from '../signals/junctions.js';
 
 /** @param {{nodes: object[], edges: object[]}} data  contents of graph.json */
 export function createGraph(data) {
@@ -30,7 +31,8 @@ export function createGraph(data) {
     maxSpeedMps = Math.max(maxSpeedMps, full.speedMps);
   }
 
-  return { nodes, edges, outgoing, incoming, maxSpeedMps };
+  const graph = { nodes, edges, outgoing, incoming, maxSpeedMps };
+  return { ...graph, junctions: buildJunctions(graph) };
 }
 
 /** Checks every node. With about a thousand nodes this is fast enough. */

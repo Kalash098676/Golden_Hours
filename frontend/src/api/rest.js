@@ -17,6 +17,8 @@ export const getNetwork = () => request('/network');
 export const getHospitals = () => request('/hospitals');
 export const getFinishedEmergencies = () => request('/emergencies?status=COMPLETED&limit=5');
 
+export const getSignalDecisions = () => request('/signal-decisions?limit=5');
+
 const send = (method, path, body) =>
   request(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 

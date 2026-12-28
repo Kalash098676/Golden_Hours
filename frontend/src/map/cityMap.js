@@ -42,6 +42,7 @@ export function createCityMap(container, { onClick }) {
   const hospitalLayer = L.layerGroup().addTo(map);
   const routeLayer = L.layerGroup().addTo(map);
   const compareLayer = L.layerGroup().addTo(map);
+  const junctions = new Map(); // id -> { ring, lights: [{ element, phase }], last }
   const ambulances = new Map(); // id -> { marker, samples }
   const routes = new Map(); // ambulance id -> Leaflet layer
   const emergencies = new Map(); // id -> marker
@@ -49,6 +50,24 @@ export function createCityMap(container, { onClick }) {
   let pin = null;
 
   map.on('click', ({ latlng }) => onClick([latlng.lat, latlng.lng]));
+
+  // Signals can arrive before the network has loaded, so keep the latest.
+  let latestSignals = [];
+  function showSignals(signals) {
+    latestSignals = signals;
+    for (const [id, phase, state, corridorFor] of signals) {
+      const junction = junctions.get(id);
+      const key = `${phase}${state}${corridorFor}`;
+      if (!junction || junction.last === key) continue; // touch the page only on a change
+      junction.last = key;
+      for (const light of junction.lights) {
+        const changing = state === 'YELLOW' ? 'yellow' : 'green';
+        const colour = light.phase === phase && state !== 'ALL_RED' ? changing : 'red';
+        light.element.className = `signal-light signal-${colour}`;
+      }
+      junction.ring.getElement()?.classList.toggle('active', corridorFor !== null);
+    }
+  }
 
   function setRoute(ambulanceId, route) {
     routes.get(ambulanceId)?.remove();
@@ -87,16 +106,24 @@ export function createCityMap(container, { onClick }) {
   });
 
   return {
-    setNetwork({ roads, signals }) {
+    setNetwork({ roads, junctions: list }) {
       roadLayer.clearLayers();
       signalLayer.clearLayers();
+      junctions.clear();
       // One canvas is much lighter than thousands of SVG elements.
       L.polyline(roads, { renderer: L.canvas(), color: '#5b8296', weight: 1.5, interactive: false }).addTo(roadLayer);
-      for (const { position } of signals) {
-        L.marker(position, { icon: labelIcon('signal-marker', '', [10, 10]), alt: 'Traffic signal', keyboard: false })
-          .bindPopup(popupText('Traffic signal', ['Location from OpenStreetMap', 'Signal cycles arrive in Phase 3']))
-          .addTo(signalLayer);
+      for (const { id, name, position, approaches } of list) {
+        const ring = L.circleMarker(position, { radius: 20, className: 'corridor-ring', interactive: false }).addTo(signalLayer);
+        const lights = approaches.map((approach) => {
+          const icon = labelIcon('signal-light', '', [12, 12]);
+          L.marker(approach.position, { icon, alt: `Signal at ${name}`, keyboard: false })
+            .bindPopup(popupText(name, ['Location from OpenStreetMap', 'Timings are simulated']))
+            .addTo(signalLayer);
+          return { element: icon.options.html, phase: approach.phase };
+        });
+        junctions.set(id, { ring, lights, last: '' });
       }
+      showSignals(latestSignals);
     },
 
     setHospitals(list) {
@@ -120,7 +147,8 @@ export function createCityMap(container, { onClick }) {
     },
 
     /** Full state: replaces all ambulances and routes. */
-    applySnapshot({ ambulances: list, emergencies: open, hospitals: beds }) {
+    applySnapshot({ ambulances: list, emergencies: open, hospitals: beds, signals }) {
+      showSignals(signals);
       routeLayer.clearLayers();
       routes.clear();
       for (const marker of emergencies.values()) marker.remove();
@@ -165,8 +193,9 @@ export function createCityMap(container, { onClick }) {
       return [lat, lng];
     },
 
-    /** Frequent update: positions only. */
-    applyState(list) {
+    /** Frequent update: positions and signals. */
+    applyState({ ambulances: list, signals }) {
+      showSignals(signals);
       const time = performance.now();
       for (const { id, position } of list) {
         const ambulance = ambulances.get(id);

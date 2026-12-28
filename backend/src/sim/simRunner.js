@@ -1,7 +1,8 @@
 // Connects the pure engine to real time: decides how many ticks to run and
 // when to broadcast. The engine itself knows nothing about clocks.
 
-import { createEmergency, TICK_SECONDS, tick } from '../core/engine.js';
+import { createEmergency, tick, updateCorridor, updateSignalTimings } from '../core/engine.js';
+import { TICK_SECONDS } from '../core/time.js';
 
 const LOOP_MS = 50;
 const BROADCAST_MS = 200; // 5 updates per second
@@ -36,6 +37,13 @@ export function createSimRunner({ graph, world, speed = 1, onState, onEvents, on
     }
   }
 
+  const getSettings = () => ({
+    paused,
+    speed,
+    corridorEnabled: currentWorld.corridor.enabled,
+    corridorThreshold: currentWorld.corridor.thresholdSeconds,
+  });
+
   function stop() {
     clearInterval(timer);
     timer = null;
@@ -67,11 +75,18 @@ export function createSimRunner({ graph, world, speed = 1, onState, onEvents, on
       return result.emergency;
     },
     getWorld: () => currentWorld,
-    getSettings: () => ({ paused, speed }),
+    getSettings,
+    updateSignalTimings(junctionId, timings) {
+      currentWorld = updateSignalTimings(currentWorld, junctionId, timings);
+    },
     updateSettings(changes) {
       paused = changes.paused ?? paused;
       speed = changes.speed ?? speed;
-      return { paused, speed };
+      currentWorld = updateCorridor(currentWorld, {
+        enabled: changes.corridorEnabled ?? currentWorld.corridor.enabled,
+        thresholdSeconds: changes.corridorThreshold ?? currentWorld.corridor.thresholdSeconds,
+      });
+      return getSettings();
     },
   };
 }

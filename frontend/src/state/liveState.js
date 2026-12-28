@@ -7,24 +7,26 @@ export const initialState = {
   hospitals: {}, // id -> { id, name, freeBeds }
   emergencies: [], // unfinished ones
   finished: [], // completed ones, newest first
+  decisions: [], // signal conflicts, newest first
 };
 
-const MAX_FINISHED = 5;
+const MAX_LISTED = 5;
 
 export function liveReducer(state, { type, payload }) {
   switch (type) {
     case 'snapshot': {
-      const { ambulances, hospitals, emergencies, ...sim } = payload;
+      const { ambulances, hospitals, emergencies, signals, ...sim } = payload;
       return {
         ...state,
         sim,
+        decisions: [], // the server may have restarted; the page loads them again
         ambulances,
         hospitals: Object.fromEntries(hospitals.map((hospital) => [hospital.id, hospital])),
         emergencies: sortByUrgency(emergencies),
       };
     }
     case 'state': {
-      const { ambulances, ...sim } = payload;
+      const { ambulances, signals, ...sim } = payload; // only the map draws signals
       const known = new Map(state.ambulances.map((ambulance) => [ambulance.id, ambulance]));
       // Updates leave out the code to stay small, so keep it from the snapshot.
       return { ...state, sim, ambulances: ambulances.map((a) => ({ ...known.get(a.id), ...a })) };
@@ -37,7 +39,7 @@ export function liveReducer(state, { type, payload }) {
       return {
         ...state,
         emergencies: others,
-        finished: addFinished(state.finished, [payload]),
+        finished: addNewest(state.finished, [payload]),
       };
     }
     case 'hospital.updated':
@@ -46,7 +48,13 @@ export function liveReducer(state, { type, payload }) {
         hospitals: { ...state.hospitals, [payload.id]: { ...state.hospitals[payload.id], ...payload } },
       };
     case 'history.loaded':
-      return { ...state, finished: addFinished([], [...state.finished, ...payload]) };
+      return {
+        ...state,
+        finished: addNewest(payload.finished, state.finished),
+        decisions: addNewest(payload.decisions, state.decisions),
+      };
+    case 'signal.decision':
+      return { ...state, decisions: addNewest(state.decisions, [payload]) };
     default:
       return state;
   }
@@ -56,8 +64,8 @@ function sortByUrgency(emergencies) {
   return emergencies.toSorted((a, b) => a.severity - b.severity || a.times.created - b.times.created);
 }
 
-function addFinished(list, added) {
+function addNewest(list, added) {
   const all = [...added, ...list];
   const firstOfEach = all.filter((item, i) => all.findIndex(({ id }) => id === item.id) === i);
-  return firstOfEach.slice(0, MAX_FINISHED);
+  return firstOfEach.slice(0, MAX_LISTED);
 }

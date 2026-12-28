@@ -19,6 +19,13 @@ export const STATUSES = {
   COMPLETED: 'Completed',
 };
 
+/** Why one ambulance went first, and what the signal did about it. */
+export const DECISION_ACTIONS = {
+  SWITCH: 'Signal switches to it safely',
+  KEEP_GREEN: 'Signal stays green for it',
+  WAIT_UNTIL_CLEAR: 'Waiting for the junction to clear',
+};
+
 /** 75 -> "1:15" */
 export function formatDuration(seconds) {
   const whole = Math.round(seconds);

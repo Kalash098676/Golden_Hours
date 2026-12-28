@@ -1,7 +1,7 @@
 # GoldenHour
 
 An ambulance green corridor **simulator** for Indiranagar, Bengaluru.
-Status: Phase 2 of 5 (emergencies, ambulance and hospital assignment, routing).
+Status: Phase 3 of 5 (signal cycles, green corridor, conflict handling).
 
 The road network and signal locations come from OpenStreetMap. Ambulances,
 bed counts and hospital specialties are simulated. The results are not

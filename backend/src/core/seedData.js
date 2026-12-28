@@ -2,6 +2,7 @@
 
 import { createRng } from './rng.js';
 import { findNearestNode } from './routing/graph.js';
+import { cycleSeconds, DEFAULT_TIMINGS } from './signals/controller.js';
 
 export const AMBULANCE_COUNT = 6;
 
@@ -34,5 +35,13 @@ export function buildSeedData(graph, hospitalList, seed) {
     active: true,
   }));
 
-  return { hospitals, ambulances };
+  // Different starting points, so the city's lights do not all change together.
+  const signals = graph.junctions.list.map(({ id, name }) => ({
+    junctionId: id,
+    name,
+    timings: DEFAULT_TIMINGS,
+    offset: rng.int(0, cycleSeconds(DEFAULT_TIMINGS) - 1),
+  }));
+
+  return { hospitals, ambulances, signals };
 }

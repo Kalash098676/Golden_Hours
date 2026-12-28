@@ -1,21 +1,21 @@
-// Saves emergencies in the background, so a slow database never slows the
-// simulation. Each save holds the full emergency, so if several updates are
-// waiting for one emergency, only the newest needs to be written.
+// Saves records in the background, so a slow database never slows the
+// simulation. Each save holds the full record, so if several updates are
+// waiting for one id, only the newest needs to be written.
 
 export function createRecorder({ save, retryMs = 2000, onError = console.error }) {
-  const pending = new Map(); // emergency id -> newest version
+  const pending = new Map(); // record id -> newest version
   let running = null;
   let stopped = false;
 
   async function writeAll() {
     while (pending.size > 0) {
-      const [id, emergency] = pending.entries().next().value;
+      const [id, item] = pending.entries().next().value;
       pending.delete(id);
       try {
-        await save(emergency);
+        await save(item);
       } catch (error) {
-        onError(`Could not save emergency ${id}: ${error.message}`);
-        if (!pending.has(id)) pending.set(id, emergency); // keep a newer version if there is one
+        onError(`Could not save record ${id}: ${error.message}`);
+        if (!pending.has(id)) pending.set(id, item); // keep a newer version if there is one
         if (stopped) return;
         await new Promise((resolve) => setTimeout(resolve, retryMs));
       }
@@ -28,8 +28,8 @@ export function createRecorder({ save, retryMs = 2000, onError = console.error }
   }
 
   return {
-    record(emergency) {
-      pending.set(emergency.id, emergency);
+    record(item) {
+      pending.set(item.id, item);
       flush();
     },
     /** Writes what is left. Gives up after timeoutMs so shutdown cannot hang. */

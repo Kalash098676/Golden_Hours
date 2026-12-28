@@ -9,6 +9,7 @@ import { createAmbulanceRepository } from './db/repositories/ambulances.js';
 import { createEmergencyRepository } from './db/repositories/emergencies.js';
 import { createHospitalRepository } from './db/repositories/hospitals.js';
 import { createApp } from './http/app.js';
+import { createDecisionRepository, createSignalRepository } from './db/repositories/signals.js';
 import { loadGraph } from './loadGraph.js';
 import { createRecorder } from './sim/recorder.js';
 import { createSimRunner } from './sim/simRunner.js';
@@ -24,20 +25,26 @@ async function main() {
   const ambulances = createAmbulanceRepository(db);
   const hospitals = createHospitalRepository(db);
   const emergencies = createEmergencyRepository(db);
-  const [fleet, hospitalList] = await Promise.all([ambulances.listActive(), hospitals.list()]);
-  if (fleet.length === 0 || hospitalList.length === 0) {
+  const signals = createSignalRepository(db);
+  const [fleet, hospitalList, signalList] = await Promise.all([
+    ambulances.listActive(), hospitals.list(), signals.list(),
+  ]);
+  if ([fleet, hospitalList, signalList].some((list) => list.length === 0)) {
     await client.close();
-    throw new Error('The database has no ambulances or hospitals. Run "npm run seed" first.');
+    throw new Error('The database is missing ambulances, hospitals or signals. Run "npm run seed" first.');
   }
 
   const interrupted = await emergencies.interruptUnfinished();
   if (interrupted > 0) console.log(`Marked ${interrupted} unfinished emergencies as INTERRUPTED.`);
 
   const runId = randomUUID(); // tells apart the emergencies of each server run
+  const decisions = createDecisionRepository(db, runId);
   const recorder = createRecorder({ save: (emergency) => emergencies.save(emergency, runId) });
+  const decisionRecorder = createRecorder({ save: (decision) => decisions.save(decision) });
   const world = createWorld(graph, {
     ambulances: fleet.map(({ id, code, homeNodeId }) => ({ id, code, nodeId: homeNodeId })),
     hospitals: hospitalList,
+    signals: signalList,
   });
 
   let hub;
@@ -50,6 +57,7 @@ async function main() {
       for (const event of events) {
         hub.broadcast(eventMessage(graph, event));
         if (event.type === 'EMERGENCY_UPDATED') recorder.record(event.emergency);
+        if (event.type === 'SIGNAL_DECISION') decisionRecorder.record(event.decision);
       }
     },
     onError: (error) => {
@@ -63,6 +71,8 @@ async function main() {
     ambulances,
     hospitals,
     emergencies,
+    signals,
+    decisions,
     runner,
     pingDb: () => db.command({ ping: 1 }, { timeoutMS: 2000 }),
   });
@@ -75,7 +85,7 @@ async function main() {
     runner.stop();
     hub?.close();
     server.close();
-    await recorder.stop();
+    await Promise.all([recorder.stop(), decisionRecorder.stop()]);
     await client.close();
     process.exit(exitCode);
   }

@@ -1,8 +1,10 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import {
-  compareRoutes, createEmergency, getFinishedEmergencies, getHospitals, getNetwork, updateSimulation,
+  compareRoutes, createEmergency, getFinishedEmergencies, getHospitals, getNetwork, getSignalDecisions,
+  updateSimulation,
 } from '../api/rest.js';
 import { openSocket } from '../api/socket.js';
+import CorridorPanel from '../components/CorridorPanel.jsx';
 import EmergencyForm from '../components/EmergencyForm.jsx';
 import EmergencyList from '../components/EmergencyList.jsx';
 import FleetList from '../components/FleetList.jsx';
@@ -15,7 +17,7 @@ import { initialState, liveReducer } from '../state/liveState.js';
 /** Passes a server message to the map. React state is updated separately. */
 function updateMap(map, { type, payload }) {
   if (type === 'snapshot') map.applySnapshot(payload);
-  else if (type === 'state') map.applyState(payload.ambulances);
+  else if (type === 'state') map.applyState(payload);
   else if (type === 'route.updated') map.setRoute(payload.ambulanceId, payload.route);
   else if (type === 'emergency.updated') map.setEmergency(payload);
   else if (type === 'hospital.updated') map.setFreeBeds(payload.id, payload.freeBeds);
@@ -44,14 +46,22 @@ export default function LivePage() {
 
     async function loadCity() {
       try {
-        const [network, hospitals, finished] = await Promise.all([getNetwork(), getHospitals(), getFinishedEmergencies()]);
+        const [network, hospitals] = await Promise.all([getNetwork(), getHospitals()]);
         if (!active) return;
         map.setNetwork(network);
         map.setHospitals(hospitals);
-        dispatch({ type: 'history.loaded', payload: finished });
         cityLoaded = true;
-        setCity({ nodes: network.nodeCount, edges: network.edgeCount, signals: network.signals.length });
+        setCity({ nodes: network.nodeCount, edges: network.edgeCount, junctions: network.junctions.length });
         setError('');
+      } catch (loadError) {
+        if (active) setError(loadError.message);
+      }
+    }
+
+    async function loadHistory() {
+      try {
+        const [finished, decisions] = await Promise.all([getFinishedEmergencies(), getSignalDecisions()]);
+        if (active) dispatch({ type: 'history.loaded', payload: { finished, decisions } });
       } catch (loadError) {
         if (active) setError(loadError.message);
       }
@@ -62,8 +72,10 @@ export default function LivePage() {
       onMessage(message) {
         updateMap(map, message);
         dispatch(message);
+        if (message.type !== 'snapshot') return;
+        loadHistory();
         // Also covers the case where the page was opened before the server.
-        if (message.type === 'snapshot' && !cityLoaded) loadCity();
+        if (!cityLoaded) loadCity();
       },
     });
 
@@ -140,6 +152,12 @@ export default function LivePage() {
       <aside className="panel">
         {error && <p className="error" role="alert">{error}</p>}
         <SimControls sim={live.sim} disabled={offline} onChange={(changes) => attempt(() => updateSimulation(changes))} />
+        <CorridorPanel
+          sim={live.sim}
+          decisions={live.decisions}
+          disabled={offline}
+          onChange={(changes) => attempt(() => updateSimulation(changes))}
+        />
         <EmergencyList
           emergencies={live.emergencies}
           finished={live.finished}
@@ -163,7 +181,7 @@ export default function LivePage() {
             <dl className="facts">
               <dt>Nodes</dt><dd>{city.nodes.toLocaleString()}</dd>
               <dt>Directed edges</dt><dd>{city.edges.toLocaleString()}</dd>
-              <dt>Signal points</dt><dd>{city.signals}</dd>
+              <dt>Signal junctions</dt><dd>{city.junctions}</dd>
             </dl>
           ) : (
             <p className="muted">Loading…</p>

@@ -137,7 +137,13 @@ th:first-child { text-align: left; font-weight: 400; color: var(--muted); }
 .pin-marker { border: 2px dashed var(--text); background: rgb(10 12 16 / 0.8); color: var(--text); }
 .compare-line { stroke: var(--text); stroke-width: 4; stroke-dasharray: 2 8; }
 @keyframes pulse { from { transform: scale(1); opacity: 0.9; } to { transform: scale(2.4); opacity: 0; } }
-.signal-marker { width: 10px; height: 10px; border: 2px solid var(--muted); background: var(--bg); transform: rotate(45deg); }
+/* Each colour also has its own shape: red square, yellow diamond, green circle. */
+.signal-light { width: 12px; height: 12px; border: 2px solid var(--bg); background: var(--muted); }
+.signal-red { background: #ff5a52; }
+.signal-yellow { background: #ffc83d; transform: rotate(45deg); }
+.signal-green { border-radius: 50%; background: #4fd17f; }
+.corridor-ring { fill: none; stroke: none; }
+.corridor-ring.active { stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 5 4; }
 
 @media (max-width: 760px) {
   .layout { grid-template: auto 55dvh auto / minmax(0, 1fr); height: auto; }
@@ -151,3 +157,7 @@ th:first-child { text-align: left; font-weight: 400; color: var(--muted); }
 .spaced { margin: 10px 0 16px; }
 .hint:not(:empty) { margin-top: 10px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.threshold { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 0.875rem; }
+.threshold select { width: auto; }
+.panel h3 { margin: 16px 0 8px; font-size: 0.875rem; font-weight: 600; color: var(--muted); }

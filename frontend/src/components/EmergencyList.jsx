@@ -29,13 +29,16 @@ export default function EmergencyList({ emergencies, finished, ambulances, hospi
         <>
           <h2>Recently completed</h2>
           <ul className="cards">
-            {finished.map(({ id, type, times }) => (
+            {finished.map(({ id, type, times, secondsAtRed }) => (
               <li key={id}>
                 <strong>{TYPES[type]}</strong>
                 <span className="muted">
                   Reached in {formatDuration(times.atPatient - times.created)}, total{' '}
                   {formatDuration(times.atHospital - times.created)}
                 </span>
+                {secondsAtRed !== undefined && (
+                  <span className="muted">Waited at red for {formatDuration(secondsAtRed)}</span>
+                )}
               </li>
             ))}
           </ul>

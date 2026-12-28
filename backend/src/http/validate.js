@@ -17,6 +17,13 @@ export function requireObject(body, allowedFields) {
   return body;
 }
 
+export function requireWholeNumber(value, field, { min, max }) {
+  if (!Number.isInteger(value) || value < min || value > max) {
+    throw invalidInput(`${field} must be a whole number from ${min} to ${max}`);
+  }
+  return value;
+}
+
 /** Turns a clicked [latitude, longitude] into the nearest road node. */
 export function requireNodeNear(graph, position, field) {
   const isPosition =

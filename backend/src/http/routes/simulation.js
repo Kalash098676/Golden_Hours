@@ -1,15 +1,25 @@
 import { Router } from 'express';
 import { ALLOWED_SPEEDS } from '../../config.js';
-import { invalidInput, requireObject } from '../validate.js';
+import { invalidInput, requireObject, requireWholeNumber } from '../validate.js';
+
+const FIELDS = ['paused', 'speed', 'corridorEnabled', 'corridorThreshold'];
+// Below 10 s there is no time for minimum green (5) + yellow (3) + all-red (2).
+const THRESHOLD_SECONDS = { min: 10, max: 120 };
 
 export function parseSettings(body) {
-  const { paused, speed } = requireObject(body, ['paused', 'speed']);
-  if (paused === undefined && speed === undefined) throw invalidInput('Send paused, speed or both');
+  const { paused, speed, corridorEnabled, corridorThreshold } = requireObject(body, FIELDS);
+  if (Object.keys(body).length === 0) throw invalidInput(`Send at least one of ${FIELDS.join(', ')}`);
   if (paused !== undefined && typeof paused !== 'boolean') throw invalidInput('paused must be true or false');
   if (speed !== undefined && !ALLOWED_SPEEDS.includes(speed)) {
     throw invalidInput(`speed must be one of ${ALLOWED_SPEEDS.join(', ')}`);
   }
-  return { paused, speed };
+  if (corridorEnabled !== undefined && typeof corridorEnabled !== 'boolean') {
+    throw invalidInput('corridorEnabled must be true or false');
+  }
+  if (corridorThreshold !== undefined) {
+    requireWholeNumber(corridorThreshold, 'corridorThreshold', THRESHOLD_SECONDS);
+  }
+  return { paused, speed, corridorEnabled, corridorThreshold };
 }
 
 export function simulationRoutes(runner) {

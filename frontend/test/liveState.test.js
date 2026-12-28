@@ -31,8 +31,14 @@ test('emergencies are sorted by severity and move to finished when completed', (
 test('history has no duplicates and is limited', () => {
   let state = update(start, emergency('x1', 1, 'COMPLETED'));
   const payload = ['x1', 'x2', 'x3', 'x4', 'x5', 'x6'].map((id) => emergency(id, 1, 'COMPLETED'));
-  state = liveReducer(state, { type: 'history.loaded', payload });
+  state = liveReducer(state, { type: 'history.loaded', payload: { finished: payload, decisions: [] } });
   assert.deepEqual(state.finished.map((e) => e.id), ['x1', 'x2', 'x3', 'x4', 'x5']);
+});
+
+test('signal decisions are listed newest first', () => {
+  let state = start;
+  for (const id of ['1', '2', '2']) state = liveReducer(state, { type: 'signal.decision', payload: { id } });
+  assert.deepEqual(state.decisions.map((d) => d.id), ['2', '1']);
 });
 
 test('bed updates keep the hospital name', () => {

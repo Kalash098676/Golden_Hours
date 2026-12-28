@@ -19,8 +19,12 @@ export function stateMessage(graph, world, settings) {
         emergencyId: ambulance.emergencyId,
         position: ambulance.position.map((value) => round(value, 6)), // about 10 cm
         speedKmh: ambulance.speedKmh,
+        atRed: ambulance.atRed,
         etaSeconds: ambulance.route && Math.ceil(secondsRemaining(graph, ambulance.route)),
       })),
+      // Short on purpose, as this is sent 5 times a second:
+      // [junction id, green or changing phase, state, ambulance being helped]
+      signals: world.signals.map((s) => [s.junctionId, s.phase, s.state, s.corridorFor]),
     },
   };
 }
@@ -58,6 +62,8 @@ export function eventMessage(graph, event) {
         type: 'hospital.updated',
         payload: { id: event.hospital.id, freeBeds: event.hospital.freeBeds },
       };
+    case 'SIGNAL_DECISION':
+      return { type: 'signal.decision', payload: event.decision };
     default:
       throw new Error(`No message for event ${event.type}`);
   }

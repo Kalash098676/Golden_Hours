@@ -1,0 +1,51 @@
+import { DECISION_ACTIONS, SEVERITIES } from '../labels.js';
+import { formatSimTime } from './SimControls.jsx';
+
+const THRESHOLDS = [15, 30, 45, 60];
+
+const describe = ({ code, severity, patientOnBoard }) =>
+  `${code} (${SEVERITIES[severity].toLowerCase()}${patientOnBoard ? ', patient on board' : ''})`;
+
+export default function CorridorPanel({ sim, decisions, disabled, onChange }) {
+  const threshold = sim?.corridorThreshold ?? 30;
+  // The API accepts other values too, so make sure the current one is listed.
+  const options = [...new Set([...THRESHOLDS, threshold])].sort((a, b) => a - b);
+
+  return (
+    <section>
+      <h2>Green corridor</h2>
+      <label className="toggle">
+        <input
+          type="checkbox"
+          checked={sim?.corridorEnabled ?? false}
+          disabled={disabled}
+          onChange={(event) => onChange({ corridorEnabled: event.target.checked })}
+        />
+        Turn signals green for ambulances
+      </label>
+      <label className="threshold">
+        Request green when arriving within
+        <select
+          value={threshold}
+          disabled={disabled}
+          onChange={(event) => onChange({ corridorThreshold: Number(event.target.value) })}
+        >
+          {options.map((seconds) => <option key={seconds} value={seconds}>{seconds} s</option>)}
+        </select>
+      </label>
+
+      <h3>Signal conflicts</h3>
+      {decisions.length === 0 && <p className="muted">None yet. They appear when two ambulances need different greens.</p>}
+      <ul className="cards">
+        {decisions.map(({ id, junctionName, simTime, winner, loser, reason, action }) => (
+          <li key={id}>
+            <span className="muted">{formatSimTime(simTime)}, {junctionName}</span>
+            <strong>{describe(winner)} goes before {describe(loser)}</strong>
+            <span>Reason: {reason}</span>
+            <span className="muted">{DECISION_ACTIONS[action]}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

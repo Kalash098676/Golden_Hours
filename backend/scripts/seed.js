@@ -1,4 +1,4 @@
-// Puts the starting ambulances and hospitals in MongoDB. Run: npm run seed
+// Puts the starting ambulances, hospitals and signals in MongoDB. Run: npm run seed
 // Safe to run again: it resets the seeded records and deletes nothing.
 
 import { readConfig } from '../src/config.js';
@@ -6,6 +6,7 @@ import { buildSeedData } from '../src/core/seedData.js';
 import { connectDb, ensureIndexes } from '../src/db/connect.js';
 import { createAmbulanceRepository } from '../src/db/repositories/ambulances.js';
 import { createHospitalRepository } from '../src/db/repositories/hospitals.js';
+import { createSignalRepository } from '../src/db/repositories/signals.js';
 import { loadGraph, readDataFile } from '../src/loadGraph.js';
 
 const SEED = 42;
@@ -23,7 +24,10 @@ try {
   await ensureIndexes(connection.db);
   await createHospitalRepository(connection.db).upsertMany(data.hospitals);
   await createAmbulanceRepository(connection.db).upsertMany(data.ambulances);
-  console.log(`Seeded ${data.ambulances.length} ambulances and ${data.hospitals.length} hospitals.`);
+  await createSignalRepository(connection.db).upsertMany(data.signals);
+  console.log(
+    `Seeded ${data.ambulances.length} ambulances, ${data.hospitals.length} hospitals and ${data.signals.length} signals.`,
+  );
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;

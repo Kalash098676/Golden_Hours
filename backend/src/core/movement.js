@@ -13,9 +13,10 @@ import { bearingDegrees } from './geo.js';
  * is lost at junctions and the tick size does not change the trip time.
  *
  * @param {RouteProgress} route
- * @returns {{route: RouteProgress, leftoverSeconds: number, arrived: boolean}}
+ * @param {(edge: object) => boolean} mayPass  false = stop at the end of this edge (red light)
+ * @returns {{route: RouteProgress, leftoverSeconds: number, arrived: boolean, stopped: boolean}}
  */
-export function advanceAlongRoute(graph, route, dt) {
+export function advanceAlongRoute(graph, route, dt, mayPass = () => true) {
   let { edgeIndex, offset } = route;
   let secondsLeft = dt;
 
@@ -24,7 +25,7 @@ export function advanceAlongRoute(graph, route, dt) {
     const secondsToEnd = (edge.length - offset) / edge.speedMps;
     if (secondsLeft < secondsToEnd) {
       offset += secondsLeft * edge.speedMps;
-      return { route: { ...route, edgeIndex, offset }, leftoverSeconds: 0, arrived: false };
+      return { route: { ...route, edgeIndex, offset }, leftoverSeconds: 0, arrived: false, stopped: false };
     }
     secondsLeft -= secondsToEnd;
     if (edgeIndex === route.edgeIds.length - 1) {
@@ -32,7 +33,11 @@ export function advanceAlongRoute(graph, route, dt) {
         route: { ...route, edgeIndex, offset: edge.length },
         leftoverSeconds: secondsLeft,
         arrived: true,
+        stopped: false,
       };
+    }
+    if (!mayPass(edge)) {
+      return { route: { ...route, edgeIndex, offset: edge.length }, leftoverSeconds: 0, arrived: false, stopped: true };
     }
     edgeIndex += 1;
     offset = 0;
