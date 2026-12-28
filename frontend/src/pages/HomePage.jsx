@@ -22,7 +22,7 @@ export default function HomePage({ user }) {
         <Logo />
         <nav aria-label="Site">
           <a href={CODE_URL}>Code on GitHub</a>
-          <a className="button primary" href={user ? '#/' : '#/login'}>{user ? 'Open the simulator' : 'Log in'}</a>
+          <a href={user ? '#/' : '#/login'}>{user ? 'Open the simulator' : 'Log in'}</a>
         </nav>
       </header>
 
@@ -35,6 +35,7 @@ export default function HomePage({ user }) {
               GoldenHour drives the same emergency twice through Indiranagar, Bengaluru: once with normal signals, and once
               with signals that turn green ahead of the ambulance.
             </p>
+            <p><a className="button primary" href="#/demo">Try the live demo</a></p>
             <p className="muted">
               Here is one of those races, a {TYPES[race.type].toLowerCase()} call at {race.hour}:00. It was chosen because it
               saved {race.savedSeconds} seconds, the closest to the average.

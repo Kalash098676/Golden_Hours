@@ -1,0 +1,87 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { BEAT_KEYS } from '../src/demo/beats.js';
+import { createLocalSim } from '../src/demo/localSim.js';
+
+const read = (path) => JSON.parse(readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8'));
+const data = {
+  graphData: read('backend/data/graph.json'),
+  predictions: read('ml/output/predictions.json'),
+  hospitals: read('backend/data/hospitals.json').hospitals,
+  story: read('backend/data/story.json'),
+};
+
+function openSim() {
+  const messages = [];
+  const sim = createLocalSim({ ...data, send: (message) => messages.push(message) });
+  sim.start();
+  const run = (seconds) => { for (let i = 0; i < seconds * 20; i++) sim.step(50); };
+  const last = (type) => messages.findLast((message) => message.type === type)?.payload;
+  return { sim, messages, run, last };
+}
+
+test('the demo starts with the city and answers the visitor\'s commands', () => {
+  const { sim, messages, run, last } = openSim();
+  assert.deepEqual(messages.map(({ type }) => type), ['city', 'snapshot']);
+  const { position } = last('city').network.junctions[0];
+
+  sim.run('createEmergency', { type: 'stroke', severity: 1, position });
+  run(1);
+  assert.equal(last('emergency.updated').status, 'TO_PATIENT');
+
+  sim.run('updateSimulation', { corridorEnabled: false, speed: 10 });
+  run(1);
+  assert.equal(last('state').corridorEnabled, false);
+  assert.equal(last('state').speed, 10);
+
+  const quiet = sim.run('trafficLevels');
+  sim.run('addCongestion', { position, radiusMeters: 150, multiplier: 6, durationMinutes: 5 });
+  assert.equal(last('traffic.updated').congestion.length, 1);
+  const jammed = sim.run('trafficLevels');
+  assert.ok(jammed.some((level, i) => level > quiet[i] * 5));
+
+  sim.run('reset');
+  assert.deepEqual([last('snapshot').emergencies, last('snapshot').congestion, last('snapshot').simTime], [[], [], 0]);
+  assert.equal(last('snapshot').corridorEnabled, true);
+});
+
+test('bad commands are refused with a clear message', () => {
+  const { sim } = openSim();
+  assert.throws(() => sim.run('createEmergency', { type: 'stroke', severity: 1, position: [0, 0] }), /too far/);
+  assert.throws(() => sim.run('checkPlace', { position: [0, 0] }), /too far/);
+  assert.throws(() => sim.run('constructor'), /Unknown command/);
+});
+
+test('the story explains every moment in order, in about a minute', () => {
+  const { sim, messages, last } = openSim();
+  sim.run('story.start');
+  let seconds = 0;
+  while (!last('story.finished') && seconds < 120) {
+    sim.step(50);
+    seconds += 0.05;
+  }
+  const beats = messages.filter(({ type }) => type === 'story.beat').map(({ payload }) => payload);
+  assert.deepEqual(beats.map(({ key }) => key), BEAT_KEYS);
+  assert.ok(beats.every(({ title, why, points }) => title && why && points.flat().every(Number.isFinite)));
+  assert.ok(seconds > 50 && seconds < 70, `took ${seconds} s`);
+
+  // The map must not show the new route while the jam is still being explained.
+  const firstReroute = messages.findIndex(({ type, payload }) => type === 'emergency.updated' && payload.reroutes.length > 0);
+  assert.ok(firstReroute > messages.findIndex(({ type, payload }) => type === 'story.beat' && payload.key === 'reroute'));
+
+  // The card's numbers are the trip that was just shown.
+  const { corridor } = last('story.finished');
+  const shown = messages.findLast(({ type, payload }) => type === 'emergency.updated' && payload.status === 'COMPLETED').payload;
+  assert.equal(shown.times.atHospital - shown.times.created, corridor['story-1'].totalSeconds);
+});
+
+test('the pace does not change what happens', () => {
+  const play = (stepMs) => {
+    const { sim, messages, last } = openSim();
+    sim.run('story.start');
+    for (let i = 0; i < 200_000 / stepMs && !last('story.finished'); i++) sim.step(stepMs);
+    return messages.filter(({ type }) => type === 'emergency.updated' || type === 'signal.decision');
+  };
+  assert.deepEqual(play(50), play(170));
+});

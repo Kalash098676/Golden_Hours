@@ -16,33 +16,12 @@ import Tabs from '../components/Tabs.jsx';
 import TrafficPanel from '../components/TrafficPanel.jsx';
 import { useAttempt } from '../hooks/useAttempt.js';
 import { SEVERITIES, TYPES } from '../labels.js';
+import { updateMap } from '../map/applyMessage.js';
 import { createCityMap } from '../map/cityMap.js';
+import { CONGESTION_FIELDS, EMERGENCY_FIELDS } from '../mapFields.js';
 import { initialState, liveReducer } from '../state/liveState.js';
 
-const EMERGENCY_FIELDS = [
-  { name: 'type', label: 'Type', options: Object.entries(TYPES) },
-  { name: 'severity', label: 'Severity', options: Object.entries(SEVERITIES).map(([value, text]) => [Number(value), text]) },
-];
-const CONGESTION_FIELDS = [
-  { name: 'multiplier', label: 'Slowdown', options: [[3, '3x slower'], [2, '2x slower'], [6, '6x slower'], [10, '10x slower']] },
-  { name: 'radiusMeters', label: 'Radius', options: [[150, '150 m'], [80, '80 m'], [300, '300 m']] },
-  { name: 'durationMinutes', label: 'Lasts for', options: [[15, '15 minutes'], [5, '5 minutes'], [60, '1 hour']], wide: true },
-];
-
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
-
-/** Passes a server message to the map. React state is updated separately. */
-function updateMap(map, { type, payload }) {
-  if (type === 'snapshot') {
-    map.applySnapshot(payload);
-    map.setCongestion(payload.congestion);
-  }
-  else if (type === 'state') map.applyState(payload);
-  else if (type === 'route.updated') map.setRoute(payload.ambulanceId, payload.route);
-  else if (type === 'emergency.updated') map.setEmergency(payload);
-  else if (type === 'traffic.updated') map.setCongestion(payload.congestion);
-  else if (type === 'hospital.updated') map.setFreeBeds(payload.id, payload.freeBeds);
-}
 
 export default function LivePage({ user, onConnection }) {
   const canAdmin = user.role === 'admin';

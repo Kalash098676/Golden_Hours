@@ -1,0 +1,97 @@
+// The simulation behind the public demo. It uses the server's engine and sends
+// the server's messages, so the map and the lists do not know the difference.
+// It has no timer of its own: whoever owns it calls step().
+
+import { SPECIALTY_FOR_TYPE } from '../../../backend/src/core/dispatch.js';
+import { createWorld } from '../../../backend/src/core/engine.js';
+import { createGraph } from '../../../backend/src/core/routing/graph.js';
+import { buildSeedData } from '../../../backend/src/core/seedData.js';
+import { cityFromSeed, runStory } from '../../../backend/src/core/story.js';
+import { predictionsByEdge } from '../../../backend/src/core/traffic/travelTimes.js';
+import { networkView, trafficLevels } from '../../../backend/src/http/cityView.js';
+import { roadShapes } from '../../../backend/src/http/roadShapes.js';
+import { requireNodeNear } from '../../../backend/src/http/validate.js';
+import { createSimRunner } from '../../../backend/src/sim/simRunner.js';
+import { eventMessage, snapshotMessage, stateMessage } from '../../../backend/src/ws/messages.js';
+import { createStoryPlayer } from './storyPlayer.js';
+
+const CITY_SEED = 42; // the same starting city as "npm run seed" and the experiment
+const START_SPEED = 5;
+const MAX_OPEN = 20;
+
+/** @param {(message: { type: string, payload: any }) => void} send */
+export function createLocalSim({ graphData, predictions, hospitals, story, send }) {
+  const graph = createGraph(graphData, predictionsByEdge(predictions));
+  const roads = roadShapes(graph);
+  const city = cityFromSeed(buildSeedData(graph, hospitals, CITY_SEED));
+  let runner;
+  let player = null; // set while the story plays
+  let lastId = 0;
+
+  const sendEvents = (events) => events.forEach((event) => send(eventMessage(graph, event)));
+  const sendSnapshot = (world) => send(snapshotMessage(graph, world, runner.getSettings()));
+
+  function reset() {
+    player = null;
+    runner = createSimRunner({
+      graph,
+      world: createWorld(graph, city),
+      speed: START_SPEED,
+      onState: (world) => send(stateMessage(graph, world, runner.getSettings())),
+      onEvents: sendEvents,
+    });
+    sendSnapshot(runner.getWorld());
+  }
+
+  function startStory() {
+    reset();
+    // The same calls and the same jam, with and without the corridor.
+    const [corridor, normal] = [true, false].map((corridorEnabled) => (
+      runStory(graph, city, story.script, { corridorEnabled }).trips
+    ));
+    player = createStoryPlayer({
+      graph, city, script: story.script,
+      onEvents: sendEvents,
+      onState: (world) => send(stateMessage(graph, world, runner.getSettings())),
+      onBeat: (beat) => send({ type: 'story.beat', payload: beat }),
+      onFinish: () => send({ type: 'story.finished', payload: { corridor, normal } }),
+    });
+  }
+
+  const commands = {
+    reset,
+    'story.start': startStory,
+    'story.pause': ({ paused }) => player?.setPaused(paused),
+    updateSimulation: (changes) => runner.updateSettings(changes),
+    trafficLevels: () => trafficLevels(graph, roads, (player ?? runner).getWorld()),
+    removeCongestion: ({ id }) => runner.removeCongestion(id),
+    checkPlace: ({ position }) => { requireNodeNear(graph, position, 'position'); },
+    createEmergency({ type, severity, position }) {
+      if (!(type in SPECIALTY_FOR_TYPE)) throw new Error('Unknown type of emergency');
+      const node = requireNodeNear(graph, position, 'position');
+      if (runner.getWorld().emergencies.length >= MAX_OPEN) throw new Error(`At most ${MAX_OPEN} emergencies can be open at once`);
+      runner.createEmergency({ id: `call-${++lastId}`, type, severity, nodeId: node.id });
+    },
+    addCongestion({ position, radiusMeters, multiplier, durationMinutes }) {
+      requireNodeNear(graph, position, 'position');
+      const { id, edgeIds } = runner.addCongestion({
+        id: `jam-${++lastId}`, position, radiusMeters, multiplier, durationSeconds: durationMinutes * 60,
+      });
+      if (edgeIds.length > 0) return;
+      runner.removeCongestion(id);
+      throw new Error('There are no roads inside that circle');
+    },
+  };
+
+  return {
+    start() {
+      send({ type: 'city', payload: { network: networkView(graph, roads), hospitals: city.hospitals } });
+      reset();
+    },
+    step: (elapsedMs) => (player ?? runner).step(elapsedMs),
+    run(command, payload = {}) {
+      if (!Object.hasOwn(commands, command)) throw new Error(`Unknown command ${command}`);
+      return commands[command](payload);
+    },
+  };
+}

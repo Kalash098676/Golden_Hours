@@ -13,6 +13,7 @@
     "seed": "node --env-file-if-exists=.env scripts/seed.js",
     "load:predictions": "node --env-file-if-exists=.env scripts/loadPredictions.js",
     "experiment": "node scripts/experiment.js",
+    "find:story": "node scripts/findStory.js",
     "import:osm": "node scripts/importOsm.js",
     "test": "node --test \"test/**/*.test.js\""
   },

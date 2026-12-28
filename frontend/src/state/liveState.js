@@ -59,6 +59,8 @@ export function liveReducer(state, { type, payload }) {
       return { ...state, congestion: payload.congestion };
     case 'signal.decision':
       return { ...state, decisions: addNewest(state.decisions, [payload]) };
+    case 'restarted': // the demo begins again with an empty city
+      return { ...initialState, sim: state.sim, ambulances: state.ambulances };
     case 'notice.expired':
       return { ...state, notices: state.notices.filter(({ id }) => id !== payload) };
     default:

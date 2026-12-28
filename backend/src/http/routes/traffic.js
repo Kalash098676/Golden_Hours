@@ -1,9 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
-import { freeFlowSeconds } from '../../core/routing/search.js';
-import { travelTimesNow } from '../../core/traffic/travelTimes.js';
 import { publicCongestion } from '../../ws/messages.js';
 import { allow } from '../auth.js';
+import { trafficLevels } from '../cityView.js';
 import { HttpError } from '../errors.js';
 import { invalidInput, requireNodeNear, requireObject, requireWholeNumber } from '../validate.js';
 
@@ -13,13 +12,8 @@ const FIELDS = ['position', 'radiusMeters', 'multiplier', 'durationMinutes'];
 export function trafficRoutes({ graph, roads, runner, recordCongestion }) {
   const router = Router();
 
-  /** Current slowdown of each road, in the same order as "roads" in /network. */
   router.get('/levels', allow('admin', 'dispatcher'), (req, res) => {
-    const cost = travelTimesNow(graph, runner.getWorld());
-    res.json(roads.map(({ edges }) => {
-      const slowdowns = edges.map((edge) => cost(edge) / freeFlowSeconds(edge));
-      return Number(Math.max(...slowdowns).toFixed(2)); // the worse direction
-    }));
+    res.json(trafficLevels(graph, roads, runner.getWorld()));
   });
 
   router.get('/congestion', allow('admin', 'dispatcher'), (req, res) => {

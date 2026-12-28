@@ -268,6 +268,13 @@ export function createCityMap(container, { onClick, onFollowEnd = () => {}, zoom
     /** Keeps an ambulance in the middle of the map. Pass null to stop. */
     follow,
 
+    /** Moves the map so that all points are visible. Keeps some space for a box at the bottom. */
+    showPoints(points, bottomSpace = 0) {
+      map.fitBounds(points, {
+        paddingTopLeft: [60, 60], paddingBottomRight: [60, 60 + bottomSpace], maxZoom: 16, animate: !reducedMotion.matches,
+      });
+    },
+
     showPlace(position) {
       map.setView(position, Math.max(map.getZoom(), 16), { animate: !reducedMotion.matches });
     },

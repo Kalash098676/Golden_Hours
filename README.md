@@ -46,6 +46,7 @@ The data for each race is in [docs/experiment.json](docs/experiment.json).
 
 ## Features
 
+- Live demo without a login: the same engine runs in the visitor's browser
 - Public home page that replays a recorded race, with no login or server needed
 - Live map over WebSockets, with the simulation running only on the server
 - Dijkstra and A* with a hand-written priority queue, compared side by side
@@ -75,6 +76,21 @@ Python (offline) --> predictions.json --> MongoDB --> road graph in memory
 - The server simulates 10 ticks per second and sends 5 updates. The browser
   draws slightly in the past and slides markers between known positions.
 - The simulation never waits for the database. Failed saves are retried.
+
+## The public demo
+
+`#/demo` needs no account, backend or database. A Web Worker runs the engine from `backend/src/core`
+in the browser and sends the page the same messages as the server, so both use the same rules and
+the same map. The road data loads only when someone opens the demo.
+
+**The 60-second story** is a fixed list of two calls and one traffic jam in `backend/data/story.json`.
+Everything that follows from them is decided by the engine. `npm run find:story` in `backend` finds the
+list again if the rules change: it takes the first match where every situation really happens, and it
+never looks at the time saved. The result card compares the same story with and without the corridor,
+including the patient who had to wait.
+
+The frontend build reads files from `backend` and `ml`. On Vercel, keep "Include files outside the
+root directory in the Build Step" switched on (it is by default).
 
 ## Setup
 

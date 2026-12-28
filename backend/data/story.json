@@ -1,0 +1,37 @@
+{
+ "note": "Made by \"npm run find:story\". A simulated scenario.",
+ "searchSeed": 60,
+ "script": [
+  {
+   "at": 2,
+   "emergency": {
+    "id": "story-1",
+    "type": "cardiac",
+    "severity": 1,
+    "nodeId": "1768668901"
+   }
+  },
+  {
+   "at": 169,
+   "congestion": {
+    "id": "story-jam",
+    "position": [
+     12.987,
+     77.64802
+    ],
+    "radiusMeters": 150,
+    "multiplier": 6,
+    "durationSeconds": 900
+   }
+  },
+  {
+   "at": 344,
+   "emergency": {
+    "id": "story-2",
+    "type": "accident",
+    "severity": 3,
+    "nodeId": "11497593344"
+   }
+  }
+ ]
+}

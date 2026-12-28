@@ -6,6 +6,7 @@ import '@fontsource/barlow/latin-600.css';
 import '@fontsource/barlow-condensed/latin-600.css';
 import 'leaflet/dist/leaflet.css';
 import './styles/app.css';
+import './styles/demo.css';
 import './styles/home.css';
 import App from './App.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';

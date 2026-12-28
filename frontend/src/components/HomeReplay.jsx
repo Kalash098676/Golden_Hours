@@ -91,8 +91,9 @@ export default function HomeReplay() {
   useEffect(() => {
     const element = canvas.current;
     const pen = element.getContext('2d');
-    const clocks = [...strips.current.querySelectorAll('[data-clock]')];
-    const states = [...strips.current.querySelectorAll('[data-state]')];
+    const bars = strips.current; // kept, because the last frame can come after the page has gone
+    const clocks = [...bars.querySelectorAll('[data-clock]')];
+    const states = [...bars.querySelectorAll('[data-state]')];
     let scene = null;
     let frame = 0;
     let previous = null;
@@ -149,7 +150,7 @@ export default function HomeReplay() {
         vehicle(pen, project(trackPosition(data.track, now)), COLOURS[key], phaseAt(data.phases, now) === 'RED');
       }
 
-      strips.current.style.setProperty('--now', `${(100 * now) / LENGTH}%`);
+      bars.style.setProperty('--now', `${(100 * now) / LENGTH}%`);
       SIDES.forEach(({ data }, i) => {
         clocks[i].textContent = formatDuration(Math.min(now, data.totalSeconds));
         states[i].textContent = describe(phaseAt(data.phases, now));

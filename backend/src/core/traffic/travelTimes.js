@@ -8,6 +8,9 @@ export const DAY_TYPES = ['weekday', 'weekend'];
 export const DEFAULT_CLOCK = { dayType: 'weekday', startSeconds: 9 * 3600 }; // 09:00
 const DAY_SECONDS = 24 * 3600;
 
+/** predictions.json -> edge id -> slowdown for each hour. */
+export const predictionsByEdge = ({ segments }) => new Map(segments.map(({ edgeId, ...hours }) => [edgeId, hours]));
+
 /** Time of day in the simulated city, in seconds after midnight. */
 export const secondsOfDay = ({ clock, simTime, fixedTraffic }) =>
   (clock.startSeconds + (fixedTraffic ? 0 : simTime)) % DAY_SECONDS;

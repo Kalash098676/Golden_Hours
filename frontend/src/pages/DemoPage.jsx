@@ -1,0 +1,310 @@
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import CorridorPanel from '../components/CorridorPanel.jsx';
+import EmergencyList from '../components/EmergencyList.jsx';
+import FleetList from '../components/FleetList.jsx';
+import Logo from '../components/Logo.jsx';
+import MapForm from '../components/MapForm.jsx';
+import MapLegend from '../components/MapLegend.jsx';
+import Notices from '../components/Notices.jsx';
+import SimControls from '../components/SimControls.jsx';
+import StoryCaption from '../components/StoryCaption.jsx';
+import StoryResult from '../components/StoryResult.jsx';
+import Tabs from '../components/Tabs.jsx';
+import TrafficPanel from '../components/TrafficPanel.jsx';
+import { openLocalSim } from '../demo/client.js';
+import { useAttempt } from '../hooks/useAttempt.js';
+import { SEVERITIES, TYPES } from '../labels.js';
+import { updateMap } from '../map/applyMessage.js';
+import { createCityMap } from '../map/cityMap.js';
+import { CONGESTION_FIELDS, EMERGENCY_FIELDS } from '../mapFields.js';
+import { initialState, liveReducer } from '../state/liveState.js';
+
+const CAPTION_SPACE = 190; // the caption covers this much of the map's bottom
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
+
+/** The whole simulation in the visitor's browser: no login, server or database. */
+export default function DemoPage() {
+  const mapElement = useRef(null);
+  const cityMap = useRef(null);
+  const sim = useRef(null);
+  const handleMapClick = useRef(null);
+  const [live, dispatch] = useReducer(liveReducer, initialState);
+  const [status, setStatus] = useState('loading'); // 'loading' | 'ready' | 'failed'
+  // 'welcome' (first choice) | 'explore' | 'story' | 'result'
+  const [view, setView] = useState('welcome');
+  const [beats, setBeats] = useState([]);
+  const [storyPaused, setStoryPaused] = useState(false);
+  const [result, setResult] = useState(null);
+  const [junctions, setJunctions] = useState([]);
+  const [mode, setMode] = useState('emergency'); // what a click on the map adds
+  const [place, setPlace] = useState(null);
+  const [followed, setFollowed] = useState(null);
+  const [showTraffic, setShowTraffic] = useState(false);
+  const { error, setError, attempt } = useAttempt();
+  const exploring = view === 'explore';
+  const disabled = status !== 'ready';
+
+  useEffect(() => {
+    // Phones show the area a little smaller, so that the whole route fits.
+    const map = createCityMap(mapElement.current, {
+      onClick: (position) => handleMapClick.current(position),
+      onFollowEnd: () => setFollowed(null),
+      zoom: window.innerWidth < 760 ? 14 : 15,
+    });
+    cityMap.current = map;
+    sim.current = openLocalSim({
+      onFail: () => setStatus('failed'),
+      onMessage(message) {
+        const { type, payload } = message;
+        if (type === 'city') {
+          map.setNetwork(payload.network);
+          map.setHospitals(payload.hospitals);
+          setJunctions(payload.network.junctions);
+          setStatus('ready');
+        } else if (type === 'story.beat') {
+          setBeats((old) => [...old, payload]);
+          map.showPoints(payload.points, CAPTION_SPACE);
+        } else if (type === 'story.finished') {
+          setResult(payload);
+          setView('result');
+        } else {
+          updateMap(map, message);
+          dispatch(message);
+        }
+      },
+    });
+    return () => {
+      sim.current.close();
+      map.destroy();
+    };
+  }, []);
+
+  const send = (command, payload) => attempt(() => sim.current.send(command, payload));
+
+  useEffect(() => { cityMap.current.setPin(place); }, [place]);
+  useEffect(() => {
+    // Check the place first, so nobody fills in a form for a spot without roads.
+    handleMapClick.current = async (position) => {
+      if (!exploring || disabled) return;
+      setPlace((await send('checkPlace', { position })) ? position : null);
+    };
+  });
+
+  const hour = Math.floor((live.sim?.clockSeconds ?? 0) / 3600);
+  const dayType = live.sim?.dayType;
+  useEffect(() => {
+    if (!showTraffic) return undefined;
+    let current = true; // ignore this answer if a newer request has started
+    sim.current.send('trafficLevels')
+      .then((levels) => current && cityMap.current.setTraffic(levels))
+      .catch((loadError) => current && setError(loadError.message));
+    return () => { current = false; };
+  }, [showTraffic, hour, dayType, live.congestion, setError]);
+
+  function toggleTraffic(visible) {
+    setShowTraffic(visible);
+    if (!visible) cityMap.current.setTraffic(null);
+  }
+
+  function clearPage() {
+    setError('');
+    toggleTraffic(false);
+    setMode('emergency');
+    setPlace(null);
+    setFollowed(null);
+    cityMap.current.follow(null);
+    dispatch({ type: 'restarted' });
+  }
+
+  function startStory() {
+    clearPage();
+    setBeats([]);
+    setResult(null);
+    setStoryPaused(false);
+    setView('story');
+    send('story.start');
+  }
+
+  function explore() {
+    clearPage();
+    setView('explore');
+    send('reset');
+  }
+
+  function pauseStory() {
+    setStoryPaused(!storyPaused);
+    send('story.pause', { paused: !storyPaused });
+  }
+
+  async function submitPlace(details) {
+    const command = mode === 'congestion' ? 'addCongestion' : 'createEmergency';
+    if (await send(command, { ...details, position: place })) changeMode('emergency');
+  }
+
+  function changeMode(next) {
+    setMode(next);
+    setPlace(null);
+  }
+
+  function follow(id) {
+    const next = id === followed ? null : id;
+    setFollowed(next);
+    cityMap.current.follow(next);
+  }
+
+  const removeNotice = useCallback((id) => dispatch({ type: 'notice.expired', payload: id }), []);
+  const change = (changes) => send('updateSimulation', changes);
+  let hint = '';
+  if (exploring && !place) {
+    if (mode === 'congestion') hint = 'Click the map where traffic should slow down';
+    else if (live.emergencies.length === 0) hint = 'Click the map where the patient is';
+  }
+
+  return (
+    <div className={`shell demo demo-${view}`}>
+      <header className="topbar">
+        <Logo />
+        <span className="muted demo-note">Simulated city, running in your browser</span>
+        <div className="account"><a href="#/login">Log in</a></div>
+      </header>
+
+      <div className="layout">
+        <main className="map-area">
+          <div className="map" ref={mapElement} aria-label="Map of the simulated city" />
+          {error && <p className="error map-error" role="alert">{error}</p>}
+          {hint && !error && (
+            <div className="map-hint" role="status">
+              {hint}
+              {mode === 'congestion' && <button type="button" onClick={() => changeMode('emergency')}>Cancel</button>}
+            </div>
+          )}
+          {exploring && <Notices notices={live.notices} onExpire={removeNotice} />}
+          {exploring && <MapLegend />}
+          {place && (
+            <MapForm
+              key={mode}
+              title={mode === 'congestion' ? 'Add a traffic jam' : 'New emergency'}
+              fields={mode === 'congestion' ? CONGESTION_FIELDS : EMERGENCY_FIELDS}
+              submitLabel={mode === 'congestion' ? 'Slow traffic here' : 'Send ambulance'}
+              disabled={disabled}
+              onSubmit={submitPlace}
+              onCancel={() => changeMode('emergency')}
+            />
+          )}
+
+          {view === 'welcome' && (
+            <div className="demo-card" role="status">
+              {status === 'failed' ? (
+                <>
+                  <h1>The demo could not start</h1>
+                  <p>The road data did not load. Check your connection and try again.</p>
+                  <div className="buttons"><button type="button" className="primary" onClick={() => window.location.reload()}>Try again</button></div>
+                </>
+              ) : (
+                <>
+                  <h1>Watch one emergency, or run the city yourself</h1>
+                  <p>Real roads of Indiranagar, Bengaluru. The traffic, ambulances and patients are simulated.</p>
+                  <div className="buttons">
+                    <button type="button" className="primary" disabled={disabled} onClick={startStory}>Run the 60-second story</button>
+                    <button type="button" disabled={disabled} onClick={explore}>Explore on my own</button>
+                  </div>
+                  {disabled && <p className="muted">Loading the city…</p>}
+                </>
+              )}
+            </div>
+          )}
+          {view === 'story' && (
+            <StoryCaption beats={beats} paused={storyPaused} onPause={pauseStory} onLeave={explore} />
+          )}
+          {view === 'result' && <StoryResult result={result} onAgain={startStory} onExplore={explore} />}
+        </main>
+
+        <aside className="panel">
+          {exploring ? (
+            <>
+              <SimControls canAdmin sim={live.sim} disabled={disabled} onChange={change} />
+              <section className="demo-actions">
+                <label className="toggle">
+                  <input
+                    type="checkbox"
+                    checked={live.sim?.corridorEnabled ?? false}
+                    disabled={disabled}
+                    onChange={(event) => change({ corridorEnabled: event.target.checked })}
+                  />
+                  Green corridor
+                </label>
+                <div className="buttons">
+                  <button type="button" disabled={disabled} aria-pressed={mode === 'congestion'} onClick={() => changeMode(mode === 'congestion' ? 'emergency' : 'congestion')}>Add a traffic jam</button>
+                  <button type="button" disabled={disabled} onClick={explore}>Reset</button>
+                  <button type="button" disabled={disabled} onClick={startStory}>Play the story</button>
+                </div>
+              </section>
+              <Tabs
+                label="Simulation details"
+                tabs={[
+                  {
+                    key: 'dispatch',
+                    label: 'Dispatch',
+                    count: live.emergencies.length,
+                    content: (
+                      <>
+                        <EmergencyList
+                          emergencies={live.emergencies}
+                          finished={live.finished}
+                          ambulances={live.ambulances}
+                          disabled={disabled}
+                          onShow={(position) => { cityMap.current.follow(null); setFollowed(null); cityMap.current.showPlace(position); }}
+                          onAdd={() => { changeMode('emergency'); setPlace(cityMap.current.getCenter()); }}
+                          onAddRandom={() => send('createEmergency', {
+                            type: pick(Object.keys(TYPES)), severity: Number(pick(Object.keys(SEVERITIES))), position: pick(junctions).position,
+                          })}
+                        />
+                        <FleetList ambulances={live.ambulances} followed={followed} onFollow={follow} />
+                      </>
+                    ),
+                  },
+                  {
+                    key: 'signals',
+                    label: 'Signals',
+                    count: live.decisions.length,
+                    content: <CorridorPanel canAdmin sim={live.sim} decisions={live.decisions} disabled={disabled} onChange={change} />,
+                  },
+                  {
+                    key: 'traffic',
+                    label: 'Traffic',
+                    count: live.congestion.length,
+                    content: (
+                      <TrafficPanel
+                        canAdmin
+                        sim={live.sim}
+                        congestion={live.congestion}
+                        disabled={disabled}
+                        showTraffic={showTraffic}
+                        choosing={mode === 'congestion'}
+                        onShowTraffic={toggleTraffic}
+                        onChangeClock={change}
+                        onChoose={() => changeMode(mode === 'congestion' ? 'emergency' : 'congestion')}
+                        onRemove={(id) => send('removeCongestion', { id })}
+                      />
+                    ),
+                  },
+                ]}
+              />
+            </>
+          ) : (
+            <section>
+              <h2>What happens in the story</h2>
+              {beats.length === 0 ? (
+                <p className="muted">A cardiac call, a traffic jam and a second ambulance that needs the same junction. Each decision is listed here as the simulation makes it.</p>
+              ) : (
+                <ol className="beats">
+                  {beats.map(({ key, title, why }) => <li key={key}><strong>{title}</strong><span className="muted">{why}</span></li>)}
+                </ol>
+              )}
+            </section>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}
