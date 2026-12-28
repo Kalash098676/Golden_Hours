@@ -1,0 +1,10 @@
+{
+  "note": "Names and locations come from OpenStreetMap. Specialties and bed counts are MADE UP for this simulation and say nothing about the real hospitals.",
+  "hospitals": [
+    { "name": "Indiranagar Government Hospital", "position": [12.9829238, 77.6446972], "specialties": ["general", "trauma", "maternity"] },
+    { "name": "Chinmaya Mission Hospital", "position": [12.9779337, 77.6461885], "specialties": ["general", "cardiac", "stroke"] },
+    { "name": "Sujatha Hospital", "position": [12.9781293, 77.6372391], "specialties": ["general", "maternity"] },
+    { "name": "ESI Hospital", "position": [12.9713479, 77.6367243], "specialties": ["general", "trauma", "stroke"] },
+    { "name": "Cambridge Hospital", "position": [12.9716236, 77.6273835], "specialties": ["general", "trauma", "cardiac"] }
+  ]
+}

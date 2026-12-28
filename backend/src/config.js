@@ -1,0 +1,42 @@
+// Reads settings from environment variables and checks them once at startup,
+// so a bad setting fails immediately with a clear message.
+
+export const ALLOWED_SPEEDS = [1, 5, 10];
+
+/** @param {Record<string, string | undefined>} env */
+export function readConfig(env = process.env) {
+  const problems = [];
+
+  const mongoUri = env.MONGODB_URI?.trim() ?? '';
+  if (!/^mongodb(\+srv)?:\/\//.test(mongoUri)) {
+    problems.push('MONGODB_URI must start with mongodb:// or mongodb+srv://');
+  }
+
+  const port = Number(env.PORT || 4000);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    problems.push('PORT must be a whole number from 1 to 65535');
+  }
+
+  const simSpeed = Number(env.SIM_SPEED || 1);
+  if (!ALLOWED_SPEEDS.includes(simSpeed)) {
+    problems.push(`SIM_SPEED must be one of ${ALLOWED_SPEEDS.join(', ')}`);
+  }
+
+  if (problems.length > 0) {
+    throw new Error(
+      `Invalid settings:\n- ${problems.join('\n- ')}\nCopy .env.example to .env and fill it in.`,
+    );
+  }
+
+  return {
+    mongoUri,
+    mongoDb: env.MONGODB_DB || 'goldenhour',
+    host: env.HOST || '127.0.0.1',
+    port,
+    simSpeed,
+    allowedOrigins: (env.ALLOWED_ORIGINS || 'http://localhost:5173,http://127.0.0.1:5173')
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter(Boolean),
+  };
+}

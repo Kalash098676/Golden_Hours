@@ -1,0 +1,54 @@
+// Moves a vehicle along a list of edges.
+
+import { bearingDegrees } from './geo.js';
+
+/**
+ * A route in progress: which edge we are on, and how far along it.
+ * @typedef {{edgeIds: string[], edgeIndex: number, offset: number}} RouteProgress
+ */
+
+/**
+ * Drives for dt seconds at each road's speed. If an edge ends partway through
+ * the step, the leftover TIME is spent on the next edge. This way no distance
+ * is lost at junctions and the tick size does not change the trip time.
+ *
+ * @param {RouteProgress} route
+ * @returns {{route: RouteProgress, leftoverSeconds: number, arrived: boolean}}
+ */
+export function advanceAlongRoute(graph, route, dt) {
+  let { edgeIndex, offset } = route;
+  let secondsLeft = dt;
+
+  while (true) {
+    const edge = graph.edges.get(route.edgeIds[edgeIndex]);
+    const secondsToEnd = (edge.length - offset) / edge.speedMps;
+    if (secondsLeft < secondsToEnd) {
+      offset += secondsLeft * edge.speedMps;
+      return { route: { ...route, edgeIndex, offset }, leftoverSeconds: 0, arrived: false };
+    }
+    secondsLeft -= secondsToEnd;
+    if (edgeIndex === route.edgeIds.length - 1) {
+      return {
+        route: { ...route, edgeIndex, offset: edge.length },
+        leftoverSeconds: secondsLeft,
+        arrived: true,
+      };
+    }
+    edgeIndex += 1;
+    offset = 0;
+  }
+}
+
+/** Map position and compass heading for a distance along an edge. */
+export function locateOnEdge(edge, offset) {
+  const { geometry, cumulative } = edge;
+  let i = 1;
+  while (i < geometry.length - 1 && cumulative[i] < offset) i++;
+  const [start, end] = [geometry[i - 1], geometry[i]];
+  const span = cumulative[i] - cumulative[i - 1];
+  const share = span === 0 ? 0 : Math.min(1, Math.max(0, (offset - cumulative[i - 1]) / span));
+  return {
+    position: [start[0] + (end[0] - start[0]) * share, start[1] + (end[1] - start[1]) * share],
+    heading: bearingDegrees(start, end),
+  };
+}

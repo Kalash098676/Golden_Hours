@@ -1,0 +1,26 @@
+import { MongoClient } from 'mongodb';
+
+/** Connects and checks that the database answers, or throws within 8 seconds. */
+export async function connectDb({ mongoUri, mongoDb }) {
+  const client = new MongoClient(mongoUri, { serverSelectionTimeoutMS: 8000 });
+  try {
+    const db = client.db(mongoDb);
+    await db.command({ ping: 1 });
+    return { client, db };
+  } catch (error) {
+    await client.close();
+    throw new Error(
+      `Could not connect to MongoDB: ${error.message}\n` +
+        'Check MONGODB_URI. On Atlas, also check that Network Access allows your IP address.',
+      { cause: error },
+    );
+  }
+}
+
+/** Safe to run on every start: MongoDB ignores indexes that already exist. */
+export async function ensureIndexes(db) {
+  await Promise.all([
+    db.collection('ambulances').createIndex({ code: 1 }, { unique: true }),
+    db.collection('hospitals').createIndex({ name: 1 }, { unique: true }),
+  ]);
+}
