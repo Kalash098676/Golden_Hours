@@ -63,13 +63,20 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173 and log in. The passwords are in `backend/.env`.
+### Log in
 
-| Username | Role | Can do |
+Open http://localhost:5173. Each installation has its own random passwords, created
+by `npm run setup:env`. To see yours, run this in `backend`:
+
+```powershell
+Select-String "^SEED_" .env
+```
+
+| Username | Password: the value after | Can do |
 |---|---|---|
-| `admin` | admin | Everything below, plus ambulances, hospitals, signals, traffic and simulation speed |
-| `dispatcher` | dispatcher | Create emergencies, live map, races, analytics |
-| `driver1` to `driver6` | driver | Only their own ambulance, route and current job |
+| `admin` | `SEED_ADMIN_PASSWORD=` | Everything below, plus ambulances, hospitals, signals, traffic and simulation speed |
+| `dispatcher` | `SEED_DISPATCHER_PASSWORD=` | Create emergencies, live map, races, analytics |
+| `driver1` to `driver6` | `SEED_DRIVER_PASSWORD=` | Only their own ambulance, route and current job |
 
 The server checks the role on every REST route and filters every WebSocket
 message. Hiding buttons in the browser is only for convenience.
