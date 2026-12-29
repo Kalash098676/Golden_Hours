@@ -1,12 +1,8 @@
 // Does it matter more where ambulances wait, or whether lights turn green?
 // Needs no database. Run: npm run experiment:placement
-//
-// The work is split over the processor's cores. Every trip has its own seed,
-// so the result does not depend on how many cores there are.
 
 import { writeFile } from 'node:fs/promises';
-import { availableParallelism } from 'node:os';
-import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
+import { isMainThread } from 'node:worker_threads';
 import { raceResults, round } from '../src/core/experiment.js';
 import { averageDrive, chooseSpots, driveTimes } from '../src/core/placement.js';
 import { averageTrips, compareTrips, describeTrips, planPatients } from '../src/core/placementStudy.js';
@@ -15,6 +11,7 @@ import { mainRoadNodes } from '../src/core/routing/graph.js';
 import { buildSeedData } from '../src/core/seedData.js';
 import { cityFromSeed } from '../src/core/story.js';
 import { loadGraphWithPredictions, readDataFile } from '../src/loadGraph.js';
+import { answerAsWorker, runOnAllCores } from './onAllCores.js';
 
 const STUDY_SEED = 2027;
 const PLANNING = 400;
@@ -33,22 +30,12 @@ function runTrips(spots, patient) {
 }
 
 if (isMainThread) await main();
-else {
-  const { layouts, worker, workers } = workerData;
-  const mine = testing.map((patient, i) => ({ patient, i })).filter(({ i }) => i % workers === worker);
-  parentPort.postMessage(mine.map(({ patient, i }) => ({ i, trips: layouts.map((spots) => runTrips(spots, patient)) })));
-}
+else answerAsWorker(() => testing, (patient, { layouts }) => layouts.map((spots) => runTrips(spots, patient)));
 
 /** @returns {Promise<object[][]>} for each layout, each test patient's { normal, corridor } */
 async function runAll(layouts) {
-  const workers = Math.max(1, availableParallelism() - 2); // leave some room for other programs
-  const parts = await Promise.all(Array.from({ length: workers }, (_, worker) => new Promise((resolve, reject) => {
-    const thread = new Worker(new URL(import.meta.url), { workerData: { layouts, worker, workers } });
-    thread.once('message', resolve);
-    thread.once('error', reject);
-  })));
-  const byPatient = parts.flat().sort((a, b) => a.i - b.i);
-  return layouts.map((_, layout) => byPatient.map(({ trips }) => trips[layout]));
+  const byPatient = await runOnAllCores(import.meta.url, { layouts });
+  return layouts.map((_, layout) => byPatient.map((trips) => trips[layout]));
 }
 
 async function main() {

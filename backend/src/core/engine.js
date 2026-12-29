@@ -13,7 +13,9 @@ import { getNode } from './routing/graph.js';
 import { findBetterRoute } from './routing/reroute.js';
 import { astar } from './routing/search.js';
 import { createSignal, isGreenFor, stepSignal } from './signals/controller.js';
+import { carefulSeconds } from './signals/careful.js';
 import { junctionOccupiedBy, junctionsAhead, resolveRequests } from './signals/corridor.js';
+import { isCleared, queueAt, stepQueues } from './signals/queues.js';
 import { TICK_SECONDS, TICKS_PER_SECOND } from './time.js';
 import { DEFAULT_CLOCK, edgesInCircle, hourOfDay, moveClock, travelTimesNow } from './traffic/travelTimes.js';
 
@@ -37,6 +39,8 @@ export function createWorld(graph, { ambulances, hospitals = [], signals = [], c
     clock: DEFAULT_CLOCK,
     congestion: [], // areas slowed down by an admin
     fixedTraffic: false, // races keep the traffic of their first moment
+    queues: null, // other drivers at the signals; only the cost experiment adds them
+    carefulAtRed: false, // true: ambulances pass red lights slowly instead of waiting
     ambulances: ambulances.map((ambulance) => newAmbulance(graph, ambulance)),
     hospitals: hospitals.map((hospital) => newHospital(graph, hospital)),
     signals: graph.junctions.list.map(({ id }) => createSignal(id, signalSettings.get(id))),
@@ -130,6 +134,8 @@ export function tick(graph, world) {
     clock: world.clock,
     congestion: world.congestion,
     fixedTraffic: world.fixedTraffic,
+    queues: world.queues,
+    carefulAtRed: world.carefulAtRed,
     ambulances: world.ambulances.map((ambulance) => ({ ...ambulance })),
     hospitals: world.hospitals.map((hospital) => ({ ...hospital })),
     emergencies: world.emergencies.map((emergency) => ({ ...emergency })),
@@ -145,6 +151,7 @@ export function tick(graph, world) {
   releaseBeds(next, changed);
   // Signals first: an ambulance only enters on the light as it is now.
   next.signals = updateSignals(graph, next, world.signals, changed, cost);
+  if (next.queues) next.queues = stepQueues(graph, next, next.signals, next.queues);
   if (!next.fixedTraffic && next.tick % REROUTE_CHECK_TICKS === 0) rerouteAmbulances(graph, next, changed, cost);
   for (const ambulance of next.ambulances) updateAmbulance(graph, next, ambulance, changed, cost);
   sendAmbulances(graph, next, changed, cost);
@@ -305,13 +312,37 @@ function drive(graph, world, ambulance, cost) {
   const mayPass = (edge) => {
     const entry = graph.junctions.entries.get(edge.id);
     if (!entry) return true; // this road does not lead into a signal
-    return isGreenFor(world.signals.find((s) => s.junctionId === entry.junctionId), entry.phase);
+    const isGreen = isGreenFor(world.signals.find((s) => s.junctionId === entry.junctionId), entry.phase);
+    return world.queues || world.carefulAtRed ? mayLeaveQueue(graph, world, ambulance, edge, isGreen, cost) : isGreen;
   };
   const { route, arrived, stopped } = advanceAlongRoute(graph, ambulance.route, TICK_SECONDS, { cost, mayPass });
   const edge = graph.edges.get(route.edgeIds[route.edgeIndex]);
   const speedKmh = Math.round((edge.length / cost(edge)) * 3.6);
   Object.assign(ambulance, { route, atRed: stopped, speedKmh: stopped ? 0 : speedKmh }, locateOnEdge(edge, route.offset));
   return arrived;
+}
+
+/**
+ * With other drivers on the road, green is not enough: everyone who stood there
+ * first has to leave first. A careful ambulance can go around them instead.
+ */
+function mayLeaveQueue(graph, world, ambulance, edge, isGreen, cost) {
+  const queue = world.queues ? queueAt(graph, world.queues, edge.id) : { arrived: 0, left: 0 };
+  if (ambulance.stop?.edgeId !== edge.id) {
+    ambulance.stop = { edgeId: edge.id, since: world.simTime, arrivedBefore: queue.arrived, waiting: queue.arrived - queue.left };
+  }
+  const { since, arrivedBefore, waiting } = ambulance.stop;
+  let free = isGreen && isCleared(queue, arrivedBefore);
+  if (!free && world.carefulAtRed) {
+    const seconds = carefulSeconds(edge, { waiting, isGreen, normalMps: edge.length / cost(edge) });
+    free = world.simTime - since >= seconds;
+    if (free && !isGreen) {
+      const emergency = world.emergencies.find(({ id }) => id === ambulance.emergencyId);
+      if (emergency) emergency.redsPassed = (emergency.redsPassed ?? 0) + 1;
+    }
+  }
+  if (free) ambulance.stop = null;
+  return free;
 }
 
 /** Gives waiting emergencies an ambulance, most urgent first. */

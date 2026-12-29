@@ -220,7 +220,12 @@ th:first-child { text-align: left; }
 .chart-target { fill: transparent; }
 .chart-hover { fill: rgb(255 255 255 / 0.05); }
 .series-normal { fill: #66717d; }
-.series-corridor { fill: #38acd9; }
+.series-corridor { fill: #38acd9; stroke: #38acd9; }
+.series-careful { fill: #c98500; stroke: #c98500; }
+.chart-line { fill: none; stroke-width: 2; }
+.chart-point { stroke: var(--bg); stroke-width: 2; }
+.chart text, .chart-target, path.series-corridor, rect.series-corridor { stroke: none; }
+.chart-axis-title { margin: 0 0 4px; color: var(--muted); font-size: 0.75rem; }
 .chart-tooltip { position: absolute; right: 0; z-index: 2; display: grid; gap: 2px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); font-size: 0.8125rem; pointer-events: none; }
 .chart details { margin-top: 8px; font-size: 0.8125rem; }
 .chart summary { width: fit-content; padding: 6px 0; color: var(--muted); cursor: pointer; }

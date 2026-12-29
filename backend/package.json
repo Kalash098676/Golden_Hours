@@ -14,6 +14,7 @@
     "load:predictions": "node --env-file-if-exists=.env scripts/loadPredictions.js",
     "experiment": "node scripts/experiment.js",
     "experiment:placement": "node scripts/placementExperiment.js",
+    "experiment:cost": "node scripts/costExperiment.js",
     "find:story": "node scripts/findStory.js",
     "import:osm": "node scripts/importOsm.js",
     "test": "node --test \"test/**/*.test.js\""

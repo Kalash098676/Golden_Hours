@@ -14,7 +14,19 @@ const EMERGENCY_ID = 'race';
  * @param {object[]} input.signals  { junctionId, timings }
  */
 export function createRace(graph, input) {
-  const { seed, nodeId, type, severity, ambulances, hospitals, signals = [], clock, congestion = [], thresholdSeconds } = input;
+  const { thresholdSeconds = DEFAULT_CORRIDOR.thresholdSeconds } = input;
+  return {
+    worlds: {
+      normal: tripWorld(graph, input, { enabled: false, thresholdSeconds }),
+      corridor: tripWorld(graph, input, { enabled: true, thresholdSeconds }),
+    },
+    results: { normal: null, corridor: null },
+  };
+}
+
+/** A world with one emergency, and signals that start where the seed says. */
+export function tripWorld(graph, input, corridor) {
+  const { seed, nodeId, type, severity, ambulances, hospitals, signals = [], clock, congestion = [] } = input;
   const rng = createRng(seed);
   const timings = new Map(signals.map((signal) => [signal.junctionId, signal.timings]));
   const startingSignals = graph.junctions.list.map(({ id }) => {
@@ -22,24 +34,15 @@ export function createRace(graph, input) {
     return { junctionId: id, timings: chosen, offset: rng.int(0, cycleSeconds(chosen) - 1) };
   });
 
-  const makeWorld = (enabled) => {
-    const world = {
-      ...createWorld(graph, {
-        ambulances, hospitals, signals: startingSignals,
-        corridor: { enabled, thresholdSeconds: thresholdSeconds ?? DEFAULT_CORRIDOR.thresholdSeconds },
-      }),
-      // Traffic stays as it is at the start. Otherwise the slower side could
-      // reach a new hour first and drive in different traffic.
-      fixedTraffic: true,
-      congestion,
-    };
-    if (clock) world.clock = clock;
-    return createEmergency(graph, world, { id: EMERGENCY_ID, type, severity, nodeId }).world;
+  const world = {
+    ...createWorld(graph, { ambulances, hospitals, signals: startingSignals, corridor }),
+    // Traffic stays as it is at the start. Otherwise the slower side could
+    // reach a new hour first and drive in different traffic.
+    fixedTraffic: true,
+    congestion,
   };
-  return {
-    worlds: { normal: makeWorld(false), corridor: makeWorld(true) },
-    results: { normal: null, corridor: null },
-  };
+  if (clock) world.clock = clock;
+  return createEmergency(graph, world, { id: EMERGENCY_ID, type, severity, nodeId }).world;
 }
 
 /** Moves both sides forward by one tick. A side that has finished stays still. */

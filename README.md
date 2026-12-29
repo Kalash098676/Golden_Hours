@@ -69,6 +69,48 @@ spots while that helps. This finds a good answer, but does not prove that it is 
 with planned spots. When some ambulances are busy, the page suggests moving a free one if that shortens
 the average drive by at least 15 seconds. A moving ambulance gets no green lights, and a new call can still take it.
 
+## Result: a short lead time costs other drivers little
+
+The lead time is how early a light may turn green for the ambulance. This experiment adds queues of other
+vehicles, which also hold up the ambulance, and runs 400 patients with each setting:
+
+![Chart: time saved stops growing after 10 seconds of lead time, while the waiting of others keeps growing](docs/cost.svg)
+
+| Lead time | Ambulance saves, with 95% interval | All other drivers together wait longer, with 95% interval |
+|---|---|---|
+| 5 s | 22.6 s (20.0 to 25.2) | 11.6 vehicle-seconds (3.8 to 19.4) |
+| **10 s (recommended)** | **25.0 s (22.2 to 27.8)** | **17.5 vehicle-seconds (9.0 to 26.0)** |
+| 20 s | 25.2 s (22.4 to 28.1) | 36.9 vehicle-seconds (27.5 to 46.3) |
+| 30 s (used by the live map) | 25.2 s (22.4 to 28.1) | 89.0 vehicle-seconds (70.4 to 107.5) |
+| 45 s | 25.2 s (22.4 to 28.1) | 206.6 vehicle-seconds (171.0 to 242.2) |
+
+**The rule for the recommendation** is the shortest lead time with at least 90% of the largest saving. It is
+a close call: 5 s reaches 89.7%. 10 seconds
+fits the signals: a light needs at most 5 s of minimum green, 3 s of yellow and 2 s of all-red to switch.
+A real city would need more, because GPS positions and arrival times are not exact.
+
+**Against careful drivers the corridor saves much less.** Real ambulances often slow down and pass red lights
+instead of waiting. Against that baseline a 10 s corridor saves 7.1 s (6.4 to 7.8), not 25.0 s. Its other
+benefit is that ambulances no longer pass red lights: 1.2 per trip before, none after.
+
+**Waiting spots still matter more.** With queues, the planned spots alone save 57.8 s, and 54.7 s when ambulances
+drive carefully. Together with a 10 s corridor it is 78.5 s and 60.5 s.
+
+**Assumptions. None of these were measured in Bengaluru:**
+
+- Arrivals at the busiest hour, per direction: 1000 vehicles per hour on primary roads, 800 on secondary, 400 on
+  tertiary and 120 on others. Other hours follow the made-up rush hours of the traffic model.
+- Each lane lets 1800 vehicles per hour through on green. Primary and secondary roads have two lanes, others one.
+- Vehicles arrive evenly. Queues take no space, so they never block another junction, and drivers do not change route.
+- An ambulance that waits cannot overtake the queue. A careful one goes around it at 15 km/h and needs 5 s to
+  check at red. What this costs crossing traffic is not counted.
+- Other drivers are counted until 10 minutes after the slowest trip. Longer changed nothing in our checks.
+
+With 10% more traffic the recommendation stays 10 s. With half the traffic, 5 s is already enough if ambulances wait
+at red. Those two checks use 100 patients each. The live map, the races and the other two experiments do not include queues.
+
+`npm run experiment:cost` in `backend` repeats it in about 3 minutes. All numbers are in [docs/cost.json](docs/cost.json).
+
 ## Screenshots
 
 | Live map | Race |
@@ -248,7 +290,7 @@ Password hashing uses `scrypt`, which is built into Node.
 
 - The live state is in memory: a restart ends active trips, and only one server can run.
 - Each junction has two phases, without separate turn signals. Turn restrictions are ignored.
-- The cost of the corridor to other traffic is not measured.
+- Queues of other vehicles exist only in the cost experiment, not on the live map or in races.
 - Ambulances drive exactly at the predicted speed, so predictions are never wrong here.
 - A token stays valid for up to 8 hours. Changing a user's role does not cancel it.
 - Analytics cover completed trips only, at any simulation speed.

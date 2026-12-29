@@ -1,6 +1,8 @@
+import cost from '../data/cost.json';
 import { DECISION_ACTIONS, formatSimTime, SEVERITIES } from '../labels.js';
 
-const THRESHOLDS = [15, 30, 45, 60];
+const THRESHOLDS = [10, 15, 30, 45, 60];
+const { recommendedLead } = cost.driving.waits;
 
 const describe = ({ code, severity, patientOnBoard }) =>
   `${code} (${SEVERITIES[severity].toLowerCase()}${patientOnBoard ? ', patient on board' : ''})`;
@@ -33,6 +35,9 @@ export default function CorridorPanel({ sim, canAdmin, decisions, disabled: offl
           {options.map((seconds) => <option key={seconds} value={seconds}>{seconds} s</option>)}
         </select>
       </label>
+      <p className="muted">
+        In our experiment, {recommendedLead} s saved almost as much time as 30 s and held up other drivers much less.
+      </p>
 
       <h3>Signal conflicts</h3>
       {decisions.length === 0 && <p className="muted">None yet. They appear when two ambulances need different greens.</p>}
