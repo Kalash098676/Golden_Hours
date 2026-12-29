@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { hashPassword, verifyPassword } from '../auth/passwords.js';
+import { clientAddress } from './clientAddress.js';
 import { HttpError } from './errors.js';
 import { createLimiter } from './rateLimit.js';
 import { invalidInput, requireObject } from './validate.js';
@@ -22,7 +23,8 @@ export function allow(...roles) {
 
 const publicUser = ({ username, role, ambulanceId = null }) => ({ username, role, ambulanceId });
 
-export function authRoutes({ users, tokens }) {
+/** @param {boolean} deps.behindProxy  true when visitors arrive through the host's proxy */
+export function authRoutes({ users, tokens, behindProxy = false }) {
   const router = Router();
   const limiter = createLimiter({ max: 10, windowMs: 15 * 60 * 1000 });
   // Checked when the username does not exist, so both failures take equally long.
@@ -34,7 +36,8 @@ export function authRoutes({ users, tokens }) {
       throw invalidInput('Send a username and a password');
     }
     const name = username.trim().toLowerCase();
-    const key = `${req.ip} ${name}`;
+    // The address is part of the key, so a stranger's failures never lock out the real user.
+    const key = `${clientAddress(req, behindProxy)} ${name}`;
     if (limiter.isBlocked(key)) {
       throw new HttpError(429, 'TOO_MANY_ATTEMPTS', 'Too many failed logins. Try again in 15 minutes.');
     }

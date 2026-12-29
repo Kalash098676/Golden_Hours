@@ -67,8 +67,10 @@ export function pathGeometry(graph, edgeIds) {
   });
 }
 
+export const MAIN_ROADS = ['primary', 'secondary', 'tertiary'];
+
 /** Where ambulances may wait: on bigger roads, not deep inside narrow lanes. */
 export function mainRoadNodes(graph) {
-  const main = [...graph.edges.values()].filter(({ roadType }) => ['primary', 'secondary', 'tertiary'].includes(roadType));
+  const main = [...graph.edges.values()].filter(({ roadType }) => MAIN_ROADS.includes(roadType));
   return [...new Set(main.map((edge) => edge.from))];
 }

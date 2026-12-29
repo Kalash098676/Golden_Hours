@@ -2,7 +2,9 @@
 // 60 position changes per second never cause a React re-render.
 
 import L from 'leaflet';
+import { mayMoveMap } from './autoView.js';
 import { addSample, positionAt, RENDER_DELAY_MS } from './interpolation.js';
+import { streetLabels } from './streets.js';
 
 const CENTER = [12.9784, 77.6408];
 
@@ -39,24 +41,40 @@ const COVERAGE_STYLES = [
   { color: '#9a8bea', weight: 3 },
   { color: '#ded6ff', weight: 4 },
 ];
+// The drawn map: line widths grow with the zoom level, from 13 to 19.
+const STREET_STYLES = [
+  { main: false, color: '#1f2a4c', weights: [0.8, 1.1, 1.8, 3, 5, 8, 13] },
+  { main: true, color: '#3b4f86', weights: [2, 3, 4.5, 7, 10, 15, 22] },
+];
+const FIRST_NAMES = 6; // longest roads, named earlier than the others
+const FIRST_NAMES_ZOOM = 14;
+const ALL_NAMES_ZOOM = 15;
 const SEVERITY_MARKS = { 1: 'C', 2: 'S', 3: 'M' }; // letters, so colour is not the only sign
 
-/** @param {() => void} [options.onFollowEnd]  called when the user drags the map away from a followed ambulance */
 const METERS_PER_DEGREE = 111_320; // of latitude
 
-export function createCityMap(container, { onClick, onFollowEnd = () => {}, zoom = 15, wheelZoom = true }) {
+/**
+ * @param {() => void} [options.onFollowEnd]  called when the user drags the map away from a followed ambulance
+ * @param {boolean} [options.drawn]  true: draw only our own roads, without tiles from a map service
+ */
+export function createCityMap(container, { onClick, onFollowEnd = () => {}, zoom = 15, wheelZoom = true, drawn = false }) {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const map = L.map(container, { center: CENTER, zoom, minZoom: 13, maxZoom: 19, scrollWheelZoom: wheelZoom });
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-  }).addTo(map);
+  const attribution = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+  if (drawn) map.attributionControl.addAttribution(attribution); // the roads come from there too
+  else L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution }).addTo(map);
 
   // Roads and traffic go below routes, which Leaflet draws at level 400.
   const roadPane = map.createPane('roads');
   roadPane.style.zIndex = 350;
   roadPane.style.pointerEvents = 'none';
   const canvas = L.canvas({ pane: 'roads' }); // one canvas is much lighter than thousands of SVG elements
+  const namePane = map.createPane('names');
+  namePane.style.zIndex = 360;
+  namePane.style.pointerEvents = 'none';
+  const streetLayer = L.layerGroup().addTo(map);
+  const firstNames = L.layerGroup();
+  const otherNames = L.layerGroup();
   const roadLayer = L.layerGroup();
   const signalLayer = L.layerGroup().addTo(map);
   const hospitalLayer = L.layerGroup().addTo(map);
@@ -84,6 +102,48 @@ export function createCityMap(container, { onClick, onFollowEnd = () => {}, zoom
     follow(null);
     onFollowEnd();
   });
+
+  // Moves by the visitor, not by this program: Leaflet reports both the same way.
+  let lastMovedByVisitor = -Infinity;
+  const visitorMoved = () => { lastMovedByVisitor = performance.now(); };
+  map.on('drag', visitorMoved);
+  container.addEventListener('wheel', visitorMoved, { passive: true });
+  container.addEventListener('dblclick', visitorMoved);
+  container.addEventListener('touchmove', ({ touches }) => { if (touches.length > 1) visitorMoved(); }, { passive: true });
+  container.addEventListener('keydown', ({ key }) => { if (/^(Arrow|[-+=_]$)/.test(key)) visitorMoved(); });
+  map.zoomControl.getContainer().addEventListener('click', visitorMoved);
+
+  function drawStreets(roads, streets) {
+    streetLayer.clearLayers();
+    firstNames.clearLayers();
+    otherNames.clearLayers();
+    const lines = STREET_STYLES.map(({ main, color, weights }) => {
+      const line = L.polyline(roads.filter((_, i) => streets[i].main === main), { renderer: canvas, pane: 'roads', color, interactive: false });
+      return { line: line.addTo(streetLayer), weights };
+    });
+    streetLabels(roads, streets).forEach(({ name, position, angle }, i) => {
+      const icon = labelIcon('street-name', name, [0, 0]);
+      icon.options.html.style.transform = `translate(-50%, -50%) rotate(${angle}deg)`;
+      L.marker(position, { icon, pane: 'names', interactive: false, keyboard: false, alt: '' }).addTo(i < FIRST_NAMES ? firstNames : otherNames);
+    });
+    const update = () => {
+      const zoom = map.getZoom();
+      for (const { line, weights } of lines) line.setStyle({ weight: weights[Math.round(zoom) - map.getMinZoom()] });
+      for (const [names, from] of [[firstNames, FIRST_NAMES_ZOOM], [otherNames, ALL_NAMES_ZOOM]]) {
+        if (zoom >= from) names.addTo(map);
+        else names.remove();
+      }
+    };
+    map.on('zoomend', update);
+    update();
+  }
+
+  function fit(points, bottomSpace, options) {
+    map.invalidateSize({ pan: false }); // the page around the map may just have changed
+    map.fitBounds(points, {
+      paddingTopLeft: [60, 60], paddingBottomRight: [60, 60 + bottomSpace], maxZoom: 16, animate: !reducedMotion.matches, ...options,
+    });
+  }
 
   function follow(id, zoom = 16) {
     ambulances.get(followed)?.marker.getElement()?.classList.remove('followed');
@@ -151,11 +211,12 @@ export function createCityMap(container, { onClick, onFollowEnd = () => {}, zoom
   });
 
   return {
-    setNetwork({ roads, junctions: list }) {
+    setNetwork({ roads, junctions: list, streets }) {
       roadLayer.clearLayers();
       signalLayer.clearLayers();
       junctions.clear();
       roadShapes = roads;
+      if (drawn) drawStreets(roads, streets);
       L.polyline(roads, { renderer: canvas, pane: 'roads', color: '#5b8296', weight: 1.5, interactive: false }).addTo(roadLayer);
       for (const { id, name, position, approaches } of list) {
         const ring = L.circleMarker(position, { radius: 20, className: 'corridor-ring', interactive: false }).addTo(signalLayer);
@@ -314,10 +375,19 @@ export function createCityMap(container, { onClick, onFollowEnd = () => {}, zoom
     follow,
 
     /** Moves the map so that all points are visible. Keeps some space for a box at the bottom. */
-    showPoints(points, bottomSpace = 0) {
-      map.fitBounds(points, {
-        paddingTopLeft: [60, 60], paddingBottomRight: [60, 60 + bottomSpace], maxZoom: 16, animate: !reducedMotion.matches,
-      });
+    showPoints: (points, bottomSpace = 0) => fit(points, bottomSpace),
+
+    /** Shows every ambulance and hospital. */
+    showCity(bottomSpace = 0) {
+      const points = [...ambulances.values(), ...hospitals.values()].map(({ marker }) => marker.getLatLng());
+      if (points.length > 0) fit(points, bottomSpace, { paddingTopLeft: [30, 30], paddingBottomRight: [30, 30 + bottomSpace] });
+    },
+
+    /** Shows a patient and the ambulance that was sent, unless the visitor is looking at something else. */
+    showTrip({ position, ambulanceId }) {
+      const ambulance = ambulances.get(ambulanceId);
+      if (!ambulance || followed !== null || !mayMoveMap(performance.now(), lastMovedByVisitor)) return;
+      fit([position, ambulance.marker.getLatLng()], 0);
     },
 
     showPlace(position) {

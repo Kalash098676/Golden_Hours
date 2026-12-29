@@ -1,18 +1,21 @@
-const VIEWS = [['off', 'Off'], ['now', 'Now'], ['planned', 'Planned']];
 const percent = (share) => `${Math.round(share * 100)}%`;
 
 /** How fast the free ambulances could reach a new patient, before and after planning. */
 export default function CoveragePanel({ data, view, disabled, onView }) {
   const none = data?.free === 0;
+  const off = disabled || !data || none;
+  const planned = view === 'planned';
   return (
     <section>
       <h2>Coverage</h2>
       <p className="muted">How long a free ambulance needs to reach each road. Red lights are not included.</p>
-      <div className="segments spaced" role="group" aria-label="Coverage map">
-        {VIEWS.map(([key, label]) => (
-          <button key={key} type="button" disabled={disabled || !data || none} aria-pressed={view === key} onClick={() => onView(key)}>{label}</button>
-        ))}
-      </div>
+      <button type="button" className="primary spaced coverage-button" disabled={off} onClick={() => onView(planned ? 'now' : 'planned')}>
+        {planned ? 'Show current spots' : 'Show planned spots'}
+      </button>
+      <label className="toggle">
+        <input type="checkbox" checked={view !== 'off'} disabled={off} onChange={(event) => onView(event.target.checked ? 'now' : 'off')} />
+        Colour the roads
+      </label>
       {none && <p className="muted">All ambulances are busy.</p>}
       {view !== 'off' && !none && (
         <ul className="legend coverage-legend">
@@ -23,7 +26,7 @@ export default function CoveragePanel({ data, view, disabled, onView }) {
       )}
       {data?.now && (
         <table className="coverage-table">
-          <thead><tr><th scope="col">{data.free} free ambulance{data.free === 1 ? '' : 's'}</th><th scope="col">Now</th><th scope="col">Planned</th></tr></thead>
+          <thead><tr><th scope="col">{data.free} free ambulance{data.free === 1 ? '' : 's'}</th><th scope="col">Now{view === 'now' && ' (on the map)'}</th><th scope="col">Planned{planned && ' (on the map)'}</th></tr></thead>
           <tbody>
             <tr><th scope="row">Average drive</th><td>{data.now.averageSeconds} s</td><td>{data.planned.averageSeconds} s</td></tr>
             <tr><th scope="row">Under 2 minutes</th><td>{percent(data.now.shares[0])}</td><td>{percent(data.planned.shares[0])}</td></tr>

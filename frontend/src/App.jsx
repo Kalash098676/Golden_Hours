@@ -6,6 +6,7 @@ import StatusBadge from './components/StatusBadge.jsx';
 
 // Each page is a separate download, so the home page does not load the map library.
 const HomePage = lazy(() => import('./pages/HomePage.jsx'));
+const AboutPage = lazy(() => import('./pages/AboutPage.jsx'));
 const DemoPage = lazy(() => import('./pages/DemoPage.jsx'));
 const PhonePage = lazy(() => import('./pages/PhonePage.jsx'));
 const RegisterPage = lazy(() => import('./pages/RegisterPage.jsx'));
@@ -61,6 +62,7 @@ export default function App() {
 
   let title = 'Log in';
   if (atHome) title = 'Smarter ambulance response, simulated';
+  else if (area === 'about') title = 'About';
   else if (path === 'demo') title = 'Live demo';
   else if (area === 'register') title = 'Register your hospital';
   else if (phoneCode) title = 'Share location';
@@ -68,6 +70,8 @@ export default function App() {
   useEffect(() => { document.title = `${title} | GoldenHour`; }, [title]);
 
   if (atHome) return <Suspense fallback={<Loading />}><HomePage user={user} section={section} /></Suspense>;
+
+  if (area === 'about') return <Suspense fallback={<Loading />}><AboutPage user={user} section={section} /></Suspense>;
 
   if (path === 'demo') return <Suspense fallback={<Loading />}><DemoPage /></Suspense>;
 

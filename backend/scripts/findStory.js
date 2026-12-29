@@ -1,17 +1,18 @@
 // Finds a story in which every moment really happens: a green light for the
 // ambulance, a traffic jam, a new route, a conflict with a second ambulance
-// and the arrival. Run it again if the engine's rules change: npm run find:story
+// and the arrival. The planned waiting spots must also help its critical patient.
+// Run it again if the engine's rules change: npm run find:story
 //
-// It takes the first match and never looks at the time saved, so the story is
-// not chosen to flatter the corridor.
+// So the story is arranged, and the demo says so next to the average of all test
+// patients. It takes the first match and does not look for a large saving.
 
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { chooseAmbulance } from '../src/core/dispatch.js';
 import { DEFAULT_CORRIDOR } from '../src/core/engine.js';
 import { createRng } from '../src/core/rng.js';
 import { astar } from '../src/core/routing/search.js';
 import { buildSeedData } from '../src/core/seedData.js';
-import { cityFromSeed, createStory, FIRST, runStory, SECOND, stepStory } from '../src/core/story.js';
+import { cityFromSeed, compareStory, createStory, FIRST, SECOND, stepStory } from '../src/core/story.js';
 import { travelTimesNow } from '../src/core/traffic/travelTimes.js';
 import { loadGraphWithPredictions, readDataFile } from '../src/loadGraph.js';
 
@@ -25,6 +26,9 @@ const SECOND_CALLS = 400; // places and times to consider for the second patient
 
 const graph = await loadGraphWithPredictions();
 const city = cityFromSeed(buildSeedData(graph, (await readDataFile('hospitals.json')).hospitals, 42));
+// The spots of the placement experiment, so the story and the average belong together.
+const study = JSON.parse(await readFile(new URL('../../docs/placement.json', import.meta.url)));
+const plannedSpots = study.plannedSpots.map(({ nodeId }) => nodeId);
 const rng = createRng(SEARCH_SEED);
 const nodeIds = [...graph.nodes.keys()];
 
@@ -130,11 +134,14 @@ let attempt = 0;
 while (!script && attempt < ATTEMPTS) {
   attempt += 1;
   script = tryStory();
+  if (!script) continue;
+  const { corridor, planned } = compareStory(graph, city, { script, plannedSpots });
+  if (planned[FIRST].totalSeconds >= corridor[FIRST].totalSeconds) script = null;
 }
 if (!script) {
   console.error(`No story found in ${ATTEMPTS} attempts`);
   process.exit(1);
 }
-await writeFile(new URL('../data/story.json', import.meta.url), `${JSON.stringify({ note: 'Made by "npm run find:story". A simulated scenario.', searchSeed: SEARCH_SEED, script }, null, 1)}\n`);
+await writeFile(new URL('../data/story.json', import.meta.url), `${JSON.stringify({ note: 'Made by "npm run find:story". A simulated scenario.', searchSeed: SEARCH_SEED, plannedSpots, script }, null, 1)}\n`);
 console.log(`Found on attempt ${attempt}. Saved data/story.json`);
-for (const corridorEnabled of [true, false]) console.log({ corridorEnabled }, runStory(graph, city, script, { corridorEnabled }).trips);
+console.log(compareStory(graph, city, { script, plannedSpots }));

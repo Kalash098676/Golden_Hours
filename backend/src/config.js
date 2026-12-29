@@ -39,6 +39,7 @@ export function readConfig(env = process.env) {
     // Render sets RENDER itself. Its visitors arrive from outside the machine,
     // so listening on 127.0.0.1 can never work there.
     host: env.RENDER ? '0.0.0.0' : env.HOST || '127.0.0.1',
+    behindProxy: Boolean(env.RENDER), // visitors arrive through Render's proxy
     port,
     simSpeed,
     jwtSecret,

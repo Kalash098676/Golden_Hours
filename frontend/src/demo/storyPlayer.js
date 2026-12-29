@@ -12,7 +12,13 @@ const DRIVING_SPEED = 32;
 const ON_SCENE_SPEED = 75; // nothing to see while the patient is treated
 const UPDATE_MS = 200;
 
-export function createStoryPlayer({ graph, city, script, onEvents, onState, onBeat, onFinish }) {
+/**
+ * @param {Function} [describe]  finds the captions in one tick, see beats.js
+ * @param {string} [lastKey]  the caption that ends the story
+ */
+export function createStoryPlayer({
+  graph, city, script, describe = findBeats, lastKey = 'arrival', onEvents, onState, onBeat, onFinish,
+}) {
   let story = createStory(graph, city, script);
   let waiting = []; // captions that come up while another one is still being read
   let held = []; // events that belong to those captions, so the map does not run ahead
@@ -47,12 +53,12 @@ export function createStoryPlayer({ graph, city, script, onEvents, onState, onBe
       showNext();
       unspent += (elapsed / 1000) * speed();
       // The city stands still until every caption so far has been shown.
-      while (unspent >= TICK_SECONDS && waiting.length === 0 && !seen.has('arrival')) {
+      while (unspent >= TICK_SECONDS && waiting.length === 0 && !seen.has(lastKey)) {
         const before = story.world;
         const result = stepStory(graph, story);
         story = result.story;
         unspent -= TICK_SECONDS;
-        waiting = findBeats({ graph, before, after: story.world, events: result.events, seen });
+        waiting = describe({ graph, before, after: story.world, events: result.events, seen });
         if (waiting.length > 0) held = result.events;
         else if (result.events.length > 0) onEvents(result.events);
         showNext();
@@ -63,7 +69,7 @@ export function createStoryPlayer({ graph, city, script, onEvents, onState, onBe
         sinceUpdate = 0;
         onState(story.world);
       }
-      if (seen.has('arrival') && waiting.length === 0 && sinceBeat >= READ_MS) {
+      if (seen.has(lastKey) && waiting.length === 0 && sinceBeat >= READ_MS) {
         finished = true;
         onFinish();
       }

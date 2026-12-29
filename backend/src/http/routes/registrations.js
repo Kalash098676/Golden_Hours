@@ -22,7 +22,7 @@ const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
 export function registrationRoutes({ graph, runner, registrations }) {
   const router = Router();
   const places = graph.junctions.list.map(({ id, name, position }) => ({ id, name, position }));
-  // Counted for all visitors together: behind Render everyone seems to have the same address.
+  // Counted for all visitors together, because it protects the one list that an admin has to read.
   const limiter = createLimiter({ max: 20, windowMs: 3600 * 1000 });
 
   router.get('/places', (req, res) => res.json(places));

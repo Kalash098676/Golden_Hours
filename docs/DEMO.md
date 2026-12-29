@@ -11,19 +11,21 @@ should wait, and which settings to use, before it touches a real signal."
 ## 2-minute demo
 
 **Before you start:** open the home page in one tab. In a second tab open the live demo, choose **Explore on my
-own** and wait until the map has loaded. It needs no login. Press **Reset** just before you begin.
+own** and wait until the map has loaded. It opens on the **Coverage** tab. It needs no login. Press **Reset** just before you begin.
 
 | Time | Do | Say |
 |---|---|---|
 | 0:00 | Home page, first screen | "An ambulance loses time before it meets a single red light, because it starts too far away. The roads here are real, from OpenStreetMap. The traffic, ambulances and patients are simulated." |
-| 0:15 | Demo tab: **Coverage**, then **Now** | "Light roads are more than 4 minutes from a free ambulance. The whole east side is badly covered." |
-| 0:30 | **Planned** | "Same six ambulances, better spots. Read the table: more roads are under 2 minutes. We search backwards from many possible patients, add the best spot six times, then swap spots while it helps." |
+| 0:15 | Demo tab, **Coverage** (already open) | "Light roads are more than 4 minutes from a free ambulance. The whole east side is badly covered." |
+| 0:30 | **Show planned spots** | "Same six ambulances, better spots. Read the table: more roads are under 2 minutes. We search backwards from many possible patients, add the best spot six times, then swap spots while it helps." |
 | 0:50 | **Dispatch**, then **Random emergency** until "Close the gap" appears. Click **Move** | "Now some ambulances are busy, and that leaves a gap. The system suggests one move, only if it shortens the average drive by at least 15 seconds. The dispatcher decides." |
 | 1:10 | Point at an ambulance with a patient and the lights ahead of it | "Lights turn green ahead of it, but always through yellow and all-red. An ambulance that only changes its waiting spot gets no green lights." |
 | 1:25 | Home page, menu: **Results** | "Same 400 patients, four times. Green lights save 23 seconds, waiting spots 57, both 76. These patients were not used to choose the spots." |
-| 1:40 | Point at the "10 s" card. Then open "How this differs" further down | "Bengaluru's system switches the signals. We are the layer that tests where to wait and which settings to use. Next step: watch a real GPS feed and only make suggestions." |
+| 1:40 | Point at the "10 s" card. Then open **About** and "How this differs" near its end | "Bengaluru's system switches the signals. We are the layer that tests where to wait and which settings to use. Next step: watch a real GPS feed and only make suggestions." |
 
-With 1 more minute, use **Play the story**: a cardiac call, a traffic jam, a reroute and two ambulances at one junction.
+With 90 more seconds, use **Play the story**: a cardiac call, a traffic jam, a reroute and two ambulances at one junction.
+Then the same call plays again from the planned spots. Say honestly: "This story is arranged, and this patient gains far more than
+average, mostly because the ambulance misses the jam. The average of 400 patients is below it: 76 seconds."
 
 **Optional, with a login:** on the live map choose **Dispatch**, then **Invite a phone**, and open the link on a phone. Walk
 around with it outside. Say: "This is a real phone. It sends how it moves, not where it is, and nothing is saved." Try it
@@ -31,7 +33,7 @@ at the venue first, because GPS is poor inside buildings.
 
 **If something goes wrong**
 
-- No internet: the map background is missing, but a demo that is already loaded keeps running.
+- No internet: a demo that is already loaded keeps running. Its map needs no map service.
 - No "Close the gap": add another emergency. It appears only when moving an ambulance is worth it.
 - The demo looks stuck: press **Reset**.
 

@@ -137,6 +137,7 @@ th:first-child { text-align: left; }
 .leaflet-bar a.leaflet-control-zoom-out { background: var(--surface); color: var(--text); border-color: var(--line); }
 .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--surface); color: var(--text); }
 
+.street-name { position: absolute; color: #8fa0cc; font-size: 0.75rem; font-weight: 500; white-space: nowrap; text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg), 0 0 3px var(--bg); }
 .route-line { stroke: var(--vehicle); stroke-width: 3; }
 .route-glow { stroke: var(--vehicle); stroke-width: 11; stroke-opacity: 0.25; filter: blur(3px); }
 
@@ -347,6 +348,8 @@ button.link:hover { text-decoration: underline; }
 }
 
 /* Coverage: the same colours as COVERAGE_STYLES in cityMap.js */
+.coverage-legend { margin-top: 12px; }
+.coverage-button { width: 100%; min-height: 46px; }
 .coverage-legend { margin-top: 12px; }
 .coverage-legend li:nth-child(1) span { height: 2px; background: #5b4bb0; }
 .coverage-legend li:nth-child(2) span { height: 3px; background: #9a8bea; }

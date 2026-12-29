@@ -1,6 +1,14 @@
 {
  "note": "Made by \"npm run find:story\". A simulated scenario.",
  "searchSeed": 60,
+ "plannedSpots": [
+  "3369884091",
+  "10291078961",
+  "491890173",
+  "10291078963",
+  "1282881141",
+  "3198701808"
+ ],
  "script": [
   {
    "at": 2,

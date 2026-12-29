@@ -1,48 +1,44 @@
 import { FIRST, SECOND } from '../../../backend/src/core/story.js';
-import experiment from '../data/experiment.json';
-import { formatDuration } from '../labels.js';
+import placement from '../data/placement.json';
+import { formatDuration, formatSeconds } from '../labels.js';
 
-const { summary } = experiment;
-const seconds = (value) => `${Math.abs(value).toFixed(1)} seconds`;
+const { cases, savedComparedWithCurrent, testPatients } = placement;
+const ROWS = [
+  { key: 'normal', name: 'Normal signals', average: cases.current },
+  { key: 'corridor', name: 'Green corridor only', average: cases.corridorOnly },
+  { key: 'planned', name: 'Corridor and planned spots', average: cases.both },
+];
 
-function difference(change) {
-  if (Math.abs(change) < 0.05) return 'No change';
-  return `${seconds(change)} ${change < 0 ? 'sooner' : 'later'}`;
+function Times({ caption, seconds }) {
+  return (
+    <table>
+      <caption>{caption}</caption>
+      <thead><tr><th scope="col">Call to hospital</th><th scope="col">Time</th><th scope="col">Saved</th></tr></thead>
+      <tbody>
+        {ROWS.map(({ key, name }, i) => (
+          <tr key={key} className={key === 'planned' ? 'best' : undefined}>
+            <th scope="row">{name}</th><td>{formatDuration(seconds[i])}</td><td>{i === 0 ? '' : `${Math.round(seconds[0] - seconds[i])} s`}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
 }
 
-/** Compares the story just shown with the same story and normal signals. */
-export default function StoryResult({ result: { corridor, normal }, onAgain, onExplore }) {
-  const rows = [
-    { name: 'Critical patient', id: FIRST },
-    { name: 'Minor patient', id: SECOND },
-  ].map(({ name, id }) => ({
-    name,
-    normal: normal[id].totalSeconds,
-    corridor: corridor[id].totalSeconds,
-    change: corridor[id].totalSeconds - normal[id].totalSeconds,
-  }));
-  const [critical] = rows;
-
+/** The critical patient's three measured trips, and below them what is usual. */
+export default function StoryResult({ result, onAgain, onExplore }) {
+  const times = (id) => ROWS.map(({ key }) => result[key][id].totalSeconds);
+  const [, corridor, planned] = times(FIRST);
   return (
     <div className="demo-card story-result">
-      <h1>The critical patient arrived {critical.change < 0 ? difference(critical.change) : 'no sooner'}{critical.change < 0 && ' with the green corridor'}</h1>
-      <table>
-        <thead>
-          <tr><th scope="col">Call to hospital</th><th scope="col">Normal</th><th scope="col">Corridor</th><th scope="col">Difference</th></tr>
-        </thead>
-        <tbody>
-          {rows.map(({ name, normal: before, corridor: after, change }) => (
-            <tr key={name}><th scope="row">{name}</th><td>{formatDuration(before)}</td><td>{formatDuration(after)}</td><td>{difference(change)}</td></tr>
-          ))}
-        </tbody>
-      </table>
-      <p>
-        Your browser ran the same calls and the same jam twice. One of the two ambulances had to give way at the shared
-        junction, so the table shows both patients.
-      </p>
+      <h1>Planned waiting spots brought this patient in {formatSeconds(corridor - planned)} sooner than green lights alone</h1>
+      <Times caption="This critical patient, measured in your browser" seconds={times(FIRST)} />
+      <Times caption={`Average of ${testPatients} simulated patients`} seconds={ROWS.map(({ average }) => average.total.mean)} />
       <p className="muted">
-        This story was arranged so that every situation happens once. In {summary.races} random races, the corridor saved{' '}
-        {summary.meanSavedSeconds} seconds on average. All trips are simulated.
+        This story was arranged: every situation happens once, and the planned spots help this patient, far more than average.
+        Most of the gain here comes from the jam: from the planned spot, the ambulance did not drive through it.
+        In the test, {savedComparedWithCurrent.both.total.slower} of {testPatients} patients got a slower trip with both ideas.
+        The second patient of the story needed {times(SECOND).map(formatDuration).join(', then ')}. All trips are simulated.
       </p>
       <div className="buttons">
         <button type="button" className="primary" onClick={onExplore}>Explore the city</button>

@@ -1,7 +1,7 @@
 // The texts of the home page. Numbers never stand here: they come from the saved experiments.
 
 export const SECTIONS = [
-  ['problem', 'The problem'], ['solution', 'Our solution'], ['how', 'How it works'], ['action', 'See it in action'], ['results', 'Results'], ['faq', 'FAQ'],
+  ['problem', 'The problem'], ['solution', 'Our solution'], ['action', 'See it in action'], ['results', 'Results'], ['faq', 'FAQ'],
 ];
 
 export const PROBLEMS = [

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { BEAT_KEYS } from '../src/demo/beats.js';
+import { BEAT_KEYS, REPLAY_KEYS } from '../src/demo/beats.js';
 import { createLocalSim } from '../src/demo/localSim.js';
 
 const read = (path) => JSON.parse(readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8'));
@@ -111,4 +111,36 @@ test('the pace does not change what happens', () => {
     return messages.filter(({ type }) => type === 'emergency.updated' || type === 'signal.decision');
   };
   assert.deepEqual(play(50), play(170));
+});
+
+test('after the story, the same call is replayed with the planned waiting spots', () => {
+  const { sim, messages, last } = openSim();
+  assert.throws(() => sim.run('story.replay'), /story first/);
+  const playUntil = (type, limit) => {
+    let seconds = 0;
+    for (; !last(type) && seconds < limit; seconds += 0.05) sim.step(50);
+    return seconds;
+  };
+  sim.run('story.start');
+  playUntil('story.finished', 120);
+  const start = messages.length;
+  sim.run('story.replay');
+  const seconds = playUntil('replay.finished', 60);
+  assert.ok(seconds < 35, `took ${seconds} s`);
+  const replay = messages.slice(start);
+
+  const snapshot = replay.findLast(({ type }) => type === 'snapshot').payload;
+  const spots = data.story.plannedSpots.map((id) => data.graphData.nodes.find((node) => node.id === id));
+  snapshot.ambulances.forEach((ambulance, i) => {
+    assert.ok(Math.abs(ambulance.position[0] - spots[i].lat) < 1e-5 && Math.abs(ambulance.position[1] - spots[i].lon) < 1e-5);
+  });
+  const beats = replay.filter(({ type }) => type === 'story.beat').map(({ payload }) => payload);
+  assert.deepEqual(beats.map(({ key }) => key), REPLAY_KEYS);
+  assert.ok(beats.every(({ points }) => points.flat().every(Number.isFinite)));
+
+  // The card's three times are measured, and the third is the trip just shown.
+  const { normal, corridor, planned } = last('replay.finished');
+  const shown = replay.findLast(({ type, payload }) => type === 'emergency.updated' && payload.id === 'story-1').payload;
+  assert.equal(shown.times.atHospital - shown.times.created, planned['story-1'].totalSeconds);
+  assert.ok(planned['story-1'].totalSeconds < corridor['story-1'].totalSeconds && corridor['story-1'].totalSeconds < normal['story-1'].totalSeconds);
 });

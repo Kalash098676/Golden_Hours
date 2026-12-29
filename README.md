@@ -195,11 +195,17 @@ Python (offline) --> predictions.json --> MongoDB --> road graph in memory
 in the browser and sends the page the same messages as the server, so both use the same rules and
 the same map. The road data loads only when someone opens the demo.
 
-**The 60-second story** is a fixed list of two calls and one traffic jam in `backend/data/story.json`.
-Everything that follows from them is decided by the engine. `npm run find:story` in `backend` finds the
-list again if the rules change: it takes the first match where every situation really happens, and it
-never looks at the time saved. The result card compares the same story with and without the corridor,
-including the patient who had to wait.
+**The story** is a fixed list of two calls and one traffic jam in `backend/data/story.json`.
+Everything that follows from them is decided by the engine. Afterwards the same calls play again with the
+ambulances at the planned waiting spots. The result card compares three measured trips of the critical patient (normal
+signals, corridor only, corridor with planned spots) and shows the average of the 400 test patients below them.
+
+The story is arranged. `npm run find:story` in `backend` takes the first match where every situation really happens and the
+planned spots help the critical patient. This patient gains far more than average, mostly because the ambulance from
+the planned spot misses the jam. The card says so.
+
+**The map** is drawn from the project's own road data, so it needs no map service, account or key. The live map
+and the race still use OpenStreetMap's tiles.
 
 The frontend build reads files from `backend` and `ml`. On Vercel, keep "Include files outside the
 root directory in the Build Step" switched on (it is by default).
@@ -357,6 +363,8 @@ Password hashing uses `scrypt`, which is built into Node.
 - A phone must keep its page open with the screen on. GPS inside a building can be wrong by many metres.
 - The Hindi and Kannada texts have not been checked by a native speaker yet.
 - A token stays valid for up to 8 hours. Changing a user's role does not cancel it.
+- Failed logins are counted per visitor and username. On Render the visitor's address is read from `X-Forwarded-For`, from the right,
+  and only past private and Cloudflare addresses, because the left part can be faked. An attacker with many addresses gets more tries.
 - Analytics cover completed trips only, at any simulation speed.
 
 Map data © OpenStreetMap contributors, available under the

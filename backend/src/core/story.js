@@ -1,4 +1,4 @@
-// The 60-second story: a fixed list of things that happen in the city. What
+// The demo's story: a fixed list of things that happen in the city. What
 // follows from them (who drives, which light changes, who waits) is decided by
 // the same engine as everywhere else, so nothing in the story is acted.
 
@@ -15,6 +15,17 @@ export function cityFromSeed({ ambulances, hospitals, signals }) {
     hospitals: hospitals.map((hospital) => ({ ...hospital, id: hospital.name, freeBeds: hospital.totalBeds })),
     signals,
   };
+}
+
+/** The same city, with its ambulances waiting at other spots. */
+export function withSpots(city, nodeIds) {
+  return { ...city, ambulances: city.ambulances.map((ambulance, i) => ({ ...ambulance, nodeId: nodeIds[i] })) };
+}
+
+/** The same story three times: normal signals, green corridor, and corridor with planned waiting spots. */
+export function compareStory(graph, city, { script, plannedSpots }) {
+  const trips = (place, corridorEnabled) => runStory(graph, place, script, { corridorEnabled }).trips;
+  return { normal: trips(city, false), corridor: trips(city, true), planned: trips(withSpots(city, plannedSpots), true) };
 }
 
 /** @param {object[]} script  { at: seconds, emergency } or { at: seconds, congestion }, in order */

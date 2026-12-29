@@ -2,6 +2,7 @@
 // (which runs in the browser) share it.
 
 import { locateOnEdge } from '../core/movement.js';
+import { MAIN_ROADS } from '../core/routing/graph.js';
 import { freeFlowSeconds } from '../core/routing/search.js';
 import { travelTimesNow } from '../core/traffic/travelTimes.js';
 
@@ -25,6 +26,11 @@ export function networkView(graph, roads) {
       }),
     })),
   };
+}
+
+/** What a drawn map needs to know about each road, in the same order as "roads". */
+export function streetsView(roads) {
+  return roads.map(({ edges: [{ name, roadType }] }) => ({ name, main: MAIN_ROADS.includes(roadType) }));
 }
 
 /** Current slowdown of each road, in the same order as "roads". */

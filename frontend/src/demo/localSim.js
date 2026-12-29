@@ -6,14 +6,15 @@ import { SPECIALTY_FOR_TYPE } from '../../../backend/src/core/dispatch.js';
 import { createWorld, repositionAmbulance } from '../../../backend/src/core/engine.js';
 import { createGraph } from '../../../backend/src/core/routing/graph.js';
 import { buildSeedData } from '../../../backend/src/core/seedData.js';
-import { cityFromSeed, runStory } from '../../../backend/src/core/story.js';
+import { cityFromSeed, compareStory, FIRST, withSpots } from '../../../backend/src/core/story.js';
 import { predictionsByEdge } from '../../../backend/src/core/traffic/travelTimes.js';
 import { createCoverage } from '../../../backend/src/http/coverageView.js';
-import { networkView, trafficLevels } from '../../../backend/src/http/cityView.js';
+import { networkView, streetsView, trafficLevels } from '../../../backend/src/http/cityView.js';
 import { roadShapes } from '../../../backend/src/http/roadShapes.js';
 import { requireNodeNear } from '../../../backend/src/http/validate.js';
 import { createSimRunner } from '../../../backend/src/sim/simRunner.js';
 import { eventMessage, snapshotMessage, stateMessage } from '../../../backend/src/ws/messages.js';
+import { findReplayBeats, REPLAY_KEYS } from './beats.js';
 import { createStoryPlayer } from './storyPlayer.js';
 
 const CITY_SEED = 42; // the same starting city as "npm run seed" and the experiment
@@ -28,6 +29,7 @@ export function createLocalSim({ graphData, predictions, hospitals, story, send 
   const city = cityFromSeed(buildSeedData(graph, hospitals, CITY_SEED));
   let runner;
   let player = null; // set while the story plays
+  let storyTrips = null; // each patient's trip in the three runs of the story
   let lastId = 0;
 
   const sendEvents = (events) => events.forEach((event) => send(eventMessage(graph, event)));
@@ -45,24 +47,39 @@ export function createLocalSim({ graphData, predictions, hospitals, story, send 
     sendSnapshot(runner.getWorld());
   }
 
-  function startStory() {
-    reset();
-    // The same calls and the same jam, with and without the corridor.
-    const [corridor, normal] = [true, false].map((corridorEnabled) => (
-      runStory(graph, city, story.script, { corridorEnabled }).trips
-    ));
+  function play(options, onFinish) {
     player = createStoryPlayer({
       graph, city, script: story.script,
       onEvents: sendEvents,
       onState: (world) => send(stateMessage(graph, world, runner.getSettings())),
       onBeat: (beat) => send({ type: 'story.beat', payload: beat }),
-      onFinish: () => send({ type: 'story.finished', payload: { corridor, normal } }),
+      onFinish,
+      ...options,
     });
+  }
+
+  function startStory() {
+    reset();
+    storyTrips ??= compareStory(graph, city, story); // always the same, so once is enough
+    play({}, () => send({ type: 'story.finished', payload: storyTrips }));
+  }
+
+  /** The critical call again, with the ambulances at the planned spots. */
+  function replayStory() {
+    if (!storyTrips) throw new Error('Play the story first');
+    reset();
+    play({
+      city: withSpots(city, story.plannedSpots),
+      describe: (tick) => findReplayBeats({ ...tick, firstRun: storyTrips.corridor[FIRST] }),
+      lastKey: REPLAY_KEYS.at(-1),
+    }, () => send({ type: 'replay.finished', payload: storyTrips }));
+    sendSnapshot(player.getWorld());
   }
 
   const commands = {
     reset,
     'story.start': startStory,
+    'story.replay': replayStory,
     'story.pause': ({ paused }) => player?.setPaused(paused),
     updateSimulation: (changes) => runner.updateSettings(changes),
     trafficLevels: () => trafficLevels(graph, roads, (player ?? runner).getWorld()),
@@ -89,7 +106,7 @@ export function createLocalSim({ graphData, predictions, hospitals, story, send 
 
   return {
     start() {
-      send({ type: 'city', payload: { network: networkView(graph, roads), hospitals: city.hospitals } });
+      send({ type: 'city', payload: { network: { ...networkView(graph, roads), streets: streetsView(roads) }, hospitals: city.hospitals } });
       reset();
     },
     step: (elapsedMs) => (player ?? runner).step(elapsedMs),

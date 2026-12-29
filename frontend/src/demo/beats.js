@@ -11,6 +11,42 @@ export const BEAT_KEYS = [
   'call', 'dispatch', 'signal', 'jam', 'reroute', 'second-call', 'on-scene', 'to-hospital', 'conflict', 'arrival',
 ];
 
+/** The moments of the replay, in order. */
+export const REPLAY_KEYS = ['replay-call', 'replay-dispatch', 'replay-patient', 'replay-arrival'];
+
+/**
+ * The same call again, with the ambulances at the planned spots.
+ * @param {object} firstRun  the critical patient's trip in the first run, to compare with
+ */
+export function findReplayBeats({ after, events, seen, firstRun }) {
+  const beats = [];
+  const add = (key, title, why, points) => {
+    if (seen.has(key)) return;
+    seen.add(key);
+    beats.push({ key, title, why, points });
+  };
+  for (const { emergency } of events) {
+    if (emergency?.id !== FIRST) continue;
+    const { status, position, times, routes, ambulanceId } = emergency;
+    const ambulance = after.ambulances.find(({ id }) => id === ambulanceId);
+    if (status === 'WAITING') {
+      add('replay-call', 'The same call, from better waiting spots',
+        'Only the six waiting spots are different now. The patient, the jam and the second call stay the same, and lights still turn green.',
+        after.ambulances.map((each) => each.position));
+    } else if (status === 'TO_PATIENT') {
+      add('replay-dispatch', `This time ${ambulance.code} is sent`,
+        `Of all free ambulances, it now has the shortest drive: ${formatDuration(routes[0].seconds)}.`, [ambulance.position, position]);
+    } else if (status === 'ON_SCENE') {
+      add('replay-patient', `${ambulance.code} has reached the patient`,
+        `It took ${formatDuration(times.atPatient - times.created)}. In the first run it took ${formatDuration(firstRun.responseSeconds)}.`, [position]);
+    } else if (status === 'COMPLETED') {
+      add('replay-arrival', 'At the hospital again',
+        `${formatDuration(times.atHospital - times.created)} after the call. In the first run it took ${formatDuration(firstRun.totalSeconds)}.`, [ambulance.position]);
+    }
+  }
+  return beats;
+}
+
 /**
  * Finds the new moments in one tick.
  * @param {Set<string>} seen  keys that were already explained; new ones are added

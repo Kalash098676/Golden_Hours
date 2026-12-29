@@ -124,6 +124,7 @@ async function main() {
   const app = createApp({
     graph,
     tokens,
+    behindProxy: config.behindProxy,
     users: createUserRepository(db),
     registrations,
     races,

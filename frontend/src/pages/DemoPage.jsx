@@ -18,6 +18,7 @@ import { useAttempt } from '../hooks/useAttempt.js';
 import { useCoverage } from '../hooks/useCoverage.js';
 import { SEVERITIES, TYPES } from '../labels.js';
 import { updateMap } from '../map/applyMessage.js';
+import { createTripWatcher } from '../map/autoView.js';
 import { createCityMap } from '../map/cityMap.js';
 import { CONGESTION_FIELDS, EMERGENCY_FIELDS } from '../mapFields.js';
 import { initialState, liveReducer } from '../state/liveState.js';
@@ -38,6 +39,8 @@ export default function DemoPage() {
   const [beats, setBeats] = useState([]);
   const [storyPaused, setStoryPaused] = useState(false);
   const [result, setResult] = useState(null);
+  const viewNow = useRef(view); // for messages, which arrive outside of a render
+  viewNow.current = view;
   const [junctions, setJunctions] = useState([]);
   const [mode, setMode] = useState('emergency'); // what a click on the map adds
   const [place, setPlace] = useState(null);
@@ -53,8 +56,10 @@ export default function DemoPage() {
       onClick: (position) => handleMapClick.current(position),
       onFollowEnd: () => setFollowed(null),
       zoom: window.innerWidth < 760 ? 14 : 15,
+      drawn: true,
     });
     cityMap.current = map;
+    const newTrip = createTripWatcher();
     sim.current = openLocalSim({
       onFail: () => setStatus('failed'),
       onMessage(message) {
@@ -68,11 +73,16 @@ export default function DemoPage() {
           setBeats((old) => [...old, payload]);
           map.showPoints(payload.points, CAPTION_SPACE);
         } else if (type === 'story.finished') {
+          sim.current.send('story.replay').catch(() => setStatus('failed'));
+        } else if (type === 'replay.finished') {
           setResult(payload);
           setView('result');
         } else {
           updateMap(map, message);
           dispatch(message);
+          const trip = newTrip(message);
+          if (type === 'snapshot') map.showCity(viewNow.current === 'story' ? CAPTION_SPACE : 0);
+          else if (trip && viewNow.current === 'explore') map.showTrip(trip);
         }
       },
     });
@@ -134,6 +144,7 @@ export default function DemoPage() {
 
   function explore() {
     clearPage();
+    coverage.setView('now');
     setView('explore');
     send('reset');
   }
@@ -218,7 +229,7 @@ export default function DemoPage() {
                   <h1>Watch one emergency, or run the city yourself</h1>
                   <p>Real roads of Indiranagar, Bengaluru. The traffic, ambulances and patients are simulated.</p>
                   <div className="buttons">
-                    <button type="button" className="primary" disabled={disabled} onClick={startStory}>Run the 60-second story</button>
+                    <button type="button" className="primary" disabled={disabled} onClick={startStory}>Play the story</button>
                     <button type="button" disabled={disabled} onClick={explore}>Explore on my own</button>
                   </div>
                   {disabled && <p className="muted">Loading the city…</p>}
@@ -255,6 +266,11 @@ export default function DemoPage() {
               <Tabs
                 label="Simulation details"
                 tabs={[
+                  {
+                    key: 'coverage',
+                    label: 'Coverage',
+                    content: <CoveragePanel data={coverage.data} view={coverage.view} disabled={disabled} onView={showCoverage} />,
+                  },
                   {
                     key: 'dispatch',
                     label: 'Dispatch',
@@ -302,11 +318,6 @@ export default function DemoPage() {
                       />
                     ),
                   },
-                  {
-                    key: 'coverage',
-                    label: 'Coverage',
-                    content: <CoveragePanel data={coverage.data} view={coverage.view} disabled={disabled} onView={showCoverage} />,
-                  },
                 ]}
               />
             </>
@@ -314,7 +325,7 @@ export default function DemoPage() {
             <section>
               <h2>What happens in the story</h2>
               {beats.length === 0 ? (
-                <p className="muted">A cardiac call, a traffic jam and a second ambulance that needs the same junction. Each decision is listed here as the simulation makes it.</p>
+                <p className="muted">A cardiac call, a traffic jam and a second ambulance that needs the same junction. Then the same call again, with better waiting spots. Each decision is listed here as the simulation makes it.</p>
               ) : (
                 <ol className="beats">
                   {beats.map(({ key, title, why }) => <li key={key}><strong>{title}</strong><span className="muted">{why}</span></li>)}

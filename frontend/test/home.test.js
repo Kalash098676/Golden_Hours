@@ -49,3 +49,11 @@ test('the four recorded trips are typical for the experiment', () => {
     assert.ok(trip.lights.length > 0);
   }
 });
+
+test('the sections that moved are on the about page, and links to it lead somewhere', () => {
+  const about = read('src/pages/AboutPage.jsx').toString();
+  const frame = read('src/components/home/HomeFrame.jsx').toString();
+  assert.ok(read('src/App.jsx').toString().includes("area === 'about'"));
+  for (const id of ['how', 'features', 'technology', 'uses', 'future', 'join']) assert.ok(about.includes(`id="${id}"`), id);
+  for (const [, id] of frame.matchAll(/linkTo\('about', '(\w+)'/g)) assert.ok(about.includes(`id="${id}"`), id);
+});

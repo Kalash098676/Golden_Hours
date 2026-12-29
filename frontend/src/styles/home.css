@@ -306,6 +306,11 @@
 .home details[open] > :not(summary) { animation: answer 0.35s both; }
 @keyframes answer { from { opacity: 0; transform: translateY(-8px); } }
 .closing { position: relative; overflow: hidden; }
+.closing-more { font-size: 1rem; }
+.home .closing-more a { color: inherit; }
+.about-head { display: grid; gap: 12px; padding: 64px var(--side) 8px; }
+.about-head h1 { font-size: clamp(2.8rem, 5vw, 4.4rem); line-height: 1; }
+.about-head p { color: var(--muted); font-size: 1.1875rem; }
 .closing-road { position: absolute; right: 0; bottom: 14px; left: 0; height: 18px; background: linear-gradient(90deg, #05070d80 50%, transparent 0) 0 50% / 36px 3px repeat-x; }
 .closing-road .mini-ambulance { position: absolute; left: 0; animation: cross 11s linear infinite; }
 @keyframes cross { from { left: -30px; } to { left: 100%; } }
