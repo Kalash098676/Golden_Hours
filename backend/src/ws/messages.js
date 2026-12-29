@@ -1,14 +1,17 @@
 // Shapes the messages sent to browsers. They contain only what the UI needs.
 
+import { canDispatch, isLost } from '../core/duty.js';
 import { secondsRemaining } from '../core/movement.js';
 import { pathGeometry } from '../core/routing/graph.js';
 import { priorityFor } from '../core/signals/policy.js';
 import { secondsOfDay, travelTimesNow } from '../core/traffic/travelTimes.js';
 
 /** What the signals do for an ambulance with a patient, and if a light helps it or makes it wait right now. */
-function signalHelp(world, { id, emergencyId }) {
+function signalHelp(world, ambulance) {
+  const { id, emergencyId } = ambulance;
   const emergency = emergencyId && world.emergencies.find((item) => item.id === emergencyId);
   if (!emergency) return { priority: null, signalNow: null };
+  if (isLost(ambulance)) return { priority: 'LOST', signalNow: null };
   let signalNow = null;
   if (world.signals.some(({ corridorFor }) => corridorFor === id)) signalNow = 'HELPS';
   else if (world.signals.some(({ conflictKey }) => conflictKey?.endsWith(`>${id}`))) signalNow = 'OTHER_FIRST';
@@ -35,6 +38,9 @@ export function stateMessage(graph, world, settings) {
         speedKmh: ambulance.speedKmh,
         atRed: ambulance.atRed,
         ...signalHelp(world, ambulance),
+        duty: ambulance.duty,
+        location: isLost(ambulance) ? 'LOST' : ambulance.mode, // DEMO, GPS, LOST or null
+        free: canDispatch(ambulance),
         etaSeconds: ambulance.route && Math.ceil(secondsRemaining(graph, ambulance.route, cost)),
       })),
       // Short on purpose, as this is sent 5 times a second:

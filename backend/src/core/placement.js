@@ -2,6 +2,7 @@
 // predicted drive time to patients. It looks at driving time only: red lights
 // are not included, so the result is always checked with full simulated trips.
 
+import { canDispatch } from './duty.js';
 import { secondsTo } from './routing/search.js';
 import { travelTimesNow } from './traffic/travelTimes.js';
 
@@ -114,7 +115,7 @@ export const waitingSpot = (graph, { nodeId, route }) =>
  * that closes the gap best, or null if no move is worth it.
  */
 export function suggestMove(graph, ambulances, rows, candidates, minGainSeconds = MIN_GAIN_SECONDS) {
-  const free = ambulances.filter(({ status }) => status === 'AVAILABLE');
+  const free = ambulances.filter(canDispatch);
   if (free.length === 0 || free.length === ambulances.length) return null;
   const spots = free.map((ambulance) => waitingSpot(graph, ambulance));
   const beforeSeconds = averageDrive(rows, spots);

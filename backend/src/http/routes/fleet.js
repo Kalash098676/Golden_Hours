@@ -30,7 +30,7 @@ export function fleetRoutes({ graph, runner, ambulances, hospitals }) {
     const { code, position } = requireObject(req.body, ['code', 'position']);
     if (typeof code !== 'string' || !/^AMB-[1-9]\d{0,2}$/.test(code)) throw invalidInput('code must look like AMB-7');
     const node = requireNodeNear(graph, position, 'position');
-    const ambulance = await ambulances.create({ code, homeNodeId: node.id });
+    const ambulance = await ambulances.create({ code, homeNodeId: node.id, hospitalId: null, duty: 'SIMULATED', mode: 'DEMO' });
     if (!ambulance) throw new HttpError(409, 'CODE_TAKEN', `${code} is already in use`);
     runner.change((world) => addAmbulance(graph, world, { id: ambulance.id, code, nodeId: node.id }));
     res.status(201).json(ambulance);

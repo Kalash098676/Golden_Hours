@@ -59,7 +59,7 @@ async function main() {
   const congestionEvents = createCongestionRepository(db, runId);
   const congestionRecorder = createRecorder({ save: (congestion) => congestionEvents.save(congestion) });
   const world = createWorld(graph, {
-    ambulances: fleet.map(({ id, code, homeNodeId }) => ({ id, code, nodeId: homeNodeId })),
+    ambulances: fleet.map(({ id, code, homeNodeId, duty, mode }) => ({ id, code, nodeId: homeNodeId, duty, mode })),
     hospitals: hospitalList,
     signals: signalList,
   });

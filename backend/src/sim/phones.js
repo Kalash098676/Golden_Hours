@@ -3,14 +3,15 @@
 // and only the newest one is kept.
 
 import { randomBytes } from 'node:crypto';
+import { createStaleTimers } from './staleTimers.js';
 
 export const INVITE_MS = 2 * 3600 * 1000; // a link works for two hours
-export const STALE_MS = 30_000; // a phone that is silent for this long disappears
 export const MAX_INVITES = 5;
 
 /** @param {(phones: object[]) => void} options.onChange  called with every phone that is visible now */
-export function createPhones({ onChange, now = Date.now, staleMs = STALE_MS }) {
-  const invites = new Map(); // secret code -> { id, name, expiresAt, position, timer }
+export function createPhones({ onChange, now = Date.now, staleMs }) {
+  const invites = new Map(); // secret code -> { id, name, expiresAt, position }
+  const timers = createStaleTimers({ staleMs, onStale: hide });
   let lastId = 0;
 
   const list = () => [...invites.values()].filter(({ position }) => position).map(({ id, name, position }) => ({ id, name, position }));
@@ -20,17 +21,18 @@ export function createPhones({ onChange, now = Date.now, staleMs = STALE_MS }) {
     return invites.get(code) ?? null;
   }
 
-  function hide(phone) {
-    clearTimeout(phone.timer);
-    if (!phone.position) return;
+  /** A phone that is silent disappears, but its link still works. */
+  function hide(code) {
+    timers.clear(code);
+    const phone = invites.get(code);
+    if (!phone?.position) return;
     phone.position = null;
     onChange(list());
   }
 
   function remove(code) {
-    const phone = invites.get(code);
+    hide(code);
     invites.delete(code);
-    if (phone) hide(phone);
   }
 
   return {
@@ -42,7 +44,7 @@ export function createPhones({ onChange, now = Date.now, staleMs = STALE_MS }) {
       const code = randomBytes(16).toString('base64url');
       const id = `phone-${++lastId}`;
       const expiresAt = now() + INVITE_MS;
-      invites.set(code, { id, name: `Phone ${lastId}`, expiresAt, position: null, timer: null });
+      invites.set(code, { id, name: `Phone ${lastId}`, expiresAt, position: null });
       return { code, expiresAt };
     },
     /** Returns false when the link has ended. */
@@ -50,16 +52,13 @@ export function createPhones({ onChange, now = Date.now, staleMs = STALE_MS }) {
       const phone = find(code);
       if (!phone) return false;
       phone.position = position;
-      clearTimeout(phone.timer);
-      phone.timer = setTimeout(() => hide(phone), staleMs);
-      phone.timer.unref();
+      timers.touch(code);
       onChange(list());
       return true;
     },
     /** The phone leaves the map. Its link still works, so its owner can start again. */
     pause(code) {
-      const phone = find(code);
-      if (phone) hide(phone);
+      hide(code);
     },
     /** Ends every link at once. */
     removeAll() {

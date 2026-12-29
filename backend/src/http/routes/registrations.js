@@ -75,11 +75,11 @@ export function registrationAdminRoutes({ graph, runner, registrations, hospital
 
   router.get('/', adminOnly, async (req, res) => res.json(await registrations.listPending()));
 
-  /** Saves an ambulance under the next free code. */
-  async function createAmbulance(homeNodeId) {
+  /** Saves an ambulance under the next free code. It gets no calls until its driver has set it up. */
+  async function createAmbulance(homeNodeId, hospitalId) {
     const numbers = (await ambulances.listActive()).map(({ code }) => Number(code.replace('AMB-', '')));
     for (let number = Math.max(0, ...numbers) + 1; number <= MAX_CODE_NUMBER; number++) {
-      const ambulance = await ambulances.create({ code: `AMB-${number}`, homeNodeId });
+      const ambulance = await ambulances.create({ code: `AMB-${number}`, homeNodeId, hospitalId, duty: 'OFF', mode: null });
       if (ambulance) return ambulance;
     }
     throw new HttpError(409, 'NO_CODES', 'No ambulance codes are free');
@@ -97,7 +97,7 @@ export function registrationAdminRoutes({ graph, runner, registrations, hospital
       undo.push(() => hospitals.update(hospital.id, { active: false }));
       const fleet = [];
       for (const { homeNodeId } of request.ambulances) {
-        const ambulance = await createAmbulance(homeNodeId);
+        const ambulance = await createAmbulance(homeNodeId, hospital.id);
         undo.push(() => ambulances.update(ambulance.id, { active: false }));
         fleet.push(ambulance);
       }
@@ -107,7 +107,7 @@ export function registrationAdminRoutes({ graph, runner, registrations, hospital
         { username, role: 'driver', ambulanceId: fleet[i].id, passwordHash: request.passwordHash }
       )));
       runner.change((world) => fleet.reduce(
-        (result, ambulance) => addAmbulance(graph, result.world, { id: ambulance.id, code: ambulance.code, nodeId: ambulance.homeNodeId }),
+        (result, ambulance) => addAmbulance(graph, result.world, { id: ambulance.id, code: ambulance.code, nodeId: ambulance.homeNodeId, duty: 'OFF' }),
         addHospital(graph, world, { ...request.hospital, id: hospital.id }),
       ));
       live = true;

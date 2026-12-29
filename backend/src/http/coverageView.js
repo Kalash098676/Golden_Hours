@@ -1,6 +1,7 @@
 // What the coverage map shows. Pure like cityView.js, so the server and the
 // public demo share it.
 
+import { canDispatch } from '../core/duty.js';
 import {
   averageDrive, chooseSpots, COVERAGE_LIMITS, coverageShares, demandAt, driveTimes, suggestMove, waitingSpot,
 } from '../core/placement.js';
@@ -31,7 +32,7 @@ export function createCoverage(graph, roads) {
 
   return function coverage(world) {
     const { rows, planned } = prepare(world);
-    const spots = world.ambulances.filter(({ status }) => status === 'AVAILABLE').map((a) => waitingSpot(graph, a));
+    const spots = world.ambulances.filter(canDispatch).map((a) => waitingSpot(graph, a));
     if (spots.length === 0) return { free: 0, now: null, planned: null, suggestion: null };
     if (!planned.has(spots.length)) planned.set(spots.length, chooseSpots(rows, candidates, spots.length).spots);
 

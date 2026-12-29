@@ -57,6 +57,10 @@ const METERS_PER_DEGREE = 111_320; // of latitude
  * @param {() => void} [options.onFollowEnd]  called when the user drags the map away from a followed ambulance
  * @param {boolean} [options.drawn]  true: draw only our own roads, without tiles from a map service
  */
+const ambulancePopup = (code, location) => popupText(code, [
+  location === 'GPS' || location === 'LOST' ? 'Moves with the phone of its driver' : 'Simulated ambulance',
+]);
+
 export function createCityMap(container, { onClick, onFollowEnd = () => {}, zoom = 15, wheelZoom = true, drawn = false }) {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const map = L.map(container, { center: CENTER, zoom, minZoom: 13, maxZoom: 19, scrollWheelZoom: wheelZoom });
@@ -265,12 +269,12 @@ export function createCityMap(container, { onClick, onFollowEnd = () => {}, zoom
       for (const { id, freeBeds } of beds) this.setFreeBeds(id, freeBeds);
       for (const { marker } of ambulances.values()) marker.remove();
       ambulances.clear();
-      for (const { id, code, position, route } of list) {
+      for (const { id, code, position, route, location } of list) {
         const icon = labelIcon('ambulance-marker', code.replace('AMB-', 'A'), [34, 24]);
         const marker = L.marker(position, { icon, title: code, alt: `Ambulance ${code}`, zIndexOffset: 1000 })
-          .bindPopup(popupText(code, ['Simulated ambulance']))
+          .bindPopup(ambulancePopup(code, location))
           .addTo(map);
-        ambulances.set(id, { marker, samples: [{ time: performance.now(), position }] });
+        ambulances.set(id, { marker, code, location, samples: [{ time: performance.now(), position }] });
         setRoute(id, route);
       }
       if (followed !== null) follow(followed);
@@ -362,9 +366,13 @@ export function createCityMap(container, { onClick, onFollowEnd = () => {}, zoom
     applyState({ ambulances: list, signals }) {
       showSignals(signals);
       const time = performance.now();
-      for (const { id, position } of list) {
+      for (const { id, position, location } of list) {
         const ambulance = ambulances.get(id);
-        if (ambulance) ambulance.samples = addSample(ambulance.samples, { time, position });
+        if (!ambulance) continue;
+        ambulance.samples = addSample(ambulance.samples, { time, position });
+        if (ambulance.location === location) continue;
+        ambulance.location = location;
+        ambulance.marker.setPopupContent(ambulancePopup(ambulance.code, location));
       }
     },
 

@@ -6,7 +6,7 @@ export const FLOWS = [
   {
     key: 'driver', name: 'Driver', summary: 'The driver confirms how the patient is. Everything else happens by itself.',
     boxes: [
-      { kind: 'start', title: 'Log in on a phone', text: 'Then choose English, Hindi or Kannada.' },
+      { kind: 'start', title: 'Log in on a phone', text: 'Then confirm the ambulance, set your location and go on duty.' },
       { kind: 'question', title: 'New job?', on: 'Yes', aside: ['No', 'Keep the page open. A new job appears by itself.'] },
       { kind: 'step', title: 'See patient and route', text: 'The page also says how much the traffic lights help, and why.' },
       { kind: 'question', title: 'As urgent as reported?', on: 'Yes', aside: ['No', 'Choose Critical, Serious or Normal. Critical needs a reason.'] },
@@ -47,7 +47,7 @@ export const FLOWS = [
       { kind: 'question', title: 'Approved?', on: 'Yes', aside: ['No', 'The link shows if the request is still waiting or was rejected.'] },
       { kind: 'step', title: 'Join the live map', text: 'The hospital and its ambulances appear at once.' },
       { kind: 'step', title: 'Get driver logins', text: 'The link now shows a username for each ambulance.' },
-      { kind: 'end', title: 'Drivers start', text: 'They log in and see their jobs.' },
+      { kind: 'end', title: 'Drivers start', text: 'They log in, set their location and go on duty.' },
     ],
     link: ['#/register', 'Register a hospital'],
   },

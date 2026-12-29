@@ -87,6 +87,8 @@ test('nothing changes until an admin approves, then drivers can log in', async (
   const world = runner.getWorld();
   assert.deepEqual(world.ambulances.map((item) => item.code), ['AMB-1', 'AMB-2', 'AMB-3']);
   assert.equal(world.hospitals[1].freeBeds, 4);
+  assert.deepEqual(world.ambulances.map(({ duty }) => duty), ['SIMULATED', 'OFF', 'OFF'], 'no calls before the driver is ready');
+  assert.equal(saved.ambulances.list[1].hospitalId, saved.hospitals.list[1].id);
   const { body } = await send('/registrations/status', { code });
   assert.equal(body.status, 'APPROVED');
   assert.deepEqual(body.drivers, [{ code: 'AMB-2', username: 'driver2' }, { code: 'AMB-3', username: 'driver3' }]);

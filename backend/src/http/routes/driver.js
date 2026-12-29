@@ -1,11 +1,14 @@
-// What a driver can do during a trip. The ambulance always comes from the
+// What a driver can do: set up the ambulance, go on duty, and act during a trip. The ambulance always comes from the
 // login, never from the request, so a driver cannot act for another one.
 
 import { Router } from 'express';
 import { assessPatient, CRITICAL_REASONS } from '../../core/condition.js';
-import { startFoundPatient } from '../../core/engine.js';
+import { confirmAmbulance, loseLocation, setDuty, startGps, useDemo } from '../../core/duty.js';
+import { moveByGps, startFoundPatient } from '../../core/engine.js';
+import { createStaleTimers } from '../../sim/staleTimers.js';
 import { allow } from '../auth.js';
-import { invalidInput, requireEmergencyDetails, requireObject, requireRoomForEmergency, requireSeverity } from '../validate.js';
+import { HttpError } from '../errors.js';
+import { invalidInput, requireEmergencyDetails, requireNodeNear, requireObject, requireRoomForEmergency, requireSeverity } from '../validate.js';
 
 function requireReason(reason = null) {
   if (reason !== null && !CRITICAL_REASONS.includes(reason)) {
@@ -14,10 +17,74 @@ function requireReason(reason = null) {
   return reason;
 }
 
-export function driverRoutes({ graph, runner, emergencies }) {
+export function driverRoutes({ graph, runner, emergencies, ambulances, hospitals, phoneStaleMs }) {
   const router = Router();
   router.use(allow('driver'));
   const signature = ({ user }) => ({ ambulanceId: user.ambulanceId, by: user.username, at: new Date().toISOString() });
+
+  const live = (id) => runner.getWorld().ambulances.find((item) => item.id === id);
+  const phones = createStaleTimers({ staleMs: phoneStaleMs, onStale: (id) => pausePhone(id) });
+
+  function pausePhone(id) {
+    phones.clear(id);
+    if (live(id)) runner.change((world) => loseLocation(world, id));
+  }
+
+  /**
+   * Changes the ambulance of this driver. Duty and mode are saved, so that a
+   * restart never puts an ambulance back to work. Its place is never saved.
+   */
+  async function changeOwn({ user: { ambulanceId: id } }, makeChange) {
+    const before = live(id);
+    runner.change((world) => makeChange(world, id)); // refuses if there is no such ambulance
+    const { duty, mode } = live(id);
+    if (duty !== before.duty || mode !== before.mode) await ambulances.update(id, { duty, mode });
+  }
+
+  router.get('/ambulance', async (req, res) => {
+    const [fleet, list] = await Promise.all([ambulances.listActive(), hospitals.listActive()]);
+    const own = fleet.find(({ id }) => id === req.user.ambulanceId);
+    if (!own) throw new HttpError(404, 'NOT_FOUND', 'Your ambulance is out of service');
+    res.json({ code: own.code, hospitalName: list.find(({ id }) => id === own.hospitalId)?.name ?? null });
+  });
+
+  router.post('/confirm', async (req, res) => {
+    requireObject(req.body, []);
+    await changeOwn(req, confirmAmbulance);
+    res.status(204).end();
+  });
+
+  // DEMO: the simulator drives, from `position` if there is one. GPS: sent again and again by the phone.
+  router.post('/location', async (req, res) => {
+    const { mode, position } = requireObject(req.body, ['mode', 'position']);
+    const { ambulanceId } = req.user;
+    if (mode === 'DEMO') {
+      const nodeId = position === undefined ? null : requireNodeNear(graph, position, 'position').id;
+      await changeOwn(req, (world, id) => useDemo(graph, world, id, nodeId));
+      phones.clear(ambulanceId);
+    } else if (mode === 'GPS') {
+      requireNodeNear(graph, position, 'position');
+      const move = live(ambulanceId)?.mode === 'GPS' ? moveByGps : startGps;
+      await changeOwn(req, (world, id) => move(graph, world, id, position));
+      phones.touch(ambulanceId);
+    } else {
+      throw invalidInput('mode must be DEMO or GPS');
+    }
+    res.status(204).end();
+  });
+
+  router.post('/location/stop', (req, res) => {
+    requireObject(req.body, []);
+    pausePhone(req.user.ambulanceId);
+    res.status(204).end();
+  });
+
+  router.post('/duty', async (req, res) => {
+    const { onDuty } = requireObject(req.body, ['onDuty']);
+    if (typeof onDuty !== 'boolean') throw invalidInput('onDuty must be true or false');
+    await changeOwn(req, (world, id) => setDuty(world, id, onDuty));
+    res.status(204).end();
+  });
 
   router.post('/condition', (req, res) => {
     const { emergencyId, severity, reason } = requireObject(req.body, ['emergencyId', 'severity', 'reason']);

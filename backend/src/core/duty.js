@@ -1,0 +1,79 @@
+// Who may be sent to a patient, and who moves the ambulance.
+//
+// duty:  SIMULATED  no driver has taken it over, so the simulator runs it
+//        OFF        a driver has it, but is not on duty (or is still setting up)
+//        ON         a driver is on duty
+// mode:  DEMO       the simulator moves the ambulance on the map
+//        GPS        the driver's phone moves it. `fresh` is false when it is silent.
+//        null       the driver has not set a location yet
+
+import { RuleError } from './errors.js';
+import { findNearestNode, getNode } from './routing/graph.js';
+
+/** The phone moves this ambulance, but has been silent for too long. */
+export const isLost = ({ mode, fresh }) => mode === 'GPS' && !fresh;
+
+/** The one rule for who can get a call. */
+export const canDispatch = (ambulance) =>
+  ambulance.status === 'AVAILABLE' && ambulance.duty !== 'OFF' && ambulance.mode !== null && !isLost(ambulance);
+
+function change(world, id, makeChanges) {
+  const old = world.ambulances.find((item) => item.id === id);
+  if (!old) throw new RuleError('Your ambulance is out of service');
+  const next = { ...old, ...makeChanges(old) };
+  return {
+    world: { ...world, ambulances: world.ambulances.map((item) => (item === old ? next : item)) },
+    events: next.route === old.route ? [] : [{ type: 'ROUTE_UPDATED', ambulance: next }],
+  };
+}
+
+const requireNoTrip = ({ status }) => {
+  if (status !== 'AVAILABLE') throw new RuleError('Finish the current trip first');
+};
+const requireConfirmed = ({ duty }) => {
+  if (duty === 'SIMULATED') throw new RuleError('Confirm your ambulance first');
+};
+
+/** The driver takes the ambulance over. It gets no calls until the driver is on duty. */
+export const confirmAmbulance = (world, id) => change(world, id, (old) => {
+  if (old.duty !== 'SIMULATED') return {};
+  requireNoTrip(old);
+  return { duty: 'OFF', mode: null };
+});
+
+/**
+ * The simulator moves the ambulance, from the given place or from where it is.
+ * Without a place this also works during a trip, so a trip can still be
+ * finished when the phone has no location any more.
+ */
+export const useDemo = (graph, world, id, nodeId = null) => change(world, id, (old) => {
+  requireConfirmed(old);
+  if (nodeId !== null) requireNoTrip(old);
+  if (old.route && nodeId === null) return { mode: 'DEMO', fresh: false };
+  const node = getNode(graph, nodeId ?? old.nodeId, old.code);
+  return { mode: 'DEMO', fresh: false, nodeId: node.id, position: [node.lat, node.lon], route: null, speedKmh: 0 };
+});
+
+/** The phone moves the ambulance from now on. Its later positions go to moveByGps() in engine.js. */
+export const startGps = (graph, world, id, position) => change(world, id, (old) => {
+  requireConfirmed(old);
+  requireNoTrip(old);
+  return {
+    mode: 'GPS', fresh: true, position, nodeId: findNearestNode(graph, position).node.id,
+    route: null, speedKmh: null, atRed: false,
+  };
+});
+
+/** The phone is silent: no new calls and no help from signals until it is back. A trip goes on. */
+export const loseLocation = (world, id) => change(world, id, ({ mode }) => (mode === 'GPS' ? { fresh: false } : {}));
+
+export const setDuty = (world, id, onDuty) => change(world, id, (old) => {
+  requireConfirmed(old);
+  if (!onDuty) {
+    requireNoTrip(old);
+    return { duty: 'OFF' };
+  }
+  if (old.mode === null) throw new RuleError('Set your location first');
+  if (isLost(old)) throw new RuleError('Your phone is not sending its location. Share it again first.');
+  return { duty: 'ON' };
+});

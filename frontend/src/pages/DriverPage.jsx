@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { setCondition, startFoundPatient } from '../api/rest.js';
+import { getOwnAmbulance, setCondition, setDuty, startFoundPatient } from '../api/rest.js';
 import { openSocket } from '../api/socket.js';
 import ConditionButtons from '../components/ConditionButtons.jsx';
+import DriverSetup from '../components/DriverSetup.jsx';
 import TripSteps from '../components/TripSteps.jsx';
+import { setupSteps } from '../driverSteps.js';
 import { LANGUAGES, readLanguage, saveLanguage, TEXTS } from '../driverText.js';
+import { useAttempt } from '../hooks/useAttempt.js';
+import { useDriverLocation } from '../hooks/useDriverLocation.js';
 import { formatDuration } from '../labels.js';
 import { createCityMap } from '../map/cityMap.js';
 
@@ -35,6 +39,20 @@ function FoundPatient({ text }) {
   );
 }
 
+/** The phone moves the ambulance, but its place does not reach the server. */
+function LocationWarning({ text, location, onTrip }) {
+  return (
+    <div className="notice" role="alert">
+      <h3>{text.lostTitle}</h3>
+      <p>{onTrip ? text.lostOnTrip : text.lostFree}</p>
+      {location.problem && <p>{text.locationProblems[location.problem]}</p>}
+      {location.error && <p>{text.notSaved} <span lang="en">{location.error}</span></p>}
+      {!location.sharing && <button type="button" onClick={location.share}>{text.shareAgain}</button>}
+      {onTrip && <button type="button" onClick={() => location.demo()}>{text.simulatorFinishes}</button>}
+    </div>
+  );
+}
+
 /** The server sends drivers only their own data, so this page shows whatever arrives. */
 export default function DriverPage({ onConnection }) {
   const mapElement = useRef(null);
@@ -44,13 +62,26 @@ export default function DriverPage({ onConnection }) {
   const [loaded, setLoaded] = useState(false);
   const [following, setFollowing] = useState(true);
   const [language, setLanguage] = useState(readLanguage);
+  const [hospitalName, setHospitalName] = useState(null);
+  const location = useDriverLocation();
+  const { error: dutyError, attempt } = useAttempt();
   const text = TEXTS[language];
+
+  useEffect(() => {
+    getOwnAmbulance().then((own) => setHospitalName(own.hospitalName), () => {}); // the page works without it
+  }, []);
+
+  const tap = useRef(null); // the map below is created only once
+  useEffect(() => {
+    tap.current = location.picking ? location.demo : null;
+    if (location.picking) mapElement.current.scrollIntoView({ block: 'start' });
+  }, [location.picking, location.demo]);
 
   const followingNow = useRef(true); // the socket handler below is created only once
   useEffect(() => { followingNow.current = following; }, [following]);
 
   useEffect(() => {
-    const map = createCityMap(mapElement.current, { onClick: () => {}, onFollowEnd: () => setFollowing(false) });
+    const map = createCityMap(mapElement.current, { onClick: (position) => tap.current?.(position), onFollowEnd: () => setFollowing(false) });
     cityMap.current = map;
     const socket = openSocket({
       onStatus: onConnection,
@@ -82,6 +113,11 @@ export default function DriverPage({ onConnection }) {
   const withPatient = job?.status === 'ON_SCENE' || job?.status === 'TO_HOSPITAL';
   const confirmed = job?.severityLog.length > 0;
 
+  const steps = ambulance && setupSteps(ambulance, location.sharing);
+  const ready = steps?.onDuty;
+  const phoneLost = ambulance?.duty === 'ON'
+    && (ambulance.location === 'LOST' || (ambulance.location === 'GPS' && (!location.sharing || location.silent)));
+
   function follow(on) {
     setFollowing(on);
     cityMap.current.follow(on ? ambulance.id : null);
@@ -89,7 +125,14 @@ export default function DriverPage({ onConnection }) {
 
   return (
     <div className="layout">
-      <main className="map-area"><div className="map" ref={mapElement} aria-label={text.map} /></main>
+      <main className={location.picking ? 'map-area picking' : 'map-area'}><div className="map" ref={mapElement} aria-label={text.map} />
+        {location.picking && (
+          <div className="map-hint" lang={language}>
+            <span role="status">{text.tapNow}</span>
+            <button type="button" onClick={location.stopPicking}>{text.cancel}</button>
+          </div>
+        )}
+      </main>
       <aside className="panel" lang={language}>
         <section>
           <div className="segments spaced" role="group" aria-label="Language, भाषा, ಭಾಷೆ">
@@ -101,7 +144,7 @@ export default function DriverPage({ onConnection }) {
           {ambulance ? (
             <>
               <p className="clock">{ambulance.code}</p>
-              <p>{ambulance.atRed ? text.waitingAtRed : text.statuses[ambulance.status]}</p>
+              <p>{ambulance.atRed ? text.waitingAtRed : (ambulance.duty === 'OFF' && text.offDuty) || text.statuses[ambulance.status]}</p>
               {ambulance.etaSeconds != null && (
                 <p className="muted">{text.arriving(formatDuration(ambulance.etaSeconds), ambulance.speedKmh)}</p>
               )}
@@ -114,7 +157,16 @@ export default function DriverPage({ onConnection }) {
             {text.keepMap}
           </label>
         </section>
-        <section>
+        {phoneLost && (job || location.silent) && (
+          <section><LocationWarning text={text} location={location} onTrip={job !== null} /></section>
+        )}
+        {ambulance && !job && !ready && (
+          <section>
+            <h2>{text.setup}</h2>
+            <DriverSetup text={text} ambulance={ambulance} hospitalName={hospitalName} steps={steps} location={location} />
+          </section>
+        )}
+        {(job || ready || !ambulance) && <section>
           <h2>{text.currentJob}</h2>
           {job ? (
             <>
@@ -145,7 +197,15 @@ export default function DriverPage({ onConnection }) {
             )}
             </>
           ) : ambulance ? <FoundPatient text={text} /> : <p className="muted">{text.noJob}</p>}
-        </section>
+        </section>}
+        {ready && (
+          <section>
+            <h2>{text.onDuty}</h2>
+            <p>{ambulance.location === 'GPS' ? text.gpsActive : text.demoActive}</p>
+            {!job && <button type="button" className="found-button" onClick={() => attempt(() => setDuty(false))}>{text.goOffDuty}</button>}
+            {dutyError && <p className="error" role="alert">{text.notSaved} <span lang="en">{dutyError}</span></p>}
+          </section>
+        )}
         <section><p className="muted">{text.simulation}</p></section>
       </aside>
     </div>

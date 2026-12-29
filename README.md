@@ -182,6 +182,7 @@ None of this exists yet. Steps 4 and 5 must work before the first real signal ch
 - JWT login with three roles
 - A real phone on the live map, through an invitation link
 - Driver page in English, Hindi and Kannada
+- Drivers confirm their ambulance, set a location and go on duty before they get calls. A phone's GPS can move the ambulance
 - Signals help by severity, and the driver sees which priority is active and why
 - The driver confirms or changes the severity once with the patient. Critical needs a reason. Every change is saved with old and
   new value, reason, username and time, and never with a patient's name
@@ -241,6 +242,21 @@ phone moves on the map as an extra marker. It is only shown: it is not sent to p
 
 Browsers share a location only with `https` websites, so use the published website for this and not your computer's address.
 
+## Drivers: setup, duty and GPS
+
+After the login, a driver sees a checklist: confirm the ambulance and its hospital, set the location, go on duty.
+
+- **Who gets calls** is one rule in `backend/src/core/duty.js`: on duty, and in demo mode or with a phone that sent its place in the
+  last 30 seconds. An ambulance that no driver has confirmed yet is run by the simulator and gets calls, so the live map
+  also works without drivers. Ambulances of a registered hospital start off duty.
+- **With GPS**, the phone moves the ambulance and the simulator does not. The driver agrees first. Outside Indiranagar nothing is
+  sent, and the page offers demo mode. Use simulation speed 1x, because a real phone cannot drive faster.
+- **Without GPS**, the driver taps the map or uses demo mode. Then the simulator drives.
+- **A silent phone** gets no new calls and no help from signals after 30 seconds, and the driver sees a warning. The trip goes on, and
+  the driver can let the simulator finish it.
+- **No location history.** The server keeps only the newest place, in memory. The roads of a GPS trip are left out of the saved trip.
+  Duty and mode are saved, so a restart puts no one back to work. The patient's place and signal conflicts are saved as for every trip.
+
 ## Registering a hospital
 
 Anyone can open **Register your hospital** (`#/register`) and send a hospital with one to five ambulances.
@@ -248,6 +264,7 @@ Anyone can open **Register your hospital** (`#/register`) and send a hospital wi
 1. The request waits. Nothing changes in the simulation yet. The hospital gets a private address that shows the answer.
 2. An admin approves or rejects it under **Manage > Requests**.
 3. After approval, the hospital and its ambulances join the live simulation, and each ambulance gets a driver login.
+   An ambulance gets its first call after its driver has gone on duty.
 
 The hospital chooses the driver password itself. Only a salted hash is stored, and it leaves the request once an admin decides.
 The private address is also stored only as a hash. At most 20 requests can wait, and at most 20 can be sent per hour.
@@ -378,6 +395,8 @@ Password hashing uses `scrypt`, which is built into Node.
 - Each junction has two phases, without separate turn signals. Turn restrictions are ignored.
 - Queues of other vehicles exist only in the cost experiment, not on the live map or in races.
 - Ambulances drive exactly at the predicted speed, so predictions are never wrong here.
+- A driver who starts the setup and leaves keeps the ambulance off duty. An admin can remove it and add it again with the same code.
+- With GPS, a light near a waiting ambulance can stay green for a long time, because the phone does not say if the crew is about to drive.
 - A phone must keep its page open with the screen on. GPS inside a building can be wrong by many metres.
 - The Hindi and Kannada texts have not been checked by a native speaker yet.
 - A token stays valid for up to 8 hours. Changing a user's role does not cancel it.

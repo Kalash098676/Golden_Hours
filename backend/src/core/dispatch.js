@@ -1,5 +1,6 @@
 // The rules for who helps whom. These functions only decide; the engine acts.
 
+import { canDispatch } from './duty.js';
 import { departure } from './movement.js';
 import { secondsFrom, secondsTo } from './routing/search.js';
 
@@ -27,7 +28,7 @@ export const canTreat = (hospitals, emergencyType) =>
  * that is moving to a better waiting spot is available too.
  */
 export function chooseAmbulance(graph, ambulances, patientNodeId, cost) {
-  const available = ambulances.filter((ambulance) => ambulance.status === 'AVAILABLE');
+  const available = ambulances.filter(canDispatch);
   if (available.length === 0) return null;
   const seconds = secondsTo(graph, patientNodeId, cost);
   return closest(available, (ambulance) => {

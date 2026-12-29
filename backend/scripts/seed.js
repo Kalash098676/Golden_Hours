@@ -37,7 +37,7 @@ try {
   await ensureIndexes(connection.db);
   await createHospitalRepository(connection.db).upsertMany(data.hospitals);
   const ambulances = createAmbulanceRepository(connection.db);
-  await ambulances.upsertMany(data.ambulances);
+  await ambulances.upsertMany(data.ambulances.map((ambulance) => ({ ...ambulance, duty: 'SIMULATED', mode: 'DEMO' })));
 
   // driver1 drives AMB-1, driver2 drives AMB-2 and so on.
   const seeded = new Set(data.ambulances.map(({ code }) => code));

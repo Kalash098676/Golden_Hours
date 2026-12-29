@@ -1,0 +1,69 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { setDriverLocation, stopDriverLocation } from '../api/rest.js';
+import { isInArea } from '../map/shift.js';
+import { BLOCKED, shareLocation } from '../shareLocation.js';
+
+/**
+ * Where the driver's ambulance is: from this phone's GPS, from a tap on the
+ * map, or from the simulator. Nothing is read before share() is called.
+ */
+export function useDriverLocation() {
+  const [sharing, setSharing] = useState(false);
+  const [silent, setSilent] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [problem, setProblem] = useState(null); // 'blocked', 'unavailable' or 'outside'
+  const [error, setError] = useState(''); // from the server
+  const end = useRef(null);
+
+  const stop = useCallback(async (reason = null) => {
+    const endNow = end.current;
+    end.current = null;
+    setSharing(false);
+    setSilent(false);
+    setProblem(reason);
+    await endNow?.();
+  }, []);
+  useEffect(() => () => { end.current?.(); }, []);
+
+  const share = useCallback(async () => {
+    await stop();
+    setError('');
+    if (!navigator.geolocation) {
+      setProblem('unavailable');
+      return;
+    }
+    setSharing(true);
+    end.current = shareLocation({
+      toSend(real) {
+        if (isInArea(real)) return real;
+        stop('outside'); // a place outside the simulated area never leaves the phone
+        return null;
+      },
+      send: (position) => setDriverLocation({ mode: 'GPS', position }),
+      stop: stopDriverLocation,
+      onSent: () => setError(''),
+      onError: (failure) => setError(failure.message),
+      onNoLocation: (code) => stop(code === BLOCKED ? 'blocked' : 'unavailable'),
+      keepLast: false,
+      onSilent: setSilent,
+    });
+  }, [stop]);
+
+  /** The simulator moves the ambulance, from `position` or from where it is now. */
+  const demo = useCallback(async (position) => {
+    setPicking(false);
+    await stop();
+    try {
+      await setDriverLocation({ mode: 'DEMO', position });
+      setError('');
+    } catch (failure) {
+      setError(failure.message);
+    }
+  }, [stop]);
+
+  const pick = useCallback(async () => { await stop(); setPicking(true); }, [stop]);
+  const cancel = useCallback(() => stop(), [stop]);
+  const stopPicking = useCallback(() => setPicking(false), []);
+
+  return { sharing, silent, picking, problem, error, share, demo, pick, stopPicking, cancel };
+}

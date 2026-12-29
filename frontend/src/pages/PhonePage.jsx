@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { pausePhone, sendPhonePosition } from '../api/rest.js';
 import Logo from '../components/Logo.jsx';
 import { isInArea, shiftToMap } from '../map/shift.js';
+import { shareLocation } from '../shareLocation.js';
 
-const SEND_EVERY_MS = 2000; // also while standing still, so the server knows the phone is there
 const LINK_ENDED = 410;
 const PROBLEMS = {
   1: 'Location is blocked. Allow it for this website in your browser settings, then try again.',
@@ -21,54 +21,32 @@ export default function PhonePage({ code }) {
 
   useEffect(() => {
     if (!sharing) return undefined;
-    let position = null;
     let start = null;
-    let sending = false;
-    let active = true;
-
-    const watch = navigator.geolocation.watchPosition(
-      ({ coords: { latitude, longitude } }) => {
-        const real = [latitude, longitude];
+    const end = shareLocation({
+      toSend(real) {
         // Outside the simulated area the real place is never sent, whatever was chosen.
         if (!start && (hide.current || !isInArea(real))) start = real;
-        position = start ? shiftToMap(real, start) : real;
+        return start ? shiftToMap(real, start) : real;
       },
-      ({ code: reason }) => {
-        if (reason !== 1 && position) return; // a short gap: keep the last place
-        setProblem(PROBLEMS[reason]);
-        setSharing(false);
+      send: (position) => sendPhonePosition(code, position),
+      stop: () => pausePhone(code),
+      onSent() {
+        setProblem('');
+        setStatus(start ? 'You are on the map. Your movement is shown from the middle of the map.' : 'You are on the map, at your real place.');
       },
-      { enableHighAccuracy: true, timeout: 30_000, maximumAge: 1000 },
-    );
-
-    async function send() {
-      if (!position || sending) return;
-      sending = true;
-      try {
-        await sendPhonePosition(code, position);
-        // The answer can arrive after "Stop": then take the phone off the map again.
-        if (!active) await pausePhone(code);
-        else {
-          setProblem('');
-          setStatus(start ? 'You are on the map. Your movement is shown from the middle of the map.' : 'You are on the map, at your real place.');
-        }
-      } catch (error) {
-        if (!active) return;
+      onError(error) {
         setProblem(error.message);
         setStatus('Trying again…');
         if (error.status === LINK_ENDED) setSharing(false);
-      } finally {
-        sending = false;
-      }
-    }
-    const timer = setInterval(send, SEND_EVERY_MS);
-
+      },
+      onNoLocation(reason) {
+        setProblem(PROBLEMS[reason]);
+        setSharing(false);
+      },
+    });
     return () => {
-      active = false;
-      navigator.geolocation.clearWatch(watch);
-      clearInterval(timer);
       setStatus('');
-      pausePhone(code).catch(() => {}); // the server also forgets silent phones by itself
+      end();
     };
   }, [sharing, code]);
 

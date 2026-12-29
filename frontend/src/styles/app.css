@@ -330,6 +330,22 @@ table .words.words { text-align: left; }
 .condition-choices .condition-back::before { display: none; }
 .panel .condition-choices button[aria-pressed='true'] { border-color: var(--severity); background: var(--severity); color: #0a0c10; }
 .condition-choices button[aria-pressed='true']::before { background: #0a0c10; }
+/* What a driver does before the first call */
+.setup { list-style: none; display: grid; gap: 4px; margin: 12px 0 0; padding: 0; }
+.setup > li { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 12px; padding: 12px 0; color: var(--muted); }
+.setup > li + li { border-top: 1px solid var(--line); }
+.setup > li[aria-current], .setup > li.done { color: var(--text); }
+.setup > li > div { display: grid; gap: 10px; justify-items: start; }
+.panel .setup h3 { margin: 5px 0 0; font-size: 1rem; }
+.step-mark { display: grid; place-items: center; width: 32px; height: 32px; border: 2px solid var(--line); border-radius: 50%; font-weight: 600; }
+.setup [aria-current] .step-mark { border-color: var(--accent); }
+.setup .done .step-mark { border-color: var(--accent); background: var(--accent); color: #04121a; }
+.setup button:not(.link), .notice button { width: 100%; min-height: 52px; font-size: 1rem; }
+.location-choices { display: grid; gap: 10px; width: 100%; }
+.notice { display: grid; gap: 10px; padding: 12px 14px; border-left: 4px solid #ffc83d; background: var(--raised); }
+.panel .notice h3 { margin: 0; }
+.picking .map { outline: 3px solid var(--accent); outline-offset: -3px; }
+.picking .leaflet-container { cursor: crosshair; }
 .found-button { width: 100%; min-height: 52px; margin-top: 8px; font-size: 1rem; }
 .found-type { display: grid; gap: 6px; }
 .found-type select { min-height: 48px; font-size: 1rem; }
