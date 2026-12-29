@@ -20,3 +20,12 @@ test('the preview picture has the size that the page promises', () => {
   const png = read('public/preview.png');
   assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630]);
 });
+
+test('every feature picture and every menu target exists', () => {
+  const page = read('src/pages/HomePage.jsx').toString();
+  const pictures = [...page.matchAll(/<Shot name="(\w+)"/g)].map(([, name]) => name);
+  assert.ok(pictures.length >= 6);
+  for (const name of pictures) assert.ok(read(`public/features/${name}.webp`).length > 0, name);
+  const targets = [...page.match(/const SECTIONS = (.*);/)[1].matchAll(/\['(\w+)'/g)].map(([, id]) => id);
+  for (const id of targets) assert.ok(page.includes(`id="${id}"`), id);
+});

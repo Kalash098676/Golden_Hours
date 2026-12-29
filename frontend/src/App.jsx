@@ -39,7 +39,8 @@ export default function App() {
 
   const pages = PAGES.filter(({ roles }) => roles.includes(user?.role));
   const page = pages.find((candidate) => candidate.path === path) ?? pages[0];
-  const atHome = path === 'home' || (!user && path === '');
+  const [area, section] = path.split('/');
+  const atHome = area === 'home' || (!user && path === '');
 
   const phoneCode = path.startsWith('phone/') ? path.slice('phone/'.length) : null;
 
@@ -50,7 +51,7 @@ export default function App() {
   else if (user) title = page.label;
   useEffect(() => { document.title = `${title} | GoldenHour`; }, [title]);
 
-  if (atHome) return <Suspense fallback={<Loading />}><HomePage user={user} /></Suspense>;
+  if (atHome) return <Suspense fallback={<Loading />}><HomePage user={user} section={section} /></Suspense>;
 
   if (path === 'demo') return <Suspense fallback={<Loading />}><DemoPage /></Suspense>;
 
