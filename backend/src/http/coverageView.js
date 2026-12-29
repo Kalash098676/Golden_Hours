@@ -1,0 +1,67 @@
+// What the coverage map shows. Pure like cityView.js, so the server and the
+// public demo share it.
+
+import {
+  averageDrive, chooseSpots, COVERAGE_LIMITS, coverageShares, demandAt, driveTimes, suggestMove, waitingSpot,
+} from '../core/placement.js';
+import { mainRoadNodes } from '../core/routing/graph.js';
+import { secondsFromClosest } from '../core/routing/search.js';
+import { hourOfDay, travelTimesNow } from '../core/traffic/travelTimes.js';
+
+const EVERY = 20; // one possible patient per 20 road nodes keeps this fast
+
+/**
+ * Returns a function: world -> coverage now, coverage with planned spots for
+ * the same number of ambulances, and a suggested move. The drive times are
+ * remembered until the hour, the day type or the congestion changes.
+ */
+export function createCoverage(graph, roads) {
+  const candidates = mainRoadNodes(graph);
+  let remembered = {};
+
+  function prepare(world) {
+    const { dayType } = world.clock;
+    const key = `${hourOfDay(world)} ${dayType} ${world.congestion.map(({ id }) => id)}`;
+    if (remembered.key !== key) {
+      const clock = { dayType, startSeconds: hourOfDay(world) * 3600 };
+      remembered = { key, planned: new Map(), rows: driveTimes(graph, demandAt(graph, { clock, every: EVERY }), world.congestion) };
+    }
+    return remembered;
+  }
+
+  return function coverage(world) {
+    const { rows, planned } = prepare(world);
+    const spots = world.ambulances.filter(({ status }) => status === 'AVAILABLE').map((a) => waitingSpot(graph, a));
+    if (spots.length === 0) return { free: 0, now: null, planned: null, suggestion: null };
+    if (!planned.has(spots.length)) planned.set(spots.length, chooseSpots(rows, candidates, spots.length).spots);
+
+    const cost = travelTimesNow(graph, world);
+    const view = (nodeIds) => ({
+      bands: bandsOf(roads, secondsFromClosest(graph, nodeIds, cost)),
+      averageSeconds: Math.round(averageDrive(rows, nodeIds)),
+      shares: coverageShares(rows, nodeIds),
+    });
+    const suggestion = suggestMove(graph, world.ambulances, rows, candidates);
+    return {
+      free: spots.length,
+      now: { ...view(spots), spots: [] }, // the ambulances themselves are on the map
+      planned: { ...view(planned.get(spots.length)), spots: planned.get(spots.length).map((id) => positionOf(graph, id)) },
+      suggestion: suggestion && { ...suggestion, road: roadName(graph, suggestion.nodeId), position: positionOf(graph, suggestion.nodeId) },
+    };
+  };
+}
+
+/** For each road: 0, 1 or 2, by the drive to its closer end. */
+function bandsOf(roads, seconds) {
+  return roads.map(({ edges }) => {
+    const reached = Math.min(...edges.flatMap(({ from, to }) => [from, to]).map((id) => seconds.get(id) ?? Infinity));
+    return COVERAGE_LIMITS.filter((limit) => reached >= limit).length;
+  });
+}
+
+function positionOf(graph, nodeId) {
+  const { lat, lon } = graph.nodes.get(nodeId);
+  return [lat, lon];
+}
+
+const roadName = (graph, nodeId) => graph.outgoing.get(nodeId).find(({ name }) => name)?.name ?? 'a main road';

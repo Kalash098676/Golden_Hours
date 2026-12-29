@@ -19,7 +19,7 @@ export function newHospital(graph, { id, name, nodeId, specialties, totalBeds, f
 
 const changed = (world) => ({ world, events: [{ type: 'FLEET_CHANGED' }] });
 
-function requireIdleAmbulance(world, id) {
+export function requireIdleAmbulance(world, id) {
   const ambulance = world.ambulances.find((item) => item.id === id);
   if (ambulance && ambulance.status !== 'AVAILABLE') {
     throw new RuleError(`${ambulance.code} is on a trip. Try again when it is available.`);

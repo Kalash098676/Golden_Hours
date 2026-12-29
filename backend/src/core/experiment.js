@@ -22,10 +22,15 @@ export function planRaces(graph, { count, seed }) {
 }
 
 /** Runs one race to the end, as fast as the computer can. */
-export function runRace(graph, input) {
+export function raceResults(graph, input) {
   let race = createRace(graph, input);
   while (!isRaceFinished(race)) race = stepRace(graph, race);
-  const { normal, corridor } = race.results;
+  return race.results;
+}
+
+/** One line of the saved experiment. */
+export function runRace(graph, input) {
+  const { normal, corridor } = raceResults(graph, input);
   return {
     seed: input.seed,
     type: input.type,
@@ -43,10 +48,7 @@ export function runRace(graph, input) {
 export function summariseRaces(races) {
   const saved = races.map(({ savedSeconds }) => savedSeconds).sort((a, b) => a - b);
   const percent = races.map(({ savedSeconds, normalSeconds }) => (100 * savedSeconds) / normalSeconds);
-  const mean = average(saved);
-  const variance = saved.reduce((sum, value) => sum + (value - mean) ** 2, 0) / (saved.length - 1);
-  // The true average is probably this close to ours (95% confidence).
-  const margin = 1.96 * Math.sqrt(variance / saved.length);
+  const { mean, margin } = meanWithMargin(saved);
   return {
     races: races.length,
     meanSavedSeconds: round(mean),
@@ -62,10 +64,17 @@ export function summariseRaces(races) {
   };
 }
 
-const round = (value) => Math.round(value * 10) / 10;
-const average = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
+/** The average, and how close the true average probably is to it (95% confidence). */
+export function meanWithMargin(values) {
+  const mean = average(values);
+  const variance = values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / (values.length - 1);
+  return { mean, margin: 1.96 * Math.sqrt(variance / values.length) };
+}
 
-function quantile(sorted, fraction) {
+export const round = (value) => Math.round(value * 10) / 10;
+export const average = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
+
+export function quantile(sorted, fraction) {
   const position = (sorted.length - 1) * fraction;
   const below = Math.floor(position);
   const above = Math.ceil(position);

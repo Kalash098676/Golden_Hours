@@ -58,6 +58,23 @@ export function secondsRemaining(graph, { edgeIds, edgeIndex, offset }, cost = f
   return seconds;
 }
 
+/**
+ * Where a new route can start. A moving ambulance has to finish the road it is
+ * on before it can turn.
+ * @returns {{ nodeId: string, edgeIds: string[], offset: number, seconds: number, meters: number }}
+ */
+export function departure(graph, { nodeId, route }, cost = freeFlowSeconds) {
+  if (!route || route.edgeIds.length === 0) return { nodeId, edgeIds: [], offset: 0, seconds: 0, meters: 0 };
+  const edge = graph.edges.get(route.edgeIds[route.edgeIndex]);
+  return {
+    nodeId: edge.to,
+    edgeIds: [edge.id],
+    offset: route.offset,
+    seconds: (1 - route.offset / edge.length) * cost(edge),
+    meters: edge.length - route.offset,
+  };
+}
+
 /** Map position and compass heading for a distance along an edge. */
 export function locateOnEdge(edge, offset) {
   const { geometry, cumulative } = edge;

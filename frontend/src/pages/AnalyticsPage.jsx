@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { getModel, getRaces, getSummary } from '../api/rest.js';
 import BarChart from '../components/charts/BarChart.jsx';
 import ExperimentResult from '../components/ExperimentResult.jsx';
+import PlacementResult from '../components/PlacementResult.jsx';
 import { useAttempt } from '../hooks/useAttempt.js';
 import { formatDuration, MODELS, RACE_SERIES, TYPES } from '../labels.js';
 
@@ -42,6 +43,11 @@ export default function AnalyticsPage() {
         <h3>Experiment: 100 random races</h3>
         <p className="muted">Run once with fixed seeds and saved, so these numbers do not change when you use the simulator.</p>
         <ExperimentResult />
+      </section>
+
+      <section>
+        <h3>Experiment: waiting spots against green lights</h3>
+        <PlacementResult />
       </section>
 
       <div className="page-columns">

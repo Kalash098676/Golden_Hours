@@ -34,6 +34,8 @@ export const getNetwork = () => get('/network');
 export const getFinishedEmergencies = () => get('/emergencies?status=COMPLETED&limit=5');
 export const getSignalDecisions = () => get('/signal-decisions?limit=5');
 export const getTrafficLevels = () => get('/traffic/levels');
+export const getCoverage = () => get('/coverage');
+export const repositionAmbulance = (id, nodeId) => request('POST', `/ambulances/${id}/reposition`, { nodeId });
 export const createEmergency = (emergency) => request('POST', '/emergencies', emergency);
 export const compareRoutes = (from, to) => request('POST', '/routes/compare', { from, to });
 

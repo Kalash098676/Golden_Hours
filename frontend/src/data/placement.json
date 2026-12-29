@@ -1,0 +1,327 @@
+{
+ "note": "Made by \"npm run experiment:placement\" in backend. Simulated trips only. Each patient is the only call at that moment, all ambulances are free, and every place is equally likely (assumed).",
+ "seed": 2027,
+ "planningPatients": 400,
+ "testPatients": 400,
+ "randomLayouts": 20,
+ "cases": {
+  "current": {
+   "total": {
+    "mean": 492.2,
+    "p90": 706.7
+   },
+   "response": {
+    "mean": 142,
+    "p90": 283.4
+   }
+  },
+  "corridorOnly": {
+   "total": {
+    "mean": 469.5,
+    "p90": 669.7
+   },
+   "response": {
+    "mean": 131.7,
+    "p90": 251.7
+   }
+  },
+  "placementOnly": {
+   "total": {
+    "mean": 435.2,
+    "p90": 559.8
+   },
+   "response": {
+    "mean": 82.8,
+    "p90": 139
+   }
+  },
+  "both": {
+   "total": {
+    "mean": 416.1,
+    "p90": 528.9
+   },
+   "response": {
+    "mean": 78.3,
+    "p90": 127.1
+   }
+  },
+  "random": {
+   "total": {
+    "mean": 476.9,
+    "p90": 613.4
+   },
+   "response": {
+    "mean": 125.3,
+    "p90": 181
+   }
+  },
+  "hospitals": {
+   "total": {
+    "mean": 476.9,
+    "p90": 650.4
+   },
+   "response": {
+    "mean": 124.9,
+    "p90": 212.4
+   }
+  }
+ },
+ "savedComparedWithCurrent": {
+  "corridorOnly": {
+   "total": {
+    "meanSaved": 22.6,
+    "confidence95": [
+     20,
+     25.2
+    ],
+    "faster": 261,
+    "same": 139,
+    "slower": 0
+   },
+   "response": {
+    "meanSaved": 10.4,
+    "confidence95": [
+     8.7,
+     12
+    ],
+    "faster": 154,
+    "same": 246,
+    "slower": 0
+   }
+  },
+  "placementOnly": {
+   "total": {
+    "meanSaved": 57,
+    "confidence95": [
+     46.9,
+     67.1
+    ],
+    "faster": 226,
+    "same": 51,
+    "slower": 123
+   },
+   "response": {
+    "meanSaved": 59.2,
+    "confidence95": [
+     49.2,
+     69.3
+    ],
+    "faster": 245,
+    "same": 10,
+    "slower": 145
+   }
+  },
+  "both": {
+   "total": {
+    "meanSaved": 76,
+    "confidence95": [
+     65.7,
+     86.4
+    ],
+    "faster": 280,
+    "same": 3,
+    "slower": 117
+   },
+   "response": {
+    "meanSaved": 63.8,
+    "confidence95": [
+     54,
+     73.6
+    ],
+    "faster": 255,
+    "same": 5,
+    "slower": 140
+   }
+  }
+ },
+ "savedComparedWithRandom": {
+  "corridorOnly": {
+   "total": {
+    "meanSaved": 21.5,
+    "confidence95": [
+     19.8,
+     23.1
+    ],
+    "faster": 386,
+    "same": 14,
+    "slower": 0
+   },
+   "response": {
+    "meanSaved": 7.7,
+    "confidence95": [
+     7,
+     8.3
+    ],
+    "faster": 366,
+    "same": 34,
+    "slower": 0
+   }
+  },
+  "placementOnly": {
+   "total": {
+    "meanSaved": 41.7,
+    "confidence95": [
+     36.8,
+     46.7
+    ],
+    "faster": 320,
+    "same": 6,
+    "slower": 74
+   },
+   "response": {
+    "meanSaved": 42.5,
+    "confidence95": [
+     37.7,
+     47.3
+    ],
+    "faster": 318,
+    "same": 6,
+    "slower": 76
+   }
+  },
+  "both": {
+   "total": {
+    "meanSaved": 60.8,
+    "confidence95": [
+     55.9,
+     65.7
+    ],
+    "faster": 367,
+    "same": 0,
+    "slower": 33
+   },
+   "response": {
+    "meanSaved": 47,
+    "confidence95": [
+     42.6,
+     51.4
+    ],
+    "faster": 335,
+    "same": 8,
+    "slower": 57
+   }
+  }
+ },
+ "savedComparedWithHospitals": {
+  "corridorOnly": {
+   "total": {
+    "meanSaved": 22.2,
+    "confidence95": [
+     19.9,
+     24.6
+    ],
+    "faster": 283,
+    "same": 117,
+    "slower": 0
+   },
+   "response": {
+    "meanSaved": 8.1,
+    "confidence95": [
+     6.8,
+     9.4
+    ],
+    "faster": 148,
+    "same": 252,
+    "slower": 0
+   }
+  },
+  "placementOnly": {
+   "total": {
+    "meanSaved": 41.7,
+    "confidence95": [
+     34.5,
+     48.8
+    ],
+    "faster": 262,
+    "same": 55,
+    "slower": 83
+   },
+   "response": {
+    "meanSaved": 42.1,
+    "confidence95": [
+     35.1,
+     49.1
+    ],
+    "faster": 288,
+    "same": 13,
+    "slower": 99
+   }
+  },
+  "both": {
+   "total": {
+    "meanSaved": 60.7,
+    "confidence95": [
+     53.5,
+     68
+    ],
+    "faster": 321,
+    "same": 4,
+    "slower": 75
+   },
+   "response": {
+    "meanSaved": 46.6,
+    "confidence95": [
+     39.9,
+     53.3
+    ],
+    "faster": 304,
+    "same": 4,
+    "slower": 92
+   }
+  }
+ },
+ "predictedDrive": {
+  "planningPatients": {
+   "current": 141.5,
+   "planned": 77.3
+  },
+  "testPatients": {
+   "current": 131.5,
+   "planned": 78
+  }
+ },
+ "plannedSpots": [
+  {
+   "nodeId": "3369884091",
+   "position": [
+    12.9785895,
+    77.6457121
+   ]
+  },
+  {
+   "nodeId": "10291078961",
+   "position": [
+    12.9784662,
+    77.6288109
+   ]
+  },
+  {
+   "nodeId": "491890173",
+   "position": [
+    12.9725138,
+    77.6506967
+   ]
+  },
+  {
+   "nodeId": "10291078963",
+   "position": [
+    12.9858219,
+    77.6450841
+   ]
+  },
+  {
+   "nodeId": "1282881141",
+   "position": [
+    12.9730839,
+    77.6359019
+   ]
+  },
+  {
+   "nodeId": "3198701808",
+   "position": [
+    12.96851,
+    77.640295
+   ]
+  }
+ ]
+}

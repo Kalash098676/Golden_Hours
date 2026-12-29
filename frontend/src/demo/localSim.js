@@ -3,11 +3,12 @@
 // It has no timer of its own: whoever owns it calls step().
 
 import { SPECIALTY_FOR_TYPE } from '../../../backend/src/core/dispatch.js';
-import { createWorld } from '../../../backend/src/core/engine.js';
+import { createWorld, repositionAmbulance } from '../../../backend/src/core/engine.js';
 import { createGraph } from '../../../backend/src/core/routing/graph.js';
 import { buildSeedData } from '../../../backend/src/core/seedData.js';
 import { cityFromSeed, runStory } from '../../../backend/src/core/story.js';
 import { predictionsByEdge } from '../../../backend/src/core/traffic/travelTimes.js';
+import { createCoverage } from '../../../backend/src/http/coverageView.js';
 import { networkView, trafficLevels } from '../../../backend/src/http/cityView.js';
 import { roadShapes } from '../../../backend/src/http/roadShapes.js';
 import { requireNodeNear } from '../../../backend/src/http/validate.js';
@@ -23,6 +24,7 @@ const MAX_OPEN = 20;
 export function createLocalSim({ graphData, predictions, hospitals, story, send }) {
   const graph = createGraph(graphData, predictionsByEdge(predictions));
   const roads = roadShapes(graph);
+  const coverage = createCoverage(graph, roads);
   const city = cityFromSeed(buildSeedData(graph, hospitals, CITY_SEED));
   let runner;
   let player = null; // set while the story plays
@@ -64,6 +66,8 @@ export function createLocalSim({ graphData, predictions, hospitals, story, send 
     'story.pause': ({ paused }) => player?.setPaused(paused),
     updateSimulation: (changes) => runner.updateSettings(changes),
     trafficLevels: () => trafficLevels(graph, roads, (player ?? runner).getWorld()),
+    coverage: () => coverage((player ?? runner).getWorld()),
+    repositionAmbulance: ({ id, nodeId }) => runner.change((world) => repositionAmbulance(graph, world, id, nodeId)),
     removeCongestion: ({ id }) => runner.removeCongestion(id),
     checkPlace: ({ position }) => { requireNodeNear(graph, position, 'position'); },
     createEmergency({ type, severity, position }) {

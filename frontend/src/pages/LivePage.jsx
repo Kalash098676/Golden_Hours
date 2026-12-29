@@ -1,20 +1,23 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import {
-  addCongestion, compareRoutes, createEmergency, getFinishedEmergencies, getHospitals, getNetwork,
-  getSignalDecisions, getTrafficLevels, removeCongestion, updateSimulation,
+  addCongestion, compareRoutes, createEmergency, getCoverage, getFinishedEmergencies, getHospitals, getNetwork,
+  getSignalDecisions, getTrafficLevels, removeCongestion, repositionAmbulance, updateSimulation,
 } from '../api/rest.js';
 import { openSocket } from '../api/socket.js';
 import CorridorPanel from '../components/CorridorPanel.jsx';
+import CoveragePanel from '../components/CoveragePanel.jsx';
 import EmergencyList from '../components/EmergencyList.jsx';
 import FleetList from '../components/FleetList.jsx';
 import MapForm from '../components/MapForm.jsx';
 import MapLegend from '../components/MapLegend.jsx';
+import MoveSuggestion from '../components/MoveSuggestion.jsx';
 import Notices from '../components/Notices.jsx';
 import RouteCompare from '../components/RouteCompare.jsx';
 import SimControls from '../components/SimControls.jsx';
 import Tabs from '../components/Tabs.jsx';
 import TrafficPanel from '../components/TrafficPanel.jsx';
 import { useAttempt } from '../hooks/useAttempt.js';
+import { useCoverage } from '../hooks/useCoverage.js';
 import { SEVERITIES, TYPES } from '../labels.js';
 import { updateMap } from '../map/applyMessage.js';
 import { createCityMap } from '../map/cityMap.js';
@@ -41,6 +44,7 @@ export default function LivePage({ user, onConnection }) {
   const [showTraffic, setShowTraffic] = useState(false);
   const [comparison, setComparison] = useState(null);
   const offline = connection !== 'live' || !live.sim;
+  const coverage = useCoverage({ live, cityMap, load: getCoverage, active: !offline, setError });
 
   useEffect(() => {
     // The map is created once, so its click handler looks up the latest function.
@@ -118,6 +122,7 @@ export default function LivePage({ user, onConnection }) {
 
   function toggleTraffic(visible) {
     setShowTraffic(visible);
+    if (visible) coverage.setView('off'); // both colour the roads
     if (!visible) cityMap.current.setTraffic(null);
   }
 
@@ -170,6 +175,12 @@ export default function LivePage({ user, onConnection }) {
   }
 
   const removeNotice = useCallback((id) => dispatch({ type: 'notice.expired', payload: id }), []);
+  function showCoverage(view) {
+    if (view !== 'off') toggleTraffic(false);
+    coverage.setView(view);
+  }
+
+  const moveAmbulance = ({ ambulanceId: id, nodeId }) => attempt(() => repositionAmbulance(id, nodeId));
   const change = (changes) => attempt(() => updateSimulation(changes));
   const hint = place ? '' : {
     emergency: live.sim && live.emergencies.length === 0 ? 'Click the map where the patient is' : '',
@@ -223,6 +234,7 @@ export default function LivePage({ user, onConnection }) {
                     onAdd={() => { changeMode('emergency'); setPlace(cityMap.current.getCenter()); }}
                     onAddRandom={city && addRandomEmergency}
                   />
+                  <MoveSuggestion suggestion={coverage.data?.suggestion} disabled={offline} onMove={moveAmbulance} />
                   <FleetList ambulances={live.ambulances} followed={followed} onFollow={follow} />
                 </>
               ),
@@ -250,6 +262,11 @@ export default function LivePage({ user, onConnection }) {
                   onRemove={(id) => attempt(() => removeCongestion(id))}
                 />
               ),
+            },
+            {
+              key: 'coverage',
+              label: 'Coverage',
+              content: <CoveragePanel data={coverage.data} view={coverage.view} disabled={offline} onView={showCoverage} />,
             },
             {
               key: 'routes',

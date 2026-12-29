@@ -33,6 +33,12 @@ const TRAFFIC_STYLES = [
   { from: 1.6, weight: 3, opacity: 0.65 },
   { from: 2.2, weight: 5, opacity: 0.9 },
 ];
+// One colour from dark to light, so the places with the longest drive stand out.
+const COVERAGE_STYLES = [
+  { color: '#5b4bb0', weight: 2 },
+  { color: '#9a8bea', weight: 3 },
+  { color: '#ded6ff', weight: 4 },
+];
 const SEVERITY_MARKS = { 1: 'C', 2: 'S', 3: 'M' }; // letters, so colour is not the only sign
 
 /** @param {() => void} [options.onFollowEnd]  called when the user drags the map away from a followed ambulance */
@@ -54,6 +60,7 @@ export function createCityMap(container, { onClick, onFollowEnd = () => {}, zoom
   const hospitalLayer = L.layerGroup().addTo(map);
   const routeLayer = L.layerGroup().addTo(map);
   const trafficLayer = L.layerGroup().addTo(map);
+  const coverageLayer = L.layerGroup().addTo(map);
   const congestionLayer = L.layerGroup().addTo(map);
   const compareLayer = L.layerGroup().addTo(map);
   const junctions = new Map(); // id -> { ring, lights: [{ element, phase }], last }
@@ -215,6 +222,21 @@ export function createCityMap(container, { onClick, onFollowEnd = () => {}, zoom
         const roads = roadShapes.filter((_, road) => levels[road] >= from && levels[road] < to);
         L.polyline(roads, { renderer: canvas, pane: 'roads', color: '#ffffff', weight, opacity, interactive: false }).addTo(trafficLayer);
       });
+    },
+
+    /** Colours roads by the drive from the closest waiting spot. Pass null to hide it. */
+    setCoverage(view) {
+      coverageLayer.clearLayers();
+      if (!view) return;
+      COVERAGE_STYLES.forEach((style, band) => {
+        const roads = roadShapes.filter((_, road) => view.bands[road] === band);
+        L.polyline(roads, { renderer: canvas, pane: 'roads', opacity: 0.95, interactive: false, ...style }).addTo(coverageLayer);
+      });
+      for (const position of view.spots) {
+        L.marker(position, {
+          icon: labelIcon('pin-marker', 'P', [28, 28]), alt: 'Planned waiting spot', interactive: false, keyboard: false,
+        }).addTo(coverageLayer);
+      }
     },
 
     setCongestion(areas) {

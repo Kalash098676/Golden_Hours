@@ -201,7 +201,7 @@ th:first-child { text-align: left; }
 .page > .error { margin: 0; }
 .page-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; }
 .table-scroll { overflow-x: auto; margin-bottom: 10px; }
-.page section > .muted + .rows { margin-top: 12px; }
+.page section > .muted + .chart, .page section > .muted + .rows { margin-top: 12px; }
 
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; padding: 16px 0; border-block: 1px solid var(--line); }
 .no-data { color: var(--muted); font-size: 1.4rem; }
@@ -253,8 +253,9 @@ th:first-child { text-align: left; }
 
 /* Tabs */
 .tabs { display: flex; gap: 2px; min-height: 47px; /* scrolling boxes may otherwise shrink to nothing */ border-bottom: 1px solid var(--line); overflow-x: auto; }
-.panel .tabs { position: sticky; top: 0; z-index: 2; padding: 0 8px; background: var(--surface); }
+.panel .tabs { position: sticky; top: 0; z-index: 2; gap: 0; padding: 0 2px; background: var(--surface); }
 .tabs button { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; min-height: 46px; padding: 0 10px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); font-size: 0.9375rem; }
+.panel .tabs button { padding: 0 6px; } /* five tabs fit next to each other */
 .tabs button:hover { color: var(--text); }
 .tabs button[aria-selected='true'] { border-color: var(--accent); color: var(--text); font-weight: 600; }
 .tabs :focus-visible { outline-offset: -3px; }
@@ -318,3 +319,11 @@ button.link:hover { text-decoration: underline; }
   .race-side .map { height: 300px; }
   .map-legend { bottom: 30px; }
 }
+
+/* Coverage: the same colours as COVERAGE_STYLES in cityMap.js */
+.coverage-legend { margin-top: 12px; }
+.coverage-legend li:nth-child(1) span { height: 2px; background: #5b4bb0; }
+.coverage-legend li:nth-child(2) span { height: 3px; background: #9a8bea; }
+.coverage-legend li:nth-child(3) span { height: 4px; background: #ded6ff; }
+.coverage-table { margin: 12px 0; }
+.suggestion p { margin-bottom: 10px; line-height: 1.45; }

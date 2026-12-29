@@ -80,6 +80,7 @@ const ROUTES = [
   ['GET', '/network', ['admin', 'dispatcher', 'driver']],
   ['GET', '/ambulances', STAFF], ['POST', '/ambulances', ['admin']],
   ['PATCH', `/ambulances/${ID}`, ['admin']], ['DELETE', `/ambulances/${ID}`, ['admin']],
+  ['POST', `/ambulances/${ID}/reposition`, STAFF], ['GET', '/coverage', STAFF],
   ['GET', '/hospitals', STAFF], ['POST', '/hospitals', ['admin']],
   ['PATCH', `/hospitals/${ID}`, ['admin']], ['DELETE', `/hospitals/${ID}`, ['admin']],
   ['GET', '/signals', STAFF], ['PATCH', '/signals/J1', ['admin']], ['GET', '/signal-decisions', STAFF],

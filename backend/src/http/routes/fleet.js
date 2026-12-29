@@ -3,6 +3,7 @@
 
 import { Router } from 'express';
 import { SPECIALTY_FOR_TYPE } from '../../core/dispatch.js';
+import { repositionAmbulance } from '../../core/engine.js';
 import {
   addAmbulance, addHospital, moveAmbulance, removeAmbulance, removeHospital, updateHospital,
 } from '../../core/fleet.js';
@@ -50,6 +51,15 @@ export function fleetRoutes({ graph, runner, ambulances, hospitals }) {
     const { id } = requireLive('ambulances', req.params.id, 'ambulance');
     runner.change((world) => moveAmbulance(graph, world, id, node.id)); // refuses if it is on a trip
     res.json(await ambulances.update(id, { homeNodeId: node.id }));
+  });
+
+  // Unlike PATCH, this makes the ambulance drive there, and its home stays the same.
+  router.post('/ambulances/:id/reposition', allow('admin', 'dispatcher'), (req, res) => {
+    const { nodeId } = requireObject(req.body, ['nodeId']);
+    if (typeof nodeId !== 'string' || !graph.nodes.has(nodeId)) throw invalidInput('nodeId must be a place on the map');
+    const { id } = requireLive('ambulances', req.params.id, 'ambulance');
+    runner.change((world) => repositionAmbulance(graph, world, id, nodeId));
+    res.status(204).end();
   });
 
   router.delete('/ambulances/:id', adminOnly, async (req, res) => {

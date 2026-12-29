@@ -5,6 +5,7 @@ import { errorHandler, notFound } from './errors.js';
 import { roadShapes } from './roadShapes.js';
 import { analyticsRoutes } from './routes/analytics.js';
 import { cityRoutes } from './routes/city.js';
+import { coverageRoutes } from './routes/coverage.js';
 import { emergencyRoutes } from './routes/emergencies.js';
 import { fleetRoutes } from './routes/fleet.js';
 import { raceRoutes } from './routes/races.js';
@@ -39,6 +40,7 @@ export function createApp(deps) {
   app.use('/api/emergencies', emergencyRoutes(deps));
   app.use('/api/routes', routingRoutes(deps));
   app.use('/api/traffic', trafficRoutes({ ...deps, roads }));
+  app.use('/api/coverage', coverageRoutes({ ...deps, roads }));
   app.use('/api/races', raceRoutes(deps));
   app.use('/api/analytics', analyticsRoutes(deps));
   app.use('/api', signalRoutes(deps));

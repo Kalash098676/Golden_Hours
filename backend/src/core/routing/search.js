@@ -67,7 +67,12 @@ function buildPath(arrivedBy, goalId) {
 
 /** Travel time from one node to every node it can reach. */
 export function secondsFrom(graph, startId, cost = freeFlowSeconds) {
-  return exploreAll(graph, startId, cost, graph.outgoing, 'to');
+  return exploreAll(graph, [startId], cost, graph.outgoing, 'to');
+}
+
+/** Travel time to every node from whichever start is closest to it. */
+export function secondsFromClosest(graph, startIds, cost = freeFlowSeconds) {
+  return exploreAll(graph, startIds, cost, graph.outgoing, 'to');
 }
 
 /**
@@ -75,15 +80,15 @@ export function secondsFrom(graph, startId, cost = freeFlowSeconds) {
  * One search compares the whole fleet, instead of one search per ambulance.
  */
 export function secondsTo(graph, goalId, cost = freeFlowSeconds) {
-  return exploreAll(graph, goalId, cost, graph.incoming, 'from');
+  return exploreAll(graph, [goalId], cost, graph.incoming, 'from');
 }
 
-function exploreAll(graph, originId, cost, edgesAt, farEnd) {
-  assertNodes(graph, originId);
-  const best = new Map([[originId, 0]]);
+function exploreAll(graph, originIds, cost, edgesAt, farEnd) {
+  assertNodes(graph, ...originIds);
+  const best = new Map(originIds.map((id) => [id, 0]));
   const finished = new Set();
   const queue = new PriorityQueue();
-  queue.push(originId, 0);
+  for (const id of originIds) queue.push(id, 0);
   while (queue.size > 0) {
     const id = queue.pop();
     if (finished.has(id)) continue;

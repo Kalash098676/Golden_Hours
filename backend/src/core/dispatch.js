@@ -1,5 +1,6 @@
 // The rules for who helps whom. These functions only decide; the engine acts.
 
+import { departure } from './movement.js';
 import { secondsFrom, secondsTo } from './routing/search.js';
 
 export const SEVERITIES = { 1: 'critical', 2: 'serious', 3: 'minor' };
@@ -21,12 +22,18 @@ export function compareUrgency(a, b) {
 export const canTreat = (hospitals, emergencyType) =>
   hospitals.some((hospital) => hospital.specialties.includes(SPECIALTY_FOR_TYPE[emergencyType]));
 
-/** The available ambulance with the lowest road travel time to the patient. */
+/**
+ * The available ambulance with the lowest road travel time to the patient. One
+ * that is moving to a better waiting spot is available too.
+ */
 export function chooseAmbulance(graph, ambulances, patientNodeId, cost) {
   const available = ambulances.filter((ambulance) => ambulance.status === 'AVAILABLE');
   if (available.length === 0) return null;
   const seconds = secondsTo(graph, patientNodeId, cost);
-  return closest(available, seconds);
+  return closest(available, (ambulance) => {
+    const start = departure(graph, ambulance, cost);
+    return start.seconds + (seconds.get(start.nodeId) ?? Infinity);
+  });
 }
 
 /** The nearest hospital, by travel time, with the right specialty and a free bed. */
@@ -34,15 +41,19 @@ export function chooseHospital(graph, hospitals, patientNodeId, emergencyType, c
   const specialty = SPECIALTY_FOR_TYPE[emergencyType];
   const suitable = hospitals.filter((h) => h.freeBeds > 0 && h.specialties.includes(specialty));
   if (suitable.length === 0) return null;
-  return closest(suitable, secondsFrom(graph, patientNodeId, cost));
+  const seconds = secondsFrom(graph, patientNodeId, cost);
+  return closest(suitable, ({ nodeId }) => seconds.get(nodeId) ?? Infinity);
 }
 
-function closest(candidates, seconds) {
+function closest(candidates, timeOf) {
   let best = null;
+  let bestTime = Infinity;
   for (const candidate of candidates) {
-    const time = seconds.get(candidate.nodeId) ?? Infinity;
-    const bestTime = best ? seconds.get(best.nodeId) : Infinity;
-    if (time < bestTime || (time === bestTime && best && candidate.id < best.id)) best = candidate;
+    const time = timeOf(candidate);
+    if (time < bestTime || (time === bestTime && best && candidate.id < best.id)) {
+      best = candidate;
+      bestTime = time;
+    }
   }
   return best;
 }

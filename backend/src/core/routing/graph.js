@@ -66,3 +66,9 @@ export function pathGeometry(graph, edgeIds) {
     return i === 0 ? geometry : geometry.slice(1); // skip the shared point
   });
 }
+
+/** Where ambulances may wait: on bigger roads, not deep inside narrow lanes. */
+export function mainRoadNodes(graph) {
+  const main = [...graph.edges.values()].filter(({ roadType }) => ['primary', 'secondary', 'tertiary'].includes(roadType));
+  return [...new Set(main.map((edge) => edge.from))];
+}

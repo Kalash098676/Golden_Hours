@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import CorridorPanel from '../components/CorridorPanel.jsx';
+import CoveragePanel from '../components/CoveragePanel.jsx';
 import EmergencyList from '../components/EmergencyList.jsx';
 import FleetList from '../components/FleetList.jsx';
 import Logo from '../components/Logo.jsx';
 import MapForm from '../components/MapForm.jsx';
 import MapLegend from '../components/MapLegend.jsx';
+import MoveSuggestion from '../components/MoveSuggestion.jsx';
 import Notices from '../components/Notices.jsx';
 import SimControls from '../components/SimControls.jsx';
 import StoryCaption from '../components/StoryCaption.jsx';
@@ -13,6 +15,7 @@ import Tabs from '../components/Tabs.jsx';
 import TrafficPanel from '../components/TrafficPanel.jsx';
 import { openLocalSim } from '../demo/client.js';
 import { useAttempt } from '../hooks/useAttempt.js';
+import { useCoverage } from '../hooks/useCoverage.js';
 import { SEVERITIES, TYPES } from '../labels.js';
 import { updateMap } from '../map/applyMessage.js';
 import { createCityMap } from '../map/cityMap.js';
@@ -79,6 +82,8 @@ export default function DemoPage() {
     };
   }, []);
 
+  const loadCoverage = useCallback(() => sim.current.send('coverage'), []);
+  const coverage = useCoverage({ live, cityMap, load: loadCoverage, active: exploring && status === 'ready', setError });
   const send = (command, payload) => attempt(() => sim.current.send(command, payload));
 
   useEffect(() => { cityMap.current.setPin(place); }, [place]);
@@ -103,12 +108,14 @@ export default function DemoPage() {
 
   function toggleTraffic(visible) {
     setShowTraffic(visible);
+    if (visible) coverage.setView('off'); // both colour the roads
     if (!visible) cityMap.current.setTraffic(null);
   }
 
   function clearPage() {
     setError('');
     toggleTraffic(false);
+    coverage.setView('off');
     setMode('emergency');
     setPlace(null);
     setFollowed(null);
@@ -153,6 +160,12 @@ export default function DemoPage() {
   }
 
   const removeNotice = useCallback((id) => dispatch({ type: 'notice.expired', payload: id }), []);
+  function showCoverage(view) {
+    if (view !== 'off') toggleTraffic(false);
+    coverage.setView(view);
+  }
+
+  const moveAmbulance = ({ ambulanceId: id, nodeId }) => send('repositionAmbulance', { id, nodeId });
   const change = (changes) => send('updateSimulation', changes);
   let hint = '';
   if (exploring && !place) {
@@ -259,6 +272,7 @@ export default function DemoPage() {
                             type: pick(Object.keys(TYPES)), severity: Number(pick(Object.keys(SEVERITIES))), position: pick(junctions).position,
                           })}
                         />
+                        <MoveSuggestion suggestion={coverage.data?.suggestion} disabled={disabled} onMove={moveAmbulance} />
                         <FleetList ambulances={live.ambulances} followed={followed} onFollow={follow} />
                       </>
                     ),
@@ -287,6 +301,11 @@ export default function DemoPage() {
                         onRemove={(id) => send('removeCongestion', { id })}
                       />
                     ),
+                  },
+                  {
+                    key: 'coverage',
+                    label: 'Coverage',
+                    content: <CoveragePanel data={coverage.data} view={coverage.view} disabled={disabled} onView={showCoverage} />,
                   },
                 ]}
               />

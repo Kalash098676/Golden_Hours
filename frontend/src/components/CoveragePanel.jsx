@@ -1,0 +1,40 @@
+const VIEWS = [['off', 'Off'], ['now', 'Now'], ['planned', 'Planned']];
+const percent = (share) => `${Math.round(share * 100)}%`;
+
+/** How fast the free ambulances could reach a new patient, before and after planning. */
+export default function CoveragePanel({ data, view, disabled, onView }) {
+  const none = data?.free === 0;
+  return (
+    <section>
+      <h2>Coverage</h2>
+      <p className="muted">How long a free ambulance needs to reach each road. Red lights are not included.</p>
+      <div className="segments spaced" role="group" aria-label="Coverage map">
+        {VIEWS.map(([key, label]) => (
+          <button key={key} type="button" disabled={disabled || !data || none} aria-pressed={view === key} onClick={() => onView(key)}>{label}</button>
+        ))}
+      </div>
+      {none && <p className="muted">All ambulances are busy.</p>}
+      {view !== 'off' && !none && (
+        <ul className="legend coverage-legend">
+          <li><span />Under 2 minutes</li>
+          <li><span />2 to 4 minutes</li>
+          <li><span />Over 4 minutes</li>
+        </ul>
+      )}
+      {data?.now && (
+        <table className="coverage-table">
+          <thead><tr><th scope="col">{data.free} free ambulance{data.free === 1 ? '' : 's'}</th><th scope="col">Now</th><th scope="col">Planned</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Average drive</th><td>{data.now.averageSeconds} s</td><td>{data.planned.averageSeconds} s</td></tr>
+            <tr><th scope="row">Under 2 minutes</th><td>{percent(data.now.shares[0])}</td><td>{percent(data.planned.shares[0])}</td></tr>
+            <tr><th scope="row">Under 4 minutes</th><td>{percent(data.now.shares[1])}</td><td>{percent(data.planned.shares[1])}</td></tr>
+          </tbody>
+        </table>
+      )}
+      <p className="muted">
+        Planned spots (P) are chosen for the current hour and traffic. We assume that every place is equally likely to
+        need help, because we have no real call data.
+      </p>
+    </section>
+  );
+}

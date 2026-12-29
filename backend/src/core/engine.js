@@ -2,11 +2,13 @@
 // given a world and returns the next one. Same inputs, same outputs.
 //
 // Ambulance:  AVAILABLE -> TO_PATIENT -> ON_SCENE -> TO_HOSPITAL -> AVAILABLE
+// An AVAILABLE ambulance with a route is moving to a better waiting spot. It
+// gets no green lights, and a new call can still take it.
 // Emergency:  WAITING -> TO_PATIENT -> ON_SCENE -> TO_HOSPITAL -> COMPLETED
 
 import { chooseAmbulance, chooseHospital, compareUrgency } from './dispatch.js';
-import { newAmbulance, newHospital } from './fleet.js';
-import { advanceAlongRoute, locateOnEdge } from './movement.js';
+import { newAmbulance, newHospital, requireIdleAmbulance } from './fleet.js';
+import { advanceAlongRoute, departure, locateOnEdge } from './movement.js';
 import { getNode } from './routing/graph.js';
 import { findBetterRoute } from './routing/reroute.js';
 import { astar } from './routing/search.js';
@@ -64,6 +66,18 @@ export function createEmergency(graph, world, { id, type, severity, nodeId }) {
     world: { ...world, emergencies: [...world.emergencies, emergency] },
     emergency,
     events: [{ type: 'EMERGENCY_UPDATED', emergency }],
+  };
+}
+
+/** Sends a free ambulance to another waiting spot. */
+export function repositionAmbulance(graph, world, id, nodeId) {
+  requireIdleAmbulance(world, id);
+  getNode(graph, nodeId, 'Waiting spot');
+  const ambulance = { ...world.ambulances.find((item) => item.id === id) };
+  startRoute(graph, ambulance, nodeId, travelTimesNow(graph, world));
+  return {
+    world: { ...world, ambulances: world.ambulances.map((item) => (item.id === id ? ambulance : item)) },
+    events: [{ type: 'ROUTE_UPDATED', ambulance }],
   };
 }
 
@@ -195,7 +209,7 @@ function updateSignals(graph, world, signals, changed, cost) {
 function collectRequests(graph, world, cost) {
   const requests = new Map();
   for (const ambulance of world.ambulances) {
-    if (!ambulance.route) continue;
+    if (!ambulance.route || !ambulance.emergencyId) continue; // green lights are only for patients
     const { severity } = world.emergencies.find(({ id }) => id === ambulance.emergencyId);
     for (const ahead of junctionsAhead(graph, ambulance.route, world.corridor.thresholdSeconds, cost)) {
       const request = {
@@ -215,7 +229,7 @@ function collectRequests(graph, world, cost) {
 /** Moves ambulances to a clearly faster route, if traffic has created one. */
 function rerouteAmbulances(graph, world, changed, cost) {
   for (const ambulance of world.ambulances) {
-    if (!ambulance.route) continue;
+    if (!ambulance.route || !ambulance.emergencyId) continue;
     const better = findBetterRoute(graph, ambulance.route, cost);
     if (!better) continue;
     ambulance.route = better.route;
@@ -232,7 +246,12 @@ function rerouteAmbulances(graph, world, changed, cost) {
 }
 
 function updateAmbulance(graph, world, ambulance, changed, cost) {
-  if (ambulance.status === 'AVAILABLE') return;
+  if (ambulance.status === 'AVAILABLE') {
+    if (!ambulance.route || !drive(graph, world, ambulance, cost)) return;
+    park(graph, ambulance);
+    changed.ambulances.add(ambulance);
+    return;
+  }
   const emergency = world.emergencies.find(({ id }) => id === ambulance.emergencyId);
 
   if (ambulance.status === 'ON_SCENE') {
@@ -254,11 +273,7 @@ function updateAmbulance(graph, world, ambulance, changed, cost) {
   }
 
   // Arrived: at the patient or at the hospital.
-  const { edgeIds } = ambulance.route;
-  if (edgeIds.length > 0) ambulance.nodeId = graph.edges.get(edgeIds.at(-1)).to;
-  ambulance.route = null;
-  ambulance.speedKmh = 0;
-  ambulance.atRed = false;
+  park(graph, ambulance);
   if (ambulance.status === 'TO_PATIENT') {
     ambulance.status = 'ON_SCENE';
     emergency.status = 'ON_SCENE';
@@ -273,6 +288,15 @@ function updateAmbulance(graph, world, ambulance, changed, cost) {
   }
   changed.emergencies.add(emergency);
   changed.ambulances.add(ambulance);
+}
+
+/** Ends a route: the ambulance now stands at its last node. */
+function park(graph, ambulance) {
+  const { edgeIds } = ambulance.route;
+  if (edgeIds.length > 0) ambulance.nodeId = graph.edges.get(edgeIds.at(-1)).to;
+  ambulance.route = null;
+  ambulance.speedKmh = 0;
+  ambulance.atRed = false;
 }
 
 /** Moves the ambulance for one tick. Returns true when it reaches the end. */
@@ -320,12 +344,20 @@ function reserveHospitals(graph, world, changed, cost) {
 }
 
 function startLeg(graph, ambulance, emergency, status, goalId, cost) {
-  const path = astar(graph, ambulance.nodeId, goalId, cost);
-  if (!path) throw new Error(`No route from ${ambulance.nodeId} to ${goalId}`);
+  const path = startRoute(graph, ambulance, goalId, cost);
   ambulance.status = status;
-  ambulance.route = { edgeIds: path.edgeIds, edgeIndex: 0, offset: 0 };
   emergency.status = status;
   emergency.routes = [...emergency.routes, { leg: status, ...path }];
+}
+
+/** Gives the ambulance the fastest route from where it is now. */
+function startRoute(graph, ambulance, goalId, cost) {
+  const start = departure(graph, ambulance, cost);
+  const path = astar(graph, start.nodeId, goalId, cost);
+  if (!path) throw new Error(`No route from ${start.nodeId} to ${goalId}`);
+  const edgeIds = [...start.edgeIds, ...path.edgeIds];
+  ambulance.route = { edgeIds, edgeIndex: 0, offset: start.offset };
+  return { ...path, edgeIds, seconds: start.seconds + path.seconds, meters: start.meters + path.meters };
 }
 
 function recordTime(emergency, name, simTime) {

@@ -36,6 +36,39 @@ saving, and the extra waiting for other drivers is not counted.
 saves the race closest to the average, which the home page replays.
 The data for each race is in [docs/experiment.json](docs/experiment.json).
 
+## Result: better waiting spots help more than green lights
+
+Where should free ambulances wait? Here the planned spots saved more time than the corridor, and both
+together saved the most. Each row is the average trip, from the call to the hospital, for the same 400
+simulated patients:
+
+| Case | Average trip | Saved, with 95% interval | 9 of 10 trips are faster than | Trips that got slower |
+|---|---|---|---|---|
+| Current spots, normal signals | 492.2 s | | 706.7 s | |
+| Green corridor only | 469.5 s | 22.6 s (20.0 to 25.2) | 669.7 s | 0 |
+| Planned spots only | 435.2 s | 57.0 s (46.9 to 67.1) | 559.8 s | 123 |
+| **Both** | **416.1 s** | **76.0 s (65.7 to 86.4)** | **528.9 s** | **117** |
+
+**Read this with care:**
+
+- The current spots were picked at random, and they are worse than average. Compared with the average of
+  20 random layouts, planned spots save 41.7 s instead of 57.0 s. Parking at the hospitals gives the same 41.7 s.
+- Better spots do not help everyone. About 3 in 10 patients waited longer, because an ambulance moved away from them.
+- Every place is equally likely to need help. That is an assumption, because we have no real call data.
+- Each patient is the only call at that moment, so all six ambulances are free.
+
+**How the spots are chosen:** one backwards Dijkstra search per possible patient gives the drive from
+everywhere. The planner then adds the spot that lowers the average drive most, six times, and swaps single
+spots while that helps. This finds a good answer, but does not prove that it is the best one. The spots were chosen with
+400 patients and tested on 400 others at different places.
+
+`npm run experiment:placement` in `backend` repeats it in about 2 minutes. All numbers are in
+[docs/placement.json](docs/placement.json).
+
+**On the map**, the Coverage tab colours each road by the drive from the closest free ambulance, now and
+with planned spots. When some ambulances are busy, the page suggests moving a free one if that shortens
+the average drive by at least 15 seconds. A moving ambulance gets no green lights, and a new call can still take it.
+
 ## Screenshots
 
 | Live map | Race |
@@ -51,6 +84,7 @@ The data for each race is in [docs/experiment.json](docs/experiment.json).
 - Live map over WebSockets, with the simulation running only on the server
 - Dijkstra and A* with a hand-written priority queue, compared side by side
 - Dispatch by road travel time, with a queue ordered by severity and waiting time
+- Coverage map, planned waiting spots, and a suggested move when ambulances are busy
 - Signals that always pass through yellow and all-red, with ranked conflicts
 - Predicted traffic, congestion added by an admin, and rerouting
 - Race view: the same trip with normal signals and with the corridor

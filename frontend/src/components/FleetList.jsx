@@ -11,7 +11,7 @@ export default function FleetList({ ambulances, followed, onFollow }) {
           <li key={id} className={status === 'AVAILABLE' ? undefined : 'busy'}>
             <button type="button" onClick={() => onFollow(id)} aria-pressed={id === followed} title="Keep the map on this ambulance">
               <strong>{code}</strong>
-              <span>{atRed ? 'Waiting at red' : STATUSES[status]}</span>
+              <span>{atRed ? 'Waiting at red' : (status === 'AVAILABLE' && etaSeconds != null && 'Free, moving') || STATUSES[status]}</span>
               <span className="muted">{etaSeconds == null ? '' : formatDuration(etaSeconds)}</span>
             </button>
           </li>

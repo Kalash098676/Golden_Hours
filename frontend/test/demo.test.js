@@ -46,6 +46,33 @@ test('the demo starts with the city and answers the visitor\'s commands', () => 
   assert.equal(last('snapshot').corridorEnabled, true);
 });
 
+test('when ambulances are busy, the visitor can move a free one to close the gap', () => {
+  const { sim, run, last } = openSim();
+  const quiet = sim.run('coverage');
+  assert.equal(quiet.free, 6);
+  assert.equal(quiet.suggestion, null);
+
+  // Calls from all over the map, until the free ambulances leave a gap.
+  const { junctions } = last('city').network;
+  let suggestion = null;
+  for (let i = 0; i < 5 && !suggestion; i++) {
+    const { position } = junctions[Math.floor((i * junctions.length) / 5)];
+    sim.run('createEmergency', { type: 'other', severity: 2, position });
+    run(0.1);
+    ({ suggestion } = sim.run('coverage'));
+  }
+  assert.ok(suggestion, 'a move was suggested');
+  assert.ok(suggestion.afterSeconds < suggestion.beforeSeconds);
+
+  const find = () => last('state').ambulances.find(({ id }) => id === suggestion.ambulanceId);
+  sim.run('repositionAmbulance', { id: suggestion.ambulanceId, nodeId: suggestion.nodeId });
+  run(0.1);
+  assert.equal(find().status, 'AVAILABLE');
+  assert.ok(find().etaSeconds > 0, 'it is driving');
+  // The map already counts the place it is driving to.
+  assert.equal(sim.run('coverage').now.averageSeconds, Math.round(suggestion.afterSeconds));
+});
+
 test('bad commands are refused with a clear message', () => {
   const { sim } = openSim();
   assert.throws(() => sim.run('createEmergency', { type: 'stroke', severity: 1, position: [0, 0] }), /too far/);

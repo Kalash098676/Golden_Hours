@@ -1,7 +1,7 @@
 // Decides the starting data. Pure, so the same seed always gives the same city.
 
 import { createRng } from './rng.js';
-import { findNearestNode } from './routing/graph.js';
+import { findNearestNode, mainRoadNodes } from './routing/graph.js';
 import { cycleSeconds, DEFAULT_TIMINGS } from './signals/controller.js';
 
 export const AMBULANCE_COUNT = 6;
@@ -22,17 +22,10 @@ export function buildSeedData(graph, hospitalList, seed) {
     };
   });
 
-  // Ambulances wait on bigger roads, not deep inside narrow lanes.
-  const mainRoadNodes = [
-    ...new Set(
-      [...graph.edges.values()]
-        .filter((edge) => ['primary', 'secondary', 'tertiary'].includes(edge.roadType))
-        .map((edge) => edge.from),
-    ),
-  ];
+  const spots = mainRoadNodes(graph);
   const ambulances = Array.from({ length: AMBULANCE_COUNT }, (_, i) => ({
     code: `AMB-${i + 1}`,
-    homeNodeId: rng.pick(mainRoadNodes),
+    homeNodeId: rng.pick(spots),
     active: true,
   }));
 
