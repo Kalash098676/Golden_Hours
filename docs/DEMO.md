@@ -25,6 +25,10 @@ own** and wait until the map has loaded. It needs no login. Press **Reset** just
 
 With 1 more minute, use **Play the story**: a cardiac call, a traffic jam, a reroute and two ambulances at one junction.
 
+**Optional, with a login:** on the live map choose **Dispatch**, then **Invite a phone**, and open the link on a phone. Walk
+around with it outside. Say: "This is a real phone. It sends how it moves, not where it is, and nothing is saved." Try it
+at the venue first, because GPS is poor inside buildings.
+
 **If something goes wrong**
 
 - No internet: the map background is missing, but a demo that is already loaded keeps running.
@@ -64,5 +68,6 @@ The queues use assumed traffic. With 10% more traffic the recommendation stays 1
 
 **8. What happens if GPS fails, or two ambulances want the same junction?**
 Two ambulances already work: higher severity goes first, then a patient on board, then earlier arrival, and the reason is
-logged. GPS failure is only a plan, because the simulation has no GPS. The request would end, the signal would return to
+logged. GPS failure is only a plan, because no signal here depends on GPS. A phone on our live
+map that goes silent disappears after 30 seconds, but it is only shown. In a pilot the request would end, the signal would return to
 its normal cycle, and police could always take over by hand.

@@ -8,6 +8,7 @@ import { cityRoutes } from './routes/city.js';
 import { coverageRoutes } from './routes/coverage.js';
 import { emergencyRoutes } from './routes/emergencies.js';
 import { fleetRoutes } from './routes/fleet.js';
+import { phoneAdminRoutes, phoneRoutes } from './routes/phones.js';
 import { raceRoutes } from './routes/races.js';
 import { routingRoutes } from './routes/routing.js';
 import { signalRoutes } from './routes/signals.js';
@@ -16,7 +17,7 @@ import { trafficRoutes } from './routes/traffic.js';
 
 /**
  * Builds the Express app. Everything it needs is passed in, so it is easy to test.
- * @param {object} deps  graph, runner, raceRunner, tokens, recordCongestion, pingDb, allowedOrigins
+ * @param {object} deps  graph, runner, raceRunner, phones, tokens, recordCongestion, pingDb, allowedOrigins
  *   and the repositories: users, ambulances, hospitals, signals, decisions,
  *   emergencies, races, analytics
  */
@@ -27,12 +28,13 @@ export function createApp(deps) {
   app.use(allowOrigins(deps.allowedOrigins));
   app.use(express.json({ limit: '20kb' }));
 
-  // Public: nothing else works without a login.
+  // Public: nothing else works without a login. A phone needs the secret code of its link.
   app.get('/api/health', async (req, res) => {
     const dbOk = await deps.pingDb().then(() => true, () => false);
     res.status(dbOk ? 200 : 503).json({ server: 'ok', database: dbOk ? 'ok' : 'unavailable' });
   });
   app.use('/api/auth', authRoutes(deps));
+  app.use('/api/phone', phoneRoutes(deps));
 
   // Every route below needs a valid token. Each one then checks the role.
   app.use('/api', authenticate(deps.tokens));
@@ -43,6 +45,7 @@ export function createApp(deps) {
   app.use('/api/coverage', coverageRoutes({ ...deps, roads }));
   app.use('/api/races', raceRoutes(deps));
   app.use('/api/analytics', analyticsRoutes(deps));
+  app.use('/api/phones', phoneAdminRoutes(deps));
   app.use('/api', signalRoutes(deps));
   app.use('/api', fleetRoutes(deps));
   app.use('/api', cityRoutes({ ...deps, roads }));

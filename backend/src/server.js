@@ -14,6 +14,7 @@ import { createCongestionRepository, createPredictionRepository } from './db/rep
 import { createUserRepository } from './db/repositories/users.js';
 import { createApp } from './http/app.js';
 import { loadGraph } from './loadGraph.js';
+import { createPhones } from './sim/phones.js';
 import { createRaceRunner } from './sim/raceRunner.js';
 import { createRecorder } from './sim/recorder.js';
 import { createSimRunner } from './sim/simRunner.js';
@@ -114,6 +115,7 @@ async function main() {
     },
   });
 
+  const phones = createPhones({ onChange: (list) => hub?.broadcast({ type: 'phones.updated', payload: { phones: list } }) });
   const tokens = createTokens(config.jwtSecret);
   const app = createApp({
     graph,
@@ -121,6 +123,7 @@ async function main() {
     users: createUserRepository(db),
     races,
     raceRunner,
+    phones,
     analytics: createAnalyticsRepository(db),
     ambulances,
     hospitals,
@@ -140,6 +143,7 @@ async function main() {
     stopping = true;
     runner.stop();
     raceRunner.stopAll();
+    phones.removeAll();
     hub?.close();
     server.close();
     await Promise.all([recorder, decisionRecorder, congestionRecorder, raceRecorder].map((each) => each.stop()));

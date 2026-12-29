@@ -67,6 +67,7 @@ export function createCityMap(container, { onClick, onFollowEnd = () => {}, zoom
   const ambulances = new Map(); // id -> { marker, samples }
   const routes = new Map(); // ambulance id -> Leaflet layer
   const emergencies = new Map(); // id -> marker
+  const phones = new Map(); // id -> marker of a real phone
   const hospitals = new Map(); // id -> { marker, hospital }
   let pin = null;
   let followed = null; // id of the ambulance that stays in the middle
@@ -212,6 +213,25 @@ export function createCityMap(container, { onClick, onFollowEnd = () => {}, zoom
 
     setRoute,
     setEmergency,
+
+    /** Real phones that share their location. */
+    setPhones(list) {
+      for (const [id, marker] of phones) {
+        if (list.some((phone) => phone.id === id)) continue;
+        marker.remove();
+        phones.delete(id);
+      }
+      for (const { id, name, position } of list) {
+        if (phones.has(id)) {
+          phones.get(id).setLatLng(position);
+          continue;
+        }
+        const icon = labelIcon('ambulance-marker phone-marker', name.replace('Phone ', 'P'), [34, 24]);
+        phones.set(id, L.marker(position, { icon, title: name, alt: name, zIndexOffset: 1100 })
+          .bindPopup(popupText(name, ['A real phone that shares its movement', 'It is not sent to patients']))
+          .addTo(map));
+      }
+    },
 
     /** Slower roads are drawn thicker and brighter. Pass null to hide them. */
     setTraffic(levels) {

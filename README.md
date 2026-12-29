@@ -165,6 +165,8 @@ None of this exists yet. Steps 4 and 5 must work before the first real signal ch
 - Race view: the same trip with normal signals and with the corridor
 - Analytics drawn with plain SVG
 - JWT login with three roles
+- A real phone on the live map, through an invitation link
+- Driver page in English, Hindi and Kannada
 
 ## Architecture
 
@@ -200,6 +202,19 @@ including the patient who had to wait.
 
 The frontend build reads files from `backend` and `ml`. On Vercel, keep "Include files outside the
 root directory in the Build Step" switched on (it is by default).
+
+## A real phone on the map
+
+On the live map, open **Dispatch**, choose **Invite a phone** and open the link on a phone. After its owner agrees, the
+phone moves on the map as an extra marker. It is only shown: it is not sent to patients and changes no signals.
+
+- **The real place stays private by default.** The phone itself moves its position to the middle of the map and sends only
+  that. Outside the simulated area it always does this.
+- **Nothing is saved.** The server keeps the newest position in memory and drops it when the phone stops, or after 30 silent seconds.
+- **The link is the permission.** It has a random code, works for 2 hours, and ends at once with **Stop all phones**.
+  Only admins and dispatchers see phones.
+
+Browsers share a location only with `https` websites, so use the published website for this and not your computer's address.
 
 ## Setup
 
@@ -326,6 +341,8 @@ Password hashing uses `scrypt`, which is built into Node.
 - Each junction has two phases, without separate turn signals. Turn restrictions are ignored.
 - Queues of other vehicles exist only in the cost experiment, not on the live map or in races.
 - Ambulances drive exactly at the predicted speed, so predictions are never wrong here.
+- A phone must keep its page open with the screen on. GPS inside a building can be wrong by many metres.
+- The Hindi and Kannada texts have not been checked by a native speaker yet.
 - A token stays valid for up to 8 hours. Changing a user's role does not cancel it.
 - Analytics cover completed trips only, at any simulation speed.
 

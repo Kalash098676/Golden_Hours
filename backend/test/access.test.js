@@ -9,6 +9,7 @@ import { hashPassword } from '../src/auth/passwords.js';
 import { createTokens } from '../src/auth/tokens.js';
 import { createWorld } from '../src/core/engine.js';
 import { createApp } from '../src/http/app.js';
+import { createPhones } from '../src/sim/phones.js';
 import { createSimRunner } from '../src/sim/simRunner.js';
 import { createHub, NOT_LOGGED_IN } from '../src/ws/hub.js';
 import { eventMessage, snapshotMessage, stateMessage } from '../src/ws/messages.js';
@@ -38,6 +39,7 @@ before(async () => {
   const empty = async () => [];
   const app = createApp({
     graph, runner, tokens,
+    phones: createPhones({ onChange: (phones) => hub.broadcast({ type: 'phones.updated', payload: { phones } }) }),
     raceRunner: { canStart: () => false, get: () => undefined },
     allowedOrigins: [ORIGIN],
     recordCongestion: () => {},
@@ -89,6 +91,7 @@ const ROUTES = [
   ['GET', '/traffic/levels', STAFF], ['GET', '/traffic/congestion', STAFF],
   ['POST', '/traffic/congestion', ['admin']], ['DELETE', '/traffic/congestion/x', ['admin']],
   ['GET', '/races', STAFF], ['POST', '/races', STAFF], ['GET', '/races/x', STAFF],
+  ['GET', '/phones', STAFF], ['POST', '/phones', STAFF], ['DELETE', '/phones', STAFF],
   ['GET', '/analytics/summary', STAFF], ['GET', '/analytics/model', STAFF],
 ];
 
@@ -169,6 +172,30 @@ test('a driver receives only their own ambulance, route and job', async () => {
   assert.ok(!driverText.includes('amb2') && !driverText.includes('AMB-2'));
   assert.ok(!JSON.stringify(other.messages).includes('job1'));
   for (const { socket } of [staff, driver, other]) socket.close();
+});
+
+test('a phone needs only its link, and drivers never see it', async () => {
+  const staff = connect(auth(tokenFor('dispatcher')));
+  const driver = connect(auth(tokenFor('driver', 'amb1')));
+  await pause(80);
+  const { code } = await (await request('POST', '/phones', tokenFor('dispatcher'))).json();
+  const send = (body) => request('POST', '/phone/position', null, body).then(({ status }) => status);
+  assert.equal(await send({ code, position: [0.0005, 0.0005] }), 204);
+  assert.equal(await send({ code: 'guess', position: [0, 0] }), 410);
+  assert.equal(await send({ code, position: [50, 50] }), 400); // not on this map
+  assert.equal(await send({ code, position: ['0', 0] }), 400);
+  assert.equal(await send({ code, position: [0, 0], name: 'x' }), 400);
+  await pause(50);
+  const seen = staff.messages.filter(({ type }) => type === 'phones.updated');
+  assert.deepEqual(seen.at(-1).payload.phones.map(({ position }) => position), [[0.0005, 0.0005]]);
+  assert.ok(!JSON.stringify(seen).includes(code), 'the secret code is not shown');
+  assert.ok(driver.messages.every(({ type }) => type !== 'phones.updated'));
+
+  assert.equal((await request('POST', '/phone/pause', null, { code })).status, 204);
+  assert.deepEqual(await (await request('GET', '/phones', tokenFor('admin'))).json(), []);
+  assert.equal((await request('DELETE', '/phones', tokenFor('admin'))).status, 204);
+  assert.equal(await send({ code, position: [0, 0] }), 410);
+  for (const { socket } of [staff, driver]) socket.close();
 });
 
 test('only the allowed website may call the API from another address', async () => {

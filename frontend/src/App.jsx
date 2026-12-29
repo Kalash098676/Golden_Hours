@@ -6,6 +6,7 @@ import StatusBadge from './components/StatusBadge.jsx';
 // Each page is a separate download, so the home page does not load the map library.
 const HomePage = lazy(() => import('./pages/HomePage.jsx'));
 const DemoPage = lazy(() => import('./pages/DemoPage.jsx'));
+const PhonePage = lazy(() => import('./pages/PhonePage.jsx'));
 const LoginPage = lazy(() => import('./pages/LoginPage.jsx'));
 
 // Hiding a page is only for convenience. The server checks every request.
@@ -40,15 +41,20 @@ export default function App() {
   const page = pages.find((candidate) => candidate.path === path) ?? pages[0];
   const atHome = path === 'home' || (!user && path === '');
 
+  const phoneCode = path.startsWith('phone/') ? path.slice('phone/'.length) : null;
+
   let title = 'Log in';
   if (atHome) title = 'Ambulance corridor simulator';
   else if (path === 'demo') title = 'Live demo';
+  else if (phoneCode) title = 'Share location';
   else if (user) title = page.label;
   useEffect(() => { document.title = `${title} | GoldenHour`; }, [title]);
 
   if (atHome) return <Suspense fallback={<Loading />}><HomePage user={user} /></Suspense>;
 
   if (path === 'demo') return <Suspense fallback={<Loading />}><DemoPage /></Suspense>;
+
+  if (phoneCode) return <Suspense fallback={<Loading />}><PhonePage key={phoneCode} code={phoneCode} /></Suspense>;
 
   if (!user) {
     // The address stays the same, so logging in leads to the page that was asked for.

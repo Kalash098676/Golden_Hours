@@ -21,7 +21,7 @@ async function request(method, path, body) {
   const answer = await response.json().catch(() => null);
   if (!response.ok) {
     if (response.status === 401 && token) endSession('Your login has expired. Please log in again.');
-    throw new Error(answer?.error?.message ?? `The server is not available (${response.status})`);
+    throw Object.assign(new Error(answer?.error?.message ?? `The server is not available (${response.status})`), { status: response.status });
   }
   return answer;
 }
@@ -42,6 +42,13 @@ export const compareRoutes = (from, to) => request('POST', '/routes/compare', { 
 export const updateSimulation = (changes) => request('PATCH', '/simulation', changes);
 export const addCongestion = (area) => request('POST', '/traffic/congestion', area);
 export const removeCongestion = (id) => request('DELETE', `/traffic/congestion/${id}`);
+
+export const getPhones = () => get('/phones');
+export const invitePhone = () => request('POST', '/phones', {});
+export const stopPhones = () => request('DELETE', '/phones');
+/** From the phone itself: the secret code of the link replaces a login. */
+export const sendPhonePosition = (code, position) => request('POST', '/phone/position', { code, position });
+export const pausePhone = (code) => request('POST', '/phone/pause', { code });
 
 export const startRace = (race) => request('POST', '/races', race);
 export const getRaces = (limit) => get(`/races?limit=${limit}`);

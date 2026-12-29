@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import {
-  addCongestion, compareRoutes, createEmergency, getCoverage, getFinishedEmergencies, getHospitals, getNetwork,
+  addCongestion, compareRoutes, createEmergency, getCoverage, getFinishedEmergencies, getHospitals, getNetwork, getPhones,
   getSignalDecisions, getTrafficLevels, removeCongestion, repositionAmbulance, updateSimulation,
 } from '../api/rest.js';
 import { openSocket } from '../api/socket.js';
@@ -12,6 +12,7 @@ import MapForm from '../components/MapForm.jsx';
 import MapLegend from '../components/MapLegend.jsx';
 import MoveSuggestion from '../components/MoveSuggestion.jsx';
 import Notices from '../components/Notices.jsx';
+import PhonePanel from '../components/PhonePanel.jsx';
 import RouteCompare from '../components/RouteCompare.jsx';
 import SimControls from '../components/SimControls.jsx';
 import Tabs from '../components/Tabs.jsx';
@@ -43,6 +44,7 @@ export default function LivePage({ user, onConnection }) {
   const [comparePoints, setComparePoints] = useState([]);
   const [showTraffic, setShowTraffic] = useState(false);
   const [comparison, setComparison] = useState(null);
+  const [phones, setPhones] = useState([]); // real phones that share their movement
   const offline = connection !== 'live' || !live.sim;
   const coverage = useCoverage({ live, cityMap, load: getCoverage, active: !offline, setError });
 
@@ -73,8 +75,10 @@ export default function LivePage({ user, onConnection }) {
 
     async function loadHistory() {
       try {
-        const [finished, decisions] = await Promise.all([getFinishedEmergencies(), getSignalDecisions()]);
-        if (active) dispatch({ type: 'history.loaded', payload: { finished, decisions } });
+        const [finished, decisions, sharing] = await Promise.all([getFinishedEmergencies(), getSignalDecisions(), getPhones()]);
+        if (!active) return;
+        dispatch({ type: 'history.loaded', payload: { finished, decisions } });
+        setPhones(sharing);
       } catch (loadError) {
         if (active) setError(loadError.message);
       }
@@ -86,6 +90,10 @@ export default function LivePage({ user, onConnection }) {
         onConnection(status);
       },
       onMessage(message) {
+        if (message.type === 'phones.updated') {
+          setPhones(message.payload.phones);
+          return;
+        }
         updateMap(map, message);
         dispatch(message);
         // A snapshot arrives after every connection and every fleet change.
@@ -104,6 +112,7 @@ export default function LivePage({ user, onConnection }) {
   }, [onConnection, setError]);
 
   useEffect(() => { cityMap.current.setPin(place); }, [place]);
+  useEffect(() => { cityMap.current.setPhones(phones); }, [phones]);
   useEffect(() => {
     cityMap.current.setComparison(comparePoints, comparison?.path);
   }, [comparePoints, comparison]);
@@ -236,6 +245,7 @@ export default function LivePage({ user, onConnection }) {
                   />
                   <MoveSuggestion suggestion={coverage.data?.suggestion} disabled={offline} onMove={moveAmbulance} />
                   <FleetList ambulances={live.ambulances} followed={followed} onFollow={follow} />
+                  <PhonePanel phones={phones} disabled={offline} onShow={(position) => cityMap.current.showPlace(position)} />
                 </>
               ),
             },
