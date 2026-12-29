@@ -2,24 +2,15 @@
 // database (for the next start) and the live simulation (for right now).
 
 import { Router } from 'express';
-import { SPECIALTY_FOR_TYPE } from '../../core/dispatch.js';
 import { repositionAmbulance } from '../../core/engine.js';
 import {
   addAmbulance, addHospital, moveAmbulance, removeAmbulance, removeHospital, updateHospital,
 } from '../../core/fleet.js';
 import { allow } from '../auth.js';
 import { HttpError } from '../errors.js';
-import { invalidInput, requireNodeNear, requireObject, requireWholeNumber } from '../validate.js';
-
-const SPECIALTIES = [...new Set(Object.values(SPECIALTY_FOR_TYPE))];
-const BEDS = { min: 0, max: 500 };
-
-function requireSpecialties(value) {
-  if (!Array.isArray(value) || value.length === 0 || !value.every((item) => SPECIALTIES.includes(item))) {
-    throw invalidInput(`specialties must be a list from ${SPECIALTIES.join(', ')}`);
-  }
-  return [...new Set(value)];
-}
+import {
+  BEDS, invalidInput, requireHospitalDetails, requireNodeNear, requireObject, requireSpecialties, requireWholeNumber,
+} from '../validate.js';
 
 const notFound = (what) => new HttpError(404, 'NOT_FOUND', `No active ${what} has that id`);
 
@@ -78,14 +69,9 @@ export function fleetRoutes({ graph, runner, ambulances, hospitals }) {
 
   router.post('/hospitals', adminOnly, async (req, res) => {
     const body = requireObject(req.body, ['name', 'position', 'specialties', 'totalBeds']);
-    const name = typeof body.name === 'string' ? body.name.trim() : '';
-    if (name.length < 3 || name.length > 60) throw invalidInput('name must have 3 to 60 characters');
-    const specialties = requireSpecialties(body.specialties);
-    const totalBeds = requireWholeNumber(body.totalBeds, 'totalBeds', { ...BEDS, min: 1 });
-    const node = requireNodeNear(graph, body.position, 'position');
-    const details = { name, position: body.position, nodeId: node.id, specialties, totalBeds, freeBeds: totalBeds };
+    const details = requireHospitalDetails(graph, body);
     const hospital = await hospitals.create(details);
-    if (!hospital) throw new HttpError(409, 'NAME_TAKEN', `${name} already exists`);
+    if (!hospital) throw new HttpError(409, 'NAME_TAKEN', `${details.name} already exists`);
     runner.change((world) => addHospital(graph, world, { ...details, id: hospital.id }));
     res.status(201).json(hospital);
   });

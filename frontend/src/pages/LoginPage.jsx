@@ -27,6 +27,7 @@ export default function LoginPage({ message, onLogIn }) {
         <label>Password<input name="password" type={visible ? 'text' : 'password'} autoComplete="current-password" required /></label>
         <label className="toggle"><input type="checkbox" checked={visible} onChange={() => setVisible(!visible)} />Show password</label>
         <button type="submit" className="primary" disabled={sending}>{sending ? 'Logging in…' : 'Log in'}</button>
+        <a href="#/register">Register a hospital</a>
         <details className="muted">
           <summary>Where do I find an account?</summary>
           <p>Setup creates the accounts <strong>admin</strong>, <strong>dispatcher</strong> and <strong>driver1</strong> to <strong>driver6</strong>. Their passwords are in <code>backend/.env</code>, on the lines that start with SEED_.</p>

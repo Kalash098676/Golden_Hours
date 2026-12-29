@@ -63,5 +63,12 @@ export const getHospitals = () => get('/hospitals');
 export const addHospital = (hospital) => request('POST', '/hospitals', hospital);
 export const updateHospital = (id, changes) => request('PATCH', `/hospitals/${id}`, changes);
 export const removeHospital = (id) => request('DELETE', `/hospitals/${id}`);
+/** Junctions to choose from, for visitors without a login. */
+export const getPlaces = () => get('/registrations/places');
+export const registerHospital = (registration) => request('POST', '/registrations', registration);
+export const getRegistrationStatus = (code) => request('POST', '/registrations/status', { code });
+export const getRegistrations = () => get('/registrations');
+export const approveRegistration = (id) => request('POST', `/registrations/${id}/approve`, {});
+export const rejectRegistration = (id) => request('POST', `/registrations/${id}/reject`, {});
 export const getSignals = () => get('/signals');
 export const updateSignal = (id, timings) => request('PATCH', `/signals/${id}`, timings);

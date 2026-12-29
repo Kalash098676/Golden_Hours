@@ -1,11 +1,11 @@
 /* Red, yellow and green are reserved for signals and severity. */
 :root {
-  --bg: #0d1319;
-  --surface: #141c24;
-  --raised: #1c2630;
-  --line: #2b3743;
-  --text: #eaf0f5;
-  --muted: #9aa7b4;
+  --bg: #091a20;
+  --surface: #0f272f;
+  --raised: #17363f;
+  --line: #28474f;
+  --text: #eef4f3;
+  --muted: #a3b8bc;
   --accent: #4cc9f0;
   color-scheme: dark;
   --condensed: 'Barlow Condensed', 'Barlow', system-ui, sans-serif;
@@ -192,6 +192,23 @@ th:first-child { text-align: left; }
 .login .error { margin: 0; }
 .login summary { cursor: pointer; }
 .login details p { margin-top: 8px; line-height: 1.5; }
+
+.login a:not(.logo), .register a:not(.logo), .rows + a, .page p a { color: var(--accent); }
+
+/* Public registration */
+.register { display: grid; gap: 16px; width: min(520px, 100%); margin: 24px 0; padding: 28px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); line-height: 1.5; }
+.register h1 { font: 600 1.8rem/1.15 var(--condensed); }
+.register form { display: grid; gap: 14px; }
+.register h2 { margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 1.0625rem; }
+.register label:not(.check) { display: grid; gap: 4px; min-width: 0; color: var(--muted); font-size: 0.875rem; }
+.register .pair { display: grid; grid-template-columns: minmax(0, 1fr) 110px; gap: 12px; }
+.register select, .register input:not([type='checkbox']) { width: 100%; min-width: 0; min-height: 42px; }
+.register fieldset { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; border: 0; }
+.register legend { padding: 0; color: var(--muted); font-size: 0.875rem; }
+.register .check { display: flex; align-items: center; gap: 6px; min-height: 36px; }
+.register .primary { min-height: 44px; }
+.register table { border-collapse: collapse; }
+.register th, .register td { padding: 8px 0; border-bottom: 1px solid var(--line); text-align: left; }
 
 /* Full-width pages */
 .page { display: grid; gap: 20px; align-content: start; width: min(1180px, 100%); margin: 0 auto; padding: 20px 16px 40px; overflow-y: auto; }

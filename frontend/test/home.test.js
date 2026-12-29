@@ -27,6 +27,7 @@ test('every picture, menu target and link inside the page exists', () => {
   for (const [name] of FEATURES) assert.ok(read(`public/features/${name}.webp`).length > 0, name);
   for (const { photo, alt } of PROBLEMS) assert.ok(read(`public/photos/${photo}.webp`).length > 0 && alt.length > 20, photo);
   const targets = [...SECTIONS.map(([id]) => id), ...[...page.matchAll(/jump\('(\w+)'\)/g)].map(([, id]) => id)];
+  assert.ok(page.includes('href="#/register"') && read('src/App.jsx').toString().includes("area === 'register'"));
   for (const id of targets) assert.ok(page.includes(`id="${id}"`), id);
 });
 

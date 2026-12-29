@@ -25,6 +25,26 @@ export function requireWholeNumber(value, field, { min, max }) {
   return value;
 }
 
+const SPECIALTIES = [...new Set(Object.values(SPECIALTY_FOR_TYPE))];
+export const BEDS = { min: 0, max: 500 };
+
+export function requireSpecialties(value) {
+  if (!Array.isArray(value) || value.length === 0 || !value.every((item) => SPECIALTIES.includes(item))) {
+    throw invalidInput(`specialties must be a list from ${SPECIALTIES.join(', ')}`);
+  }
+  return [...new Set(value)];
+}
+
+/** Checks a new hospital and returns it ready to save. All its beds start free. */
+export function requireHospitalDetails(graph, body) {
+  const name = typeof body.name === 'string' ? body.name.trim() : '';
+  if (name.length < 3 || name.length > 60) throw invalidInput('name must have 3 to 60 characters');
+  const specialties = requireSpecialties(body.specialties);
+  const totalBeds = requireWholeNumber(body.totalBeds, 'totalBeds', { ...BEDS, min: 1 });
+  const node = requireNodeNear(graph, body.position, 'position');
+  return { name, position: body.position, nodeId: node.id, specialties, totalBeds, freeBeds: totalBeds };
+}
+
 /** Checks the type and severity of a new emergency or race. */
 export function requireEmergencyDetails({ type, severity }) {
   if (typeof type !== 'string' || !Object.hasOwn(SPECIALTY_FOR_TYPE, type)) {

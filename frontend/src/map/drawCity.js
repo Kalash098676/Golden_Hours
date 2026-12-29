@@ -1,6 +1,6 @@
 // Draws the recorded trips of the home page on a canvas.
 
-export const COLOURS = { red: '#ef5350', yellow: '#ffb547', green: '#19b982', blue: '#1479f8', ink: '#101b2d', white: '#ffffff', slate: '#8fa3c0' };
+export const COLOURS = { red: '#ef5350', yellow: '#ffb547', green: '#19b982', blue: '#2f86cc', ink: '#0a1d23', white: '#ffffff', slate: '#8fa9ae' };
 
 export function line(pen, points) {
   points.forEach(([x, y], i) => (i === 0 ? pen.moveTo(x, y) : pen.lineTo(x, y)));

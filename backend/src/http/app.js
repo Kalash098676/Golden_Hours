@@ -10,6 +10,7 @@ import { emergencyRoutes } from './routes/emergencies.js';
 import { fleetRoutes } from './routes/fleet.js';
 import { phoneAdminRoutes, phoneRoutes } from './routes/phones.js';
 import { raceRoutes } from './routes/races.js';
+import { registrationAdminRoutes, registrationRoutes } from './routes/registrations.js';
 import { routingRoutes } from './routes/routing.js';
 import { signalRoutes } from './routes/signals.js';
 import { simulationRoutes } from './routes/simulation.js';
@@ -18,7 +19,7 @@ import { trafficRoutes } from './routes/traffic.js';
 /**
  * Builds the Express app. Everything it needs is passed in, so it is easy to test.
  * @param {object} deps  graph, runner, raceRunner, phones, tokens, recordCongestion, pingDb, allowedOrigins
- *   and the repositories: users, ambulances, hospitals, signals, decisions,
+ *   and the repositories: users, registrations, ambulances, hospitals, signals, decisions,
  *   emergencies, races, analytics
  */
 export function createApp(deps) {
@@ -36,6 +37,8 @@ export function createApp(deps) {
   app.use('/api/auth', authRoutes(deps));
   app.use('/api/phone', phoneRoutes(deps));
 
+  app.use('/api/registrations', registrationRoutes(deps));
+
   // Every route below needs a valid token. Each one then checks the role.
   app.use('/api', authenticate(deps.tokens));
   app.use('/api/simulation', simulationRoutes(deps.runner));
@@ -46,6 +49,7 @@ export function createApp(deps) {
   app.use('/api/races', raceRoutes(deps));
   app.use('/api/analytics', analyticsRoutes(deps));
   app.use('/api/phones', phoneAdminRoutes(deps));
+  app.use('/api/registrations', registrationAdminRoutes(deps));
   app.use('/api', signalRoutes(deps));
   app.use('/api', fleetRoutes(deps));
   app.use('/api', cityRoutes({ ...deps, roads }));

@@ -1,28 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  addAmbulance, addHospital, getAmbulances, getHospitals, getNetwork, getSignals, moveAmbulance, removeAmbulance,
-  removeHospital, updateHospital, updateSignal,
+  addAmbulance, addHospital, approveRegistration, getAmbulances, getHospitals, getNetwork, getRegistrations, getSignals,
+  moveAmbulance, rejectRegistration, removeAmbulance, removeHospital, updateHospital, updateSignal,
 } from '../api/rest.js';
+import { NumberField, PlaceField, SpecialtyFields } from '../components/HospitalFields.jsx';
 import RemoveButton from '../components/RemoveButton.jsx';
 import Tabs from '../components/Tabs.jsx';
 import { useAttempt } from '../hooks/useAttempt.js';
-
-const SPECIALTIES = ['general', 'cardiac', 'trauma', 'stroke', 'maternity'];
-
-const NumberField = ({ label, ...props }) => (
-  <label>{label}<input type="number" step="1" required {...props} /></label>
-);
-
-function PlaceField({ junctions, label }) {
-  return (
-    <label>{label}
-      <select name="place" required defaultValue="">
-        <option value="" disabled>Choose a junction</option>
-        {junctions.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-      </select>
-    </label>
-  );
-}
 
 export default function AdminPage() {
   const [data, setData] = useState(null);
@@ -30,10 +14,10 @@ export default function AdminPage() {
   const { error, attempt } = useAttempt();
 
   const load = useCallback(async () => {
-    const [ambulances, hospitals, signals, network] = await Promise.all([
-      getAmbulances(), getHospitals(), getSignals(), getNetwork(),
+    const [ambulances, hospitals, signals, network, requests] = await Promise.all([
+      getAmbulances(), getHospitals(), getSignals(), getNetwork(), getRegistrations(),
     ]);
-    setData({ ambulances, hospitals, signals, junctions: network.junctions });
+    setData({ requests, ambulances, hospitals, signals, junctions: network.junctions });
   }, []);
   useEffect(() => { attempt(load); }, [attempt, load]);
 
@@ -57,7 +41,7 @@ export default function AdminPage() {
   };
 
   if (!data) return <main className="page"><p className="muted" role="status">{error || 'Loading…'}</p></main>;
-  const { ambulances, hospitals, signals, junctions } = data;
+  const { requests, ambulances, hospitals, signals, junctions } = data;
   const placeOf = (values) => junctions.find(({ id }) => id === values.get('place')).position;
 
   const ambulanceForms = (
@@ -116,14 +100,29 @@ export default function AdminPage() {
         <label>New hospital<input name="name" minLength="3" maxLength="60" required /></label>
         <PlaceField junctions={junctions} label="Near" />
         <NumberField label="Beds" name="totalBeds" min="1" max="500" defaultValue="5" />
-        <fieldset>
-          <legend>Specialties</legend>
-          {SPECIALTIES.map((specialty, i) => (
-            <label key={specialty} className="check"><input type="checkbox" name="specialties" value={specialty} defaultChecked={i === 0} />{specialty}</label>
-          ))}
-        </fieldset>
+        <SpecialtyFields />
         <button type="submit" className="primary">Add hospital</button>
       </form>
+    </section>
+  );
+
+  const requestList = (
+    <section>
+      <p className="muted">Hospitals that filled in the public registration page. Approving adds the hospital, its ambulances and a login for each driver.</p>
+      {requests.length === 0 ? <p>No requests are waiting. Share the address of the <a href="#/register">registration page</a> with a hospital.</p> : (
+        <ul className="rows">
+          {requests.map(({ id, hospital: { name, specialties, totalBeds }, ambulances: asked }) => (
+            <li key={id}>
+              <strong>{name}</strong>
+              <span className="muted">{specialties.join(', ')} · beds: {totalBeds} · ambulances: {asked.length}</span>
+              <span className="buttons">
+                <button type="button" className="primary" onClick={() => change(`${name} approved. It is on the live map now.`, () => approveRegistration(id))}>Approve</button>
+                <RemoveButton label="Reject" onConfirm={() => change(`${name} rejected.`, () => rejectRegistration(id))} />
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 
@@ -164,6 +163,7 @@ export default function AdminPage() {
         tabs={[
           { key: 'ambulances', label: 'Ambulances', count: ambulances.length, content: ambulanceForms },
           { key: 'hospitals', label: 'Hospitals', count: hospitals.length, content: hospitalForms },
+          { key: 'requests', label: 'Requests', count: requests.length, content: requestList },
           { key: 'signals', label: 'Signals', count: signals.length, content: signalForms },
         ]}
       />

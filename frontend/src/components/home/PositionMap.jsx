@@ -10,7 +10,7 @@ const { spots, cases, patient } = scenarios;
 const MOVE_MS = 1100;
 const LAYOUTS = {
   current: { name: 'Random spots', trip: cases.current, colour: COLOURS.red },
-  planned: { name: 'Planned spots', trip: cases.placementOnly, colour: '#5aa5ff' },
+  planned: { name: 'Planned spots', trip: cases.placementOnly, colour: '#6cb8f0' },
 };
 const ALL = [...spots.current, ...spots.planned, patient.position];
 
@@ -23,7 +23,7 @@ export default function PositionMap() {
   const { canvas, redraw } = useCanvas(({ width, height, ratio }) => {
     const margin = Math.min(48, width * 0.1);
     const project = projector(ALL, { x: margin, y: margin, width: width - 2 * margin, height: height - 2 * margin });
-    return { project, roads: drawRoads(roads, { width, height, ratio, project, main: '#5b62b0', small: '#30326f' }) };
+    return { project, roads: drawRoads(roads, { width, height, ratio, project, main: '#4a7f8b', small: '#1d4650' }) };
   }, (pen, { project }, passed) => {
     const state = motion.current;
     const goal = layout === 'planned' ? 1 : 0;

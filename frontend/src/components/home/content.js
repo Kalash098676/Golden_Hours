@@ -92,7 +92,7 @@ export const FAQ = [
   ['What is A*?', 'A faster relative of Dijkstra’s algorithm. It also estimates how far the goal still is, so it searches mostly in the right direction. Both find an equally quick route.'],
   ['Does GoldenHour control actual traffic lights?', 'No. All lights, ambulances and patients here exist only in the simulation. It is not connected to any real signal, and it does not send real ambulances.'],
   ['Are the results based on real emergencies?', 'No. The roads are real, but calls, traffic and signal timings are simulated. The results show what happens in the simulation. They are not proof of time saved on real roads.'],
-  ['Can a new hospital or more ambulances be added?', 'Yes. An administrator logs in, opens “Manage” and adds them: a name, a place on the map, beds and specialties for a hospital, or a code and a starting place for an ambulance. The simulation uses them at once. For now they have to be in Indiranagar, and nobody can sign up without an administrator.'],
+  ['Can a new hospital or more ambulances be added?', 'Yes. Fill in “Register your hospital” with the beds, the specialties and up to five ambulances. After an administrator approves it, the simulation uses them and each driver gets a login. For now they have to be in Indiranagar.'],
   ['Can this approach be used in other cities?', 'In principle, yes. OpenStreetMap covers most cities, so other streets can be loaded. The waiting spots would have to be planned again, and real use would need local data and the agreement of the authorities.'],
 ];
 

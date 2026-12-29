@@ -7,6 +7,7 @@ import StatusBadge from './components/StatusBadge.jsx';
 const HomePage = lazy(() => import('./pages/HomePage.jsx'));
 const DemoPage = lazy(() => import('./pages/DemoPage.jsx'));
 const PhonePage = lazy(() => import('./pages/PhonePage.jsx'));
+const RegisterPage = lazy(() => import('./pages/RegisterPage.jsx'));
 const LoginPage = lazy(() => import('./pages/LoginPage.jsx'));
 
 // Hiding a page is only for convenience. The server checks every request.
@@ -47,6 +48,7 @@ export default function App() {
   let title = 'Log in';
   if (atHome) title = 'Smarter ambulance response, simulated';
   else if (path === 'demo') title = 'Live demo';
+  else if (area === 'register') title = 'Register your hospital';
   else if (phoneCode) title = 'Share location';
   else if (user) title = page.label;
   useEffect(() => { document.title = `${title} | GoldenHour`; }, [title]);
@@ -54,6 +56,8 @@ export default function App() {
   if (atHome) return <Suspense fallback={<Loading />}><HomePage user={user} section={section} /></Suspense>;
 
   if (path === 'demo') return <Suspense fallback={<Loading />}><DemoPage /></Suspense>;
+
+  if (area === 'register') return <Suspense fallback={<Loading />}><RegisterPage code={section} /></Suspense>;
 
   if (phoneCode) return <Suspense fallback={<Loading />}><PhonePage key={phoneCode} code={phoneCode} /></Suspense>;
 

@@ -224,7 +224,17 @@ export default function HomePage({ user, section }) {
           </div>
         </section>
 
-        <section className="band band-white faq-band" id="faq">
+        <section className="band band-white" id="join">
+          <div className="join" data-reveal>
+            <div>
+              <h2>Add your hospital</h2>
+              <p>Register a hospital in Indiranagar with up to five ambulances. After an administrator approves it, they appear on the live map and your drivers can log in.</p>
+            </div>
+            <a className="cta" href="#/register">Register your hospital</a>
+          </div>
+        </section>
+
+        <section className="band band-light faq-band" id="faq">
           <header className="band-head" data-reveal><h2>Questions people ask</h2><p>Short answers without technical words.</p></header>
           <div className="faq">
             {FAQ.map(([question, answer], i) => <details key={question} name="faq" open={i === 0}><summary>{question}</summary><p>{answer}</p></details>)}
@@ -245,7 +255,7 @@ export default function HomePage({ user, section }) {
           <p>In a real emergency in India, call 112 or 108.</p>
         </div>
         <nav aria-label="Sections, at the end of the page"><h2>On this page</h2>{links}</nav>
-        <nav aria-label="Project"><h2>Project</h2><a href="#/demo">Live simulation</a>{account}<a {...jump('technology')}>Technology</a><a {...jump('future')}>Future scope</a><a href="https://github.com/Kalash098676/Golden_Hours">Source code</a></nav>
+        <nav aria-label="Project"><h2>Project</h2><a href="#/demo">Live simulation</a><a href="#/register">Register a hospital</a>{account}<a {...jump('technology')}>Technology</a><a {...jump('future')}>Future scope</a><a href="https://github.com/Kalash098676/Golden_Hours">Source code</a></nav>
         <div>
           <h2>Built with</h2>
           <p>React, Vite, Node.js, Express, MongoDB, WebSockets and Leaflet.</p>

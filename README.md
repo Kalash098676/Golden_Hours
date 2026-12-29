@@ -217,6 +217,18 @@ phone moves on the map as an extra marker. It is only shown: it is not sent to p
 
 Browsers share a location only with `https` websites, so use the published website for this and not your computer's address.
 
+## Registering a hospital
+
+Anyone can open **Register your hospital** (`#/register`) and send a hospital with one to five ambulances.
+
+1. The request waits. Nothing changes in the simulation yet. The hospital gets a private address that shows the answer.
+2. An admin approves or rejects it under **Manage > Requests**.
+3. After approval, the hospital and its ambulances join the live simulation, and each ambulance gets a driver login.
+
+The hospital chooses the driver password itself. Only a salted hash is stored, and it leaves the request once an admin decides.
+The private address is also stored only as a hash. At most 20 requests can wait, and at most 20 can be sent per hour.
+Places must be in Indiranagar. The planned waiting spots stay at six, because they were calculated for six ambulances.
+
 ## Setup
 
 You need Node.js 22.9 or newer and a MongoDB database (Atlas or local).

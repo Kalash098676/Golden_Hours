@@ -9,6 +9,7 @@ import { connectDb, ensureIndexes } from './db/connect.js';
 import { createEmergencyRepository } from './db/repositories/emergencies.js';
 import { createAmbulanceRepository, createHospitalRepository } from './db/repositories/named.js';
 import { createAnalyticsRepository, createRaceRepository } from './db/repositories/races.js';
+import { createRegistrationRepository } from './db/repositories/registrations.js';
 import { createDecisionRepository, createSignalRepository } from './db/repositories/signals.js';
 import { createCongestionRepository, createPredictionRepository } from './db/repositories/traffic.js';
 import { createUserRepository } from './db/repositories/users.js';
@@ -47,6 +48,9 @@ async function main() {
 
   const interrupted = await emergencies.interruptUnfinished();
   if (interrupted > 0) console.log(`Marked ${interrupted} unfinished emergencies as INTERRUPTED.`);
+
+  const registrations = createRegistrationRepository(db);
+  await registrations.releaseUnfinished();
 
   const runId = randomUUID(); // tells apart the emergencies of each server run
   const decisions = createDecisionRepository(db, runId);
@@ -121,6 +125,7 @@ async function main() {
     graph,
     tokens,
     users: createUserRepository(db),
+    registrations,
     races,
     raceRunner,
     phones,

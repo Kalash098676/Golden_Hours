@@ -14,15 +14,16 @@ export const move = (name, dx, dy) => {
 
 /** Colours for the top, the left face and the right face. */
 export const PAINT = {
-  navy: ['#3a5684', '#23385c', '#1a2b49'],
+  petrol: ['#3f707d', '#28505c', '#1c3d48'],
   blue: ['#6fb1ff', '#1479f8', '#0e5cc4'],
-  white: ['#ffffff', '#dbe5f2', '#b9c8dd'],
+  teal: ['#8fd0d8', '#4a9dab', '#357c8a'],
+  white: ['#ffffff', '#dde9e8', '#b7cccd'],
   amber: ['#ffd48e', '#ffb547', '#dc9328'],
   green: ['#6fe0b8', '#19b982', '#118b61'],
   red: ['#ff9a97', '#ef5350', '#c33c39'],
-  ground: ['#dfe9f5', '#b4c5dc', '#97abc7'],
-  night: ['#24395c', '#16263f', '#101c30'],
-  dark: ['#4b5b73', '#2b384c', '#1f2a3a'],
+  ground: ['#dde8e5', '#aec4c4', '#90abad'],
+  night: ['#1d4551', '#11323c', '#0b252d'],
+  dark: ['#4c666d', '#2c444b', '#203439'],
 };
 
 /** A flat shape on the ground. */
@@ -46,7 +47,7 @@ export function Box({ x, y, z = 0, w, d, h, paint = 'white' }) {
 }
 
 /** A building with rows of windows. Which ones are lit is fixed, so the picture never flickers. */
-export function Building({ x, y, w, d, h, paint = 'navy', glow = '#ffd48e' }) {
+export function Building({ x, y, w, d, h, paint = 'petrol', glow = '#ffd48e' }) {
   const rows = Math.max(1, Math.floor(h / 0.5));
   const windows = [];
   const across = (size) => Math.max(1, Math.floor(size / 0.42));
@@ -66,7 +67,7 @@ export function Hospital({ x, y, w = 1.5, d = 1.2, h = 1.5 }) {
   const middle = x + w / 2;
   return (
     <g>
-      <Building x={x} y={y} w={w} d={d} h={h} paint="white" glow="#8fc3ff" />
+      <Building x={x} y={y} w={w} d={d} h={h} paint="white" glow="#8fd0d8" />
       <Left x={middle - 0.3} y={y + d} w={0.6} z={h - 0.62} h={0.56} fill="#ef5350" />
       <Left x={middle - 0.07} y={y + d} w={0.14} z={h - 0.56} h={0.44} fill="#fff" />
       <Left x={middle - 0.22} y={y + d} w={0.44} z={h - 0.41} h={0.14} fill="#fff" />
@@ -85,14 +86,14 @@ export function Tree({ x, y, s = 1 }) {
 }
 
 function Wheels({ places, y }) {
-  return places.map((x) => <ellipse key={x} cx={at(x, y, 0.08)[0]} cy={at(x, y, 0.08)[1]} rx="3.6" ry="4.6" fill="#101b2d" />);
+  return places.map((x) => <ellipse key={x} cx={at(x, y, 0.08)[0]} cy={at(x, y, 0.08)[1]} rx="3.6" ry="4.6" fill="#0a1d23" />);
 }
 
 /** Drives along x. Its position is where it is drawn, so CSS can move it from there. */
 export function Ambulance({ x, y, className, style }) {
   return (
     <g className={className} style={style}>
-      <Ground x={x - 0.05} y={y - 0.03} w={1.35} d={0.62} fill="#0b1424" opacity="0.28" />
+      <Ground x={x - 0.05} y={y - 0.03} w={1.35} d={0.62} fill="#081a20" opacity="0.28" />
       <Box x={x} y={y} z={0.1} w={0.88} d={0.52} h={0.62} />
       <Box x={x + 0.88} y={y} z={0.1} w={0.34} d={0.52} h={0.4} />
       <Right x={x + 1.22} y={y + 0.06} d={0.4} z={0.28} h={0.17} fill="#2f6fb5" />
@@ -122,8 +123,8 @@ export function Signal({ x, y, className = 'light-red' }) {
   const [cx, cy] = at(x, y);
   return (
     <g className={`iso-signal ${className}`} transform={`translate(${cx} ${cy})`}>
-      <rect x="-1.5" y="-44" width="3" height="44" fill="#5b6c86" />
-      <rect x="-7" y="-72" width="14" height="32" rx="4" fill="#0b1424" stroke="#5b6c86" />
+      <rect x="-1.5" y="-44" width="3" height="44" fill="#5f7d84" />
+      <rect x="-7" y="-72" width="14" height="32" rx="4" fill="#081a20" stroke="#5f7d84" />
       <circle cy="-63.5" r="4.6" fill="#ffffff1c" /><circle cy="-48.5" r="4.6" fill="#ffffff1c" />
       <g className="lamp-red"><circle cy="-63.5" r="11" fill="#ef5350" opacity="0.3" /><circle cy="-63.5" r="4.6" fill="#ff6b67" /></g>
       <g className="lamp-green"><circle cy="-48.5" r="11" fill="#19b982" opacity="0.35" /><circle cy="-48.5" r="4.6" fill="#3ff0b4" /></g>
