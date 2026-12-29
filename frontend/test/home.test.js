@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { FEATURES, PHOTOS, PROBLEMS, SECTIONS } from '../src/components/home/content.js';
+import { FLOWS } from '../src/components/home/flows.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url));
 
@@ -56,4 +57,17 @@ test('the sections that moved are on the about page, and links to it lead somewh
   assert.ok(read('src/App.jsx').toString().includes("area === 'about'"));
   for (const id of ['how', 'features', 'technology', 'uses', 'future', 'join']) assert.ok(about.includes(`id="${id}"`), id);
   for (const [, id] of frame.matchAll(/linkTo\('about', '(\w+)'/g)) assert.ok(about.includes(`id="${id}"`), id);
+});
+
+test('every flow chart starts, ends, and explains both answers of each question', () => {
+  for (const { key, boxes, link } of FLOWS) {
+    assert.equal(boxes.length, 6, key); // the chart has six columns
+    assert.deepEqual([boxes[0].kind, boxes.at(-1).kind], ['start', 'end']);
+    assert.ok(boxes.some(({ kind }) => kind === 'question'), key);
+    for (const { kind, title, text, on, aside } of boxes) {
+      if (kind === 'question') assert.deepEqual([on, aside[0]].sort(), ['No', 'Yes'], title);
+      else assert.ok(text, title);
+    }
+    assert.ok(['#/login', '#/demo', '#/register'].includes(link[0]));
+  }
 });

@@ -1,4 +1,5 @@
 import { FAQ, PROBLEMS } from '../components/home/content.js';
+import FlowChart from '../components/home/FlowChart.jsx';
 import HeroMap from '../components/home/HeroMap.jsx';
 import HomeFrame, { linkTo } from '../components/home/HomeFrame.jsx';
 import Icon from '../components/home/Icon.jsx';
@@ -75,6 +76,14 @@ export default function HomePage({ user, section }) {
           <figure data-reveal style={{ '--turn': 1 }}><Junction clear /><figcaption><strong>Green corridor</strong>The light is already green. The ambulance drives straight through.</figcaption></figure>
         </div>
         <p className="small centred">Drawings to explain the idea. Other drivers still get yellow and a short all-red pause first, so nobody is surprised.</p>
+      </section>
+
+      <section className="band band-white" id="how">
+        <header className="band-head" data-reveal>
+          <h2>How It Works for You</h2>
+          <p>Choose who you are and follow the arrows.</p>
+        </header>
+        <div data-reveal><FlowChart /></div>
       </section>
 
       <section className="band band-light" id="action">
