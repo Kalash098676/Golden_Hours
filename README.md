@@ -23,7 +23,7 @@ names come from OpenStreetMap. Ambulances, emergencies, traffic, signal
 timings, beds and hospital specialties are made up. Nothing here is evidence of
 real-world time savings.
 
-![Home page: an ambulance drives through a small city while the lights turn green](docs/images/home.png)
+![Home page: an ambulance crosses a dark map of Indiranagar while the lights ahead turn green](docs/images/home.png)
 
 ## Result: better waiting spots help more than green lights
 

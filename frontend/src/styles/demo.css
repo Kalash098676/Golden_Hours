@@ -7,7 +7,7 @@
 .demo-card h1 { font: 600 1.9rem/1.1 var(--condensed); text-wrap: balance; }
 .story-result th:first-child { padding-right: 8px; }
 
-.story-caption { position: absolute; z-index: 1000; bottom: 28px; left: 50%; display: grid; gap: 10px; width: min(620px, calc(100% - 24px)); padding: 14px 18px 16px; transform: translateX(-50%); border: 1px solid var(--line); border-radius: 12px; background: rgb(15 39 47 / 0.97); }
+.story-caption { position: absolute; z-index: 1000; bottom: 28px; left: 50%; display: grid; gap: 10px; width: min(620px, calc(100% - 24px)); padding: 14px 18px 16px; transform: translateX(-50%); border: 1px solid var(--line); border-radius: 12px; background: rgb(13 18 32 / 0.97); }
 .story-progress { display: flex; gap: 4px; }
 .story-progress span { flex: 1; height: 3px; border-radius: 2px; background: var(--line); }
 .story-progress .done { background: var(--accent); }

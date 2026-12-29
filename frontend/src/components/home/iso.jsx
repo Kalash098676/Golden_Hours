@@ -14,16 +14,16 @@ export const move = (name, dx, dy) => {
 
 /** Colours for the top, the left face and the right face. */
 export const PAINT = {
-  petrol: ['#3f707d', '#28505c', '#1c3d48'],
+  slate: ['#3f5088', '#2a3763', '#1d284b'],
   blue: ['#6fb1ff', '#1479f8', '#0e5cc4'],
-  teal: ['#8fd0d8', '#4a9dab', '#357c8a'],
+  indigo: ['#9fb4ff', '#5f7ee8', '#4560bf'],
   white: ['#ffffff', '#dde9e8', '#b7cccd'],
   amber: ['#ffd48e', '#ffb547', '#dc9328'],
-  green: ['#6fe0b8', '#19b982', '#118b61'],
-  red: ['#ff9a97', '#ef5350', '#c33c39'],
-  ground: ['#dde8e5', '#aec4c4', '#90abad'],
-  night: ['#1d4551', '#11323c', '#0b252d'],
-  dark: ['#4c666d', '#2c444b', '#203439'],
+  green: ['#7df0c0', '#2bd992', '#1da06a'],
+  red: ['#ff9a97', '#ff5a5f', '#c33c39'],
+  ground: ['#202c50', '#161f3b', '#10172c'],
+  night: ['#1b2544', '#121a33', '#0c1224'],
+  dark: ['#8a97b5', '#5d6a8a', '#465170'],
 };
 
 /** A flat shape on the ground. */
@@ -47,7 +47,7 @@ export function Box({ x, y, z = 0, w, d, h, paint = 'white' }) {
 }
 
 /** A building with rows of windows. Which ones are lit is fixed, so the picture never flickers. */
-export function Building({ x, y, w, d, h, paint = 'petrol', glow = '#ffd48e' }) {
+export function Building({ x, y, w, d, h, paint = 'slate', glow = '#ffd48e' }) {
   const rows = Math.max(1, Math.floor(h / 0.5));
   const windows = [];
   const across = (size) => Math.max(1, Math.floor(size / 0.42));
@@ -67,8 +67,8 @@ export function Hospital({ x, y, w = 1.5, d = 1.2, h = 1.5 }) {
   const middle = x + w / 2;
   return (
     <g>
-      <Building x={x} y={y} w={w} d={d} h={h} paint="white" glow="#8fd0d8" />
-      <Left x={middle - 0.3} y={y + d} w={0.6} z={h - 0.62} h={0.56} fill="#ef5350" />
+      <Building x={x} y={y} w={w} d={d} h={h} paint="white" glow="#9fb4ff" />
+      <Left x={middle - 0.3} y={y + d} w={0.6} z={h - 0.62} h={0.56} fill="#ff5a5f" />
       <Left x={middle - 0.07} y={y + d} w={0.14} z={h - 0.56} h={0.44} fill="#fff" />
       <Left x={middle - 0.22} y={y + d} w={0.44} z={h - 0.41} h={0.14} fill="#fff" />
     </g>
@@ -80,27 +80,27 @@ export function Tree({ x, y, s = 1 }) {
   return (
     <g transform={`translate(${cx} ${cy}) scale(${s})`}>
       <rect x="-1.5" y="-9" width="3" height="9" fill="#7a5a3c" />
-      <ellipse cy="-15" rx="9" ry="10" fill="#19b982" /><ellipse cx="-2.5" cy="-18" rx="5" ry="5.5" fill="#5fd9ae" />
+      <ellipse cy="-15" rx="9" ry="10" fill="#2bd992" /><ellipse cx="-2.5" cy="-18" rx="5" ry="5.5" fill="#7df0c0" />
     </g>
   );
 }
 
 function Wheels({ places, y }) {
-  return places.map((x) => <ellipse key={x} cx={at(x, y, 0.08)[0]} cy={at(x, y, 0.08)[1]} rx="3.6" ry="4.6" fill="#0a1d23" />);
+  return places.map((x) => <ellipse key={x} cx={at(x, y, 0.08)[0]} cy={at(x, y, 0.08)[1]} rx="3.6" ry="4.6" fill="#05070d" />);
 }
 
 /** Drives along x. Its position is where it is drawn, so CSS can move it from there. */
 export function Ambulance({ x, y, className, style }) {
   return (
     <g className={className} style={style}>
-      <Ground x={x - 0.05} y={y - 0.03} w={1.35} d={0.62} fill="#081a20" opacity="0.28" />
+      <Ground x={x - 0.05} y={y - 0.03} w={1.35} d={0.62} fill="#05070d" opacity="0.28" />
       <Box x={x} y={y} z={0.1} w={0.88} d={0.52} h={0.62} />
       <Box x={x + 0.88} y={y} z={0.1} w={0.34} d={0.52} h={0.4} />
       <Right x={x + 1.22} y={y + 0.06} d={0.4} z={0.28} h={0.17} fill="#2f6fb5" />
       <Left x={x + 0.94} y={y + 0.52} w={0.2} z={0.28} h={0.16} fill="#2f6fb5" />
-      <Left x={x} y={y + 0.52} w={1.22} z={0.2} h={0.08} fill="#ef5350" />
-      <Left x={x + 0.36} y={y + 0.52} w={0.1} z={0.36} h={0.28} fill="#ef5350" />
-      <Left x={x + 0.27} y={y + 0.52} w={0.28} z={0.45} h={0.1} fill="#ef5350" />
+      <Left x={x} y={y + 0.52} w={1.22} z={0.2} h={0.08} fill="#ff5a5f" />
+      <Left x={x + 0.36} y={y + 0.52} w={0.1} z={0.36} h={0.28} fill="#ff5a5f" />
+      <Left x={x + 0.27} y={y + 0.52} w={0.28} z={0.45} h={0.1} fill="#ff5a5f" />
       <Wheels places={[x + 0.24, x + 0.96]} y={y + 0.52} />
       <g className="beacon"><Box x={x + 0.66} y={y + 0.06} z={0.72} w={0.12} d={0.18} h={0.1} paint="red" /></g>
       <g className="beacon beacon-late"><Box x={x + 0.66} y={y + 0.28} z={0.72} w={0.12} d={0.18} h={0.1} paint="blue" /></g>
@@ -123,16 +123,16 @@ export function Signal({ x, y, className = 'light-red' }) {
   const [cx, cy] = at(x, y);
   return (
     <g className={`iso-signal ${className}`} transform={`translate(${cx} ${cy})`}>
-      <rect x="-1.5" y="-44" width="3" height="44" fill="#5f7d84" />
-      <rect x="-7" y="-72" width="14" height="32" rx="4" fill="#081a20" stroke="#5f7d84" />
+      <rect x="-1.5" y="-44" width="3" height="44" fill="#7583a6" />
+      <rect x="-7" y="-72" width="14" height="32" rx="4" fill="#05070d" stroke="#7583a6" />
       <circle cy="-63.5" r="4.6" fill="#ffffff1c" /><circle cy="-48.5" r="4.6" fill="#ffffff1c" />
-      <g className="lamp-red"><circle cy="-63.5" r="11" fill="#ef5350" opacity="0.3" /><circle cy="-63.5" r="4.6" fill="#ff6b67" /></g>
-      <g className="lamp-green"><circle cy="-48.5" r="11" fill="#19b982" opacity="0.35" /><circle cy="-48.5" r="4.6" fill="#3ff0b4" /></g>
+      <g className="lamp-red"><circle cy="-63.5" r="11" fill="#ff5a5f" opacity="0.3" /><circle cy="-63.5" r="4.6" fill="#ff6b67" /></g>
+      <g className="lamp-green"><circle cy="-48.5" r="11" fill="#2bd992" opacity="0.35" /><circle cy="-48.5" r="4.6" fill="#3ff0b4" /></g>
     </g>
   );
 }
 
-export function Pin({ x, y, z = 0, fill = '#ef5350', children }) {
+export function Pin({ x, y, z = 0, fill = '#ff5a5f', children }) {
   const [cx, cy] = at(x, y, z);
   return (
     <g transform={`translate(${cx} ${cy})`}>

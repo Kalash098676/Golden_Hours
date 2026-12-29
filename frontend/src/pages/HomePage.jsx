@@ -2,10 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import {
   COMPARISON, FAQ, FEATURES, FUTURE, PHOTOS, PILOT, PROBLEMS, SECTIONS, STEPS, TECHNOLOGY, USES,
 } from '../components/home/content.js';
-import { CASES } from '../components/home/cases.js';
 import { useReveal, wantsLessMotion } from '../components/home/hooks.js';
+import HeroMap from '../components/home/HeroMap.jsx';
 import Icon from '../components/home/Icon.jsx';
-import IsoCity from '../components/home/IsoCity.jsx';
 import PositionMap from '../components/home/PositionMap.jsx';
 import Results from '../components/home/Results.jsx';
 import ScenarioPlayer from '../components/home/ScenarioPlayer.jsx';
@@ -16,7 +15,6 @@ import placement from '../data/placement.json';
 import '../styles/home.css';
 
 const whole = Math.round;
-const both = CASES.at(-1);
 const { current, placementOnly } = placement.cases;
 const { recommendedLead } = cost.driving.waits;
 
@@ -55,20 +53,15 @@ export default function HomePage({ user, section }) {
 
       <main>
         <section className="hero">
+          <HeroMap />
           <div className="hero-text">
-            <h1>Every Second Matters. <span>Every Route Can Be Smarter.</span></h1>
-            <p className="hero-lead">An intelligent emergency-response simulation exploring how smarter ambulance positioning and coordinated traffic signals can help reduce emergency travel time.</p>
+            <h1>Every second matters. <span>Turn the city green.</span></h1>
+            <p className="hero-lead">Watch a simulated ambulance cross the real streets of Indiranagar while the lights open ahead of it.</p>
             <p className="hero-actions">
-              <a className="cta" {...jump('how')}>Explore How It Works</a>
-              <a className="cta cta-glass" href="#/demo">Experience Live Simulation</a>
+              <a className="cta" href="#/demo">Start the simulation</a>
+              <a className="cta cta-glass" {...jump('how')}>How it works</a>
             </p>
-            <p className="hero-note">A simulation on the real streets of Indiranagar, Bengaluru. It does not control real signals or ambulances.</p>
-          </div>
-          <div className="hero-picture">
-            <IsoCity />
-            <p className="float-card card-saved"><strong>{whole(both.saved)} s</strong>shorter average trip in our simulation</p>
-            <p className="float-card card-light"><i />Green {recommendedLead} s before arrival</p>
-            <p className="float-card card-spots"><strong>{placement.plannedSpots.length}</strong>planned waiting spots</p>
+            <p className="hero-note">A recorded simulation of one patient. It does not control real signals or ambulances.</p>
           </div>
         </section>
 

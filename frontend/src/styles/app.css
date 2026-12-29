@@ -1,12 +1,12 @@
 /* On the map, red, yellow and green are only for signals and severity. */
 :root {
-  --bg: #091a20;
-  --surface: #0f272f;
-  --raised: #17363f;
-  --line: #28474f;
-  --text: #eef4f3;
-  --muted: #a3b8bc;
-  --accent: #ffb547; /* controls */
+  --bg: #070a12;
+  --surface: #0d1220;
+  --raised: #1a2338;
+  --line: #2a3450;
+  --text: #eef2fa;
+  --muted: #a3b0c8;
+  --accent: #38f2a5; /* controls */
   --vehicle: #4cc9f0; /* ambulances and their routes */
   color-scheme: dark;
   --condensed: 'Barlow Condensed', 'Barlow', system-ui, sans-serif;
@@ -129,9 +129,9 @@ th:first-child { text-align: left; }
 .leaflet-container { font: inherit; font-size: 0.75rem; }
 .leaflet-popup-content { font-size: 0.875rem; }
 /* Inverting makes light tiles dark, and turning the hue halfway restores the colours.
-   The rest tints the map blue-green like the pages around it. */
-.leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.78) saturate(0.3) sepia(0.5) hue-rotate(150deg); }
-.leaflet-control-attribution.leaflet-control-attribution { background: rgb(9 26 32 / 0.85); color: var(--muted); }
+   The rest tints the map dark blue like the pages around it. */
+.leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.78) saturate(0.3) sepia(0.5) hue-rotate(190deg); }
+.leaflet-control-attribution.leaflet-control-attribution { background: rgb(8 11 20 / 0.85); color: var(--muted); }
 .leaflet-control-attribution a { color: var(--accent); }
 .leaflet-bar a.leaflet-control-zoom-in,
 .leaflet-bar a.leaflet-control-zoom-out { background: var(--surface); color: var(--text); border-color: var(--line); }
@@ -147,7 +147,7 @@ th:first-child { text-align: left; }
 .emergency-marker, .pin-marker { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; font-size: 0.8rem; font-weight: 700; }
 .emergency-marker { position: relative; background: var(--severity); color: #0a0c10; }
 .emergency-marker::after { content: ''; position: absolute; inset: 0; border: 2px solid var(--severity); border-radius: 50%; animation: pulse 1.6s ease-out infinite; }
-.pin-marker { border: 2px dashed var(--text); background: rgb(9 26 32 / 0.8); color: var(--text); }
+.pin-marker { border: 2px dashed var(--text); background: rgb(8 11 20 / 0.8); color: var(--text); }
 .compare-line { stroke: var(--text); stroke-width: 4; stroke-dasharray: 2 8; }
 @keyframes pulse { from { transform: scale(1); opacity: 0.9; } to { transform: scale(2.4); opacity: 0; } }
 /* Each colour also has its own shape: red square, yellow diamond, green circle. */
@@ -178,7 +178,7 @@ th:first-child { text-align: left; }
 .panel h3 { margin: 18px 0 8px; font-size: 0.9375rem; font-weight: 600; }
 
 .congestion-area { fill: var(--text); fill-opacity: 0.12; stroke: var(--text); stroke-width: 2; stroke-dasharray: 6 5; }
-.congestion-label { padding: 2px 4px; border-radius: 4px; background: rgb(9 26 32 / 0.85); color: var(--text); font-size: 0.75rem; font-weight: 700; text-align: center; white-space: nowrap; }
+.congestion-label { padding: 2px 4px; border-radius: 4px; background: rgb(8 11 20 / 0.85); color: var(--text); font-size: 0.75rem; font-weight: 700; text-align: center; white-space: nowrap; }
 .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
 .fields label { display: grid; gap: 4px; color: var(--muted); font-size: 0.8125rem; }
 .legend { list-style: none; margin-bottom: 10px; color: var(--muted); font-size: 0.8125rem; }
@@ -307,7 +307,7 @@ button.link { justify-self: start; min-height: 28px; padding: 0; border: 0; back
 button.link:hover { text-decoration: underline; }
 
 /* Things that float over the map */
-.map-hint, .notices li, .map-legend { border: 1px solid var(--line); border-radius: 8px; background: rgb(15 39 47 / 0.95); font-size: 0.875rem; }
+.map-hint, .notices li, .map-legend { border: 1px solid var(--line); border-radius: 8px; background: rgb(13 18 32 / 0.95); font-size: 0.875rem; }
 .map-hint { position: absolute; z-index: 900; top: 12px; left: 50%; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 130px); padding: 9px 14px; transform: translateX(-50%); }
 .map-hint button { min-height: 30px; }
 .notices { position: absolute; z-index: 900; top: 12px; right: 12px; display: grid; justify-items: end; gap: 6px; max-width: min(330px, calc(100% - 70px)); list-style: none; pointer-events: none; }

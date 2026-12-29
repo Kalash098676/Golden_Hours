@@ -31,7 +31,7 @@ export default function ScenarioPlayer() {
   const tabs = useRef(null);
   const trip = cases[chosen];
   // Grey would look like a road on the dark map.
-  const colour = chosen === 'current' ? '#dde9e8' : CASES.find(({ key }) => key === chosen).colour;
+  const colour = chosen === 'current' ? '#dfe5f3' : CASES.find(({ key }) => key === chosen).colour;
 
   /** Writes the state that the panel shows, but only when something in it has changed. */
   function report() {
@@ -46,7 +46,7 @@ export default function ScenarioPlayer() {
   const { canvas, redraw } = useCanvas(({ width, height, ratio }) => {
     const margin = Math.min(60, width * 0.12, height * 0.12);
     const project = projector(PLACES, { x: margin, y: margin, width: width - 2 * margin, height: height - 2 * margin });
-    return { project, roads: drawRoads(roads, { width, height, ratio, project, main: '#3f7380', small: '#1b434e' }) };
+    return { project, roads: drawRoads(roads, { width, height, ratio, project, main: '#3b4f86', small: '#1b2544' }) };
   }, (pen, { project }, passed) => {
     if (playing && time.current < trip.totalSeconds) {
       const speed = phaseAt(trip.phases, time.current) === 'ON_SCENE' ? ON_SCENE_SPEED : SPEED;
@@ -67,7 +67,7 @@ export default function ScenarioPlayer() {
     const layout = chosen === 'current' || chosen === 'corridorOnly' ? spots.current : spots.planned;
     const start = trip.track[0];
     const own = layout.reduce((best, spot) => (distance(spot, start) < distance(best, start) ? spot : best));
-    for (const spot of layout) if (spot !== own) vehicle(pen, project(spot), { fill: '#8fa9ae', cross: '#11323c', size: 0.7 });
+    for (const spot of layout) if (spot !== own) vehicle(pen, project(spot), { fill: '#8a97b5', cross: '#1b2544', size: 0.7 });
     for (const { position, changes } of trip.lights) light(pen, project(position), lightAt(changes, second));
     if (phase === 'TO_PATIENT' || phase === 'RED') ring(pen, project(patient.position), playing ? (clock.current % 1500) / 1500 : 0.4, COLOURS.red);
     badge(pen, project(patient.position), '!', { fill: COLOURS.red, stroke: COLOURS.white, ink: COLOURS.white });
