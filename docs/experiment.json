@@ -27,10 +27,10 @@
    "dayType": "weekend",
    "hour": 14,
    "normalSeconds": 588.9,
-   "corridorSeconds": 503.4,
-   "savedSeconds": 85.5,
+   "corridorSeconds": 502.1,
+   "savedSeconds": 86.8,
    "normalAtRed": 86.9,
-   "corridorAtRed": 1.4
+   "corridorAtRed": 0
   },
   {
    "seed": 2,

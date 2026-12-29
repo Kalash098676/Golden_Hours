@@ -68,9 +68,9 @@ vehicles, which also hold up the ambulance, and runs 400 patients with each sett
 | Lead time | Ambulance saves, with 95% interval | All other drivers together wait longer, with 95% interval |
 |---|---|---|
 | 5 s | 22.6 s (20.0 to 25.2) | 11.6 vehicle-seconds (3.8 to 19.4) |
-| **10 s (recommended)** | **25.0 s (22.2 to 27.8)** | **17.5 vehicle-seconds (9.0 to 26.0)** |
+| **10 s (recommended, used by the live map)** | **25.0 s (22.2 to 27.8)** | **17.5 vehicle-seconds (9.0 to 26.0)** |
 | 20 s | 25.2 s (22.4 to 28.1) | 36.9 vehicle-seconds (27.5 to 46.3) |
-| 30 s (used by the live map) | 25.2 s (22.4 to 28.1) | 89.0 vehicle-seconds (70.4 to 107.5) |
+| 30 s | 25.2 s (22.4 to 28.1) | 89.0 vehicle-seconds (70.4 to 107.5) |
 | 45 s | 25.2 s (22.4 to 28.1) | 206.6 vehicle-seconds (171.0 to 242.2) |
 
 **The rule for the recommendation** is the shortest lead time with at least 90% of the largest saving. It is

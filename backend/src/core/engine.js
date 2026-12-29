@@ -19,7 +19,7 @@ import { isCleared, queueAt, stepQueues } from './signals/queues.js';
 import { TICK_SECONDS, TICKS_PER_SECOND } from './time.js';
 import { DEFAULT_CLOCK, edgesInCircle, hourOfDay, moveClock, travelTimesNow } from './traffic/travelTimes.js';
 
-export const DEFAULT_CORRIDOR = { enabled: true, thresholdSeconds: 30 };
+export const DEFAULT_CORRIDOR = { enabled: true, thresholdSeconds: 10 };
 export const ON_SCENE_SECONDS = 180; // assumed time to treat and load the patient
 const REROUTE_CHECK_TICKS = 5 * TICKS_PER_SECOND;
 export const BED_STAY_SECONDS = 1800; // assumed; short, so that beds free up in a demo

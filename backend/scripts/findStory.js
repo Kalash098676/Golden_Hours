@@ -7,6 +7,7 @@
 
 import { writeFile } from 'node:fs/promises';
 import { chooseAmbulance } from '../src/core/dispatch.js';
+import { DEFAULT_CORRIDOR } from '../src/core/engine.js';
 import { createRng } from '../src/core/rng.js';
 import { astar } from '../src/core/routing/search.js';
 import { buildSeedData } from '../src/core/seedData.js';
@@ -19,7 +20,7 @@ const ATTEMPTS = 400;
 const JAM = { radiusMeters: 150, multiplier: 6, durationSeconds: 900 };
 const LONGEST_TRIP = 720;
 const GAP = 4; // seconds between two moments, so that each can be explained
-const LOOK_AHEAD = 30; // the corridor's default threshold
+const LOOK_AHEAD = DEFAULT_CORRIDOR.thresholdSeconds;
 const SECOND_CALLS = 400; // places and times to consider for the second patient
 
 const graph = await loadGraphWithPredictions();

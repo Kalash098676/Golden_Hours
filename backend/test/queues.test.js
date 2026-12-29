@@ -3,12 +3,12 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { axisTicks } from '../../frontend/src/components/charts/axis.js';
 import { compareWithBaseline, delayUntil, recommendLead, runRules } from '../src/core/costStudy.js';
-import { createEmergency, createWorld, tick } from '../src/core/engine.js';
+import { createEmergency, createWorld, DEFAULT_CORRIDOR, tick } from '../src/core/engine.js';
 import { createGraph } from '../src/core/routing/graph.js';
 import { carefulSeconds, CHECK_SECONDS } from '../src/core/signals/careful.js';
 import { DEFAULT_TIMINGS, stepSignal } from '../src/core/signals/controller.js';
 import { arrivalRate, createQueues, LANES, LEAVING_PER_LANE, PEAK_ARRIVALS, queueAt, stepQueues } from '../src/core/signals/queues.js';
-import { loadGraph } from '../src/loadGraph.js';
+import { loadGraph, readDataFile } from '../src/loadGraph.js';
 
 // A crossing: x is the signal, with 333 m of road (33 s) on each side.
 const at = { n: [0.003, 0], s: [-0.003, 0], e: [0, 0.003], w: [0, -0.003], x: [0, 0] };
@@ -165,4 +165,9 @@ test('the website shows the saved cost experiment', async () => {
   for (const { leads, recommendedLead } of Object.values(study.driving)) {
     assert.equal(recommendLead(leads.map(({ leadSeconds, saved }) => ({ leadSeconds, savedSeconds: saved.mean }))), recommendedLead);
   }
+});
+
+test('the live map uses the lead time that the experiment recommends', async () => {
+  const { driving } = await readDataFile('../../docs/cost.json');
+  assert.equal(DEFAULT_CORRIDOR.thresholdSeconds, driving.waits.recommendedLead);
 });
