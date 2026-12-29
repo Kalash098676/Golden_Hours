@@ -44,7 +44,7 @@ export default function ScenarioPlayer() {
   }
 
   const { canvas, redraw } = useCanvas(({ width, height, ratio }) => {
-    const margin = Math.min(60, width * 0.12);
+    const margin = Math.min(60, width * 0.12, height * 0.12);
     const project = projector(PLACES, { x: margin, y: margin, width: width - 2 * margin, height: height - 2 * margin });
     return { project, roads: drawRoads(roads, { width, height, ratio, project, main: '#3c5580', small: '#22365a' }) };
   }, (pen, { project }, passed) => {
