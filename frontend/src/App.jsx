@@ -45,7 +45,7 @@ export default function App() {
   const phoneCode = path.startsWith('phone/') ? path.slice('phone/'.length) : null;
 
   let title = 'Log in';
-  if (atHome) title = 'Ambulance corridor simulator';
+  if (atHome) title = 'Smarter ambulance response, simulated';
   else if (path === 'demo') title = 'Live demo';
   else if (phoneCode) title = 'Share location';
   else if (user) title = page.label;

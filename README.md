@@ -23,7 +23,7 @@ names come from OpenStreetMap. Ambulances, emergencies, traffic, signal
 timings, beds and hospital specialties are made up. Nothing here is evidence of
 real-world time savings.
 
-![Home page: the main result, and a recorded trip with normal signals and with green lights](docs/images/home.png)
+![Home page: an ambulance drives through a small city while the lights turn green](docs/images/home.png)
 
 ## Result: better waiting spots help more than green lights
 
@@ -119,7 +119,8 @@ normal signals, so there was nothing to save. The normal side waits at every red
 saving, and the extra waiting for other drivers is not counted.
 
 `npm run experiment` in `backend` repeats exactly these races without a database. It also
-saves the race closest to the average, which the home page replays.
+saves the race closest to the average, and the road shapes for the maps on the home page.
+`npm run record:scenarios` then records one typical patient in all four cases for the player on the home page.
 The data for each race is in [docs/experiment.json](docs/experiment.json).
 
 ## How this differs from existing systems
@@ -155,7 +156,7 @@ None of this exists yet. Steps 4 and 5 must work before the first real signal ch
 ## Features
 
 - Live demo without a login: the same engine runs in the visitor's browser
-- Public home page that replays a recorded race, with no login or server needed
+- Public home page that explains the idea and plays one recorded emergency in four scenarios, with no login or server needed
 - Live map over WebSockets, with the simulation running only on the server
 - Dijkstra and A* with a hand-written priority queue, compared side by side
 - Dispatch by road travel time, with a queue ordered by severity and waiting time
@@ -352,3 +353,7 @@ Map data © OpenStreetMap contributors, available under the
 ## License
 
 The code is under the [MIT License](LICENSE). The road data in `backend/data` comes from OpenStreetMap and stays under the ODbL.
+The three photos in `frontend/public/photos` are from Wikimedia Commons, cropped and resized, under CC BY-SA:
+[Trafic In Bangalore](https://commons.wikimedia.org/wiki/File:Trafic_In_Bangalore.jpg) by Diptiprakashpalai (3.0),
+[Vengalloor Junction](https://commons.wikimedia.org/wiki/File:Vengalloor_Junction,_Thodupuzha_DSC02638_05.jpg) by Ranjithsiji (4.0) and
+[Ambulance (2026) 04](https://commons.wikimedia.org/wiki/File:Ambulance_(2026)_04.jpg) by Gpkp (4.0).

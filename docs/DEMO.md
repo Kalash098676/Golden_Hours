@@ -20,8 +20,8 @@ own** and wait until the map has loaded. It needs no login. Press **Reset** just
 | 0:30 | **Planned** | "Same six ambulances, better spots. Read the table: more roads are under 2 minutes. We search backwards from many possible patients, add the best spot six times, then swap spots while it helps." |
 | 0:50 | **Dispatch**, then **Random emergency** until "Close the gap" appears. Click **Move** | "Now some ambulances are busy, and that leaves a gap. The system suggests one move, only if it shortens the average drive by at least 15 seconds. The dispatcher decides." |
 | 1:10 | Point at an ambulance with a patient and the lights ahead of it | "Lights turn green ahead of it, but always through yellow and all-red. An ambulance that only changes its waiting spot gets no green lights." |
-| 1:25 | Home page, four bars | "Same 400 patients, four times. Green lights save 23 seconds, waiting spots 57, both 76. These patients were not used to choose the spots." |
-| 1:40 | Scroll to "10 seconds of warning" and "How this differs" | "Bengaluru's system switches the signals. We are the layer that tests where to wait and which settings to use. Next step: watch a real GPS feed and only make suggestions." |
+| 1:25 | Home page, menu: **Results** | "Same 400 patients, four times. Green lights save 23 seconds, waiting spots 57, both 76. These patients were not used to choose the spots." |
+| 1:40 | Point at the "10 s" card. Then open "How this differs" further down | "Bengaluru's system switches the signals. We are the layer that tests where to wait and which settings to use. Next step: watch a real GPS feed and only make suggestions." |
 
 With 1 more minute, use **Play the story**: a cardiac call, a traffic jam, a reroute and two ambulances at one junction.
 

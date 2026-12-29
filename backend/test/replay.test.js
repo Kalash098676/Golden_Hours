@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { planRaces, runRace } from '../src/core/experiment.js';
-import { recordRace } from '../src/core/replay.js';
+import { planRaces, raceResults, runRace } from '../src/core/experiment.js';
+import { planPatients } from '../src/core/placementStudy.js';
+import { recordRace, roundPosition } from '../src/core/replay.js';
 import { buildSeedData } from '../src/core/seedData.js';
-import { loadGraph, readDataFile } from '../src/loadGraph.js';
+import { cityFromSeed } from '../src/core/story.js';
+import { loadGraph, loadGraphWithPredictions, readDataFile } from '../src/loadGraph.js';
 
 test('a recorded race matches the same race without recording', async () => {
   const graph = await loadGraph();
@@ -26,4 +29,22 @@ test('a recorded race matches the same race without recording', async () => {
     assert.ok(Math.abs(red - secondsAtRed) < 0.5, 'waiting time adds up');
     assert.ok(lights.length > 0);
   }
+});
+
+test('the four trips on the home page are still what the engine does', async () => {
+  const graph = await loadGraphWithPredictions();
+  const read = async (path) => JSON.parse(await readFile(new URL(`../../${path}`, import.meta.url)));
+  const [study, scenarios] = await Promise.all([read('docs/placement.json'), read('frontend/src/data/scenarios.json')]);
+  const city = cityFromSeed(buildSeedData(graph, (await readDataFile('hospitals.json')).hospitals, 42));
+  const { testing } = planPatients(graph, { planning: study.planningPatients, testing: study.testPatients, seed: study.seed });
+  const place = (nodeId) => roundPosition([graph.nodes.get(nodeId).lat, graph.nodes.get(nodeId).lon]).join();
+  const patient = testing.find(({ nodeId }) => place(nodeId) === scenarios.patient.position.join());
+
+  const run = (nodeIds) => raceResults(graph, {
+    ...patient, hospitals: city.hospitals, ambulances: city.ambulances.map((ambulance, i) => ({ ...ambulance, nodeId: nodeIds[i] })),
+  });
+  const now = run(city.ambulances.map(({ nodeId }) => nodeId));
+  const planned = run(study.plannedSpots.map(({ nodeId }) => nodeId));
+  const trips = { current: now.normal, corridorOnly: now.corridor, placementOnly: planned.normal, both: planned.corridor };
+  for (const [name, { totalSeconds }] of Object.entries(trips)) assert.equal(scenarios.cases[name].totalSeconds, totalSeconds, name);
 });

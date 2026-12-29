@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { FEATURES, PHOTOS, PROBLEMS, SECTIONS } from '../src/components/home/content.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url));
 
@@ -21,11 +22,29 @@ test('the preview picture has the size that the page promises', () => {
   assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630]);
 });
 
-test('every feature picture and every menu target exists', () => {
+test('every picture, menu target and link inside the page exists', () => {
   const page = read('src/pages/HomePage.jsx').toString();
-  const pictures = [...page.matchAll(/<Shot name="(\w+)"/g)].map(([, name]) => name);
-  assert.ok(pictures.length >= 6);
-  for (const name of pictures) assert.ok(read(`public/features/${name}.webp`).length > 0, name);
-  const targets = [...page.match(/const SECTIONS = (.*);/)[1].matchAll(/\['(\w+)'/g)].map(([, id]) => id);
+  for (const [name] of FEATURES) assert.ok(read(`public/features/${name}.webp`).length > 0, name);
+  for (const { photo, alt } of PROBLEMS) assert.ok(read(`public/photos/${photo}.webp`).length > 0 && alt.length > 20, photo);
+  const targets = [...SECTIONS.map(([id]) => id), ...[...page.matchAll(/jump\('(\w+)'\)/g)].map(([, id]) => id)];
   for (const id of targets) assert.ok(page.includes(`id="${id}"`), id);
+});
+
+test('every photo has an author and a licence', () => {
+  assert.equal(PHOTOS.length, PROBLEMS.length);
+  for (const [name, link, author, licence, licenceLink] of PHOTOS) {
+    assert.ok(name && author && licence.startsWith('CC BY-SA'));
+    assert.ok(link.startsWith('https://commons.wikimedia.org/') && licenceLink.startsWith('https://creativecommons.org/'));
+  }
+});
+
+test('the four recorded trips are typical for the experiment', () => {
+  const { cases } = JSON.parse(read('src/data/placement.json'));
+  const scenarios = JSON.parse(read('src/data/scenarios.json'));
+  for (const key of ['current', 'corridorOnly', 'placementOnly', 'both']) {
+    const trip = scenarios.cases[key];
+    assert.ok(Math.abs(trip.totalSeconds - cases[key].total.mean) < 10, key);
+    assert.equal(trip.phases.at(-1).to, trip.totalSeconds);
+    assert.ok(trip.lights.length > 0);
+  }
 });
