@@ -6,6 +6,7 @@ import { roadShapes } from './roadShapes.js';
 import { analyticsRoutes } from './routes/analytics.js';
 import { cityRoutes } from './routes/city.js';
 import { coverageRoutes } from './routes/coverage.js';
+import { driverRoutes } from './routes/driver.js';
 import { emergencyRoutes } from './routes/emergencies.js';
 import { fleetRoutes } from './routes/fleet.js';
 import { phoneAdminRoutes, phoneRoutes } from './routes/phones.js';
@@ -43,6 +44,7 @@ export function createApp(deps) {
   app.use('/api', authenticate(deps.tokens));
   app.use('/api/simulation', simulationRoutes(deps.runner));
   app.use('/api/emergencies', emergencyRoutes(deps));
+  app.use('/api/driver', driverRoutes(deps));
   app.use('/api/routes', routingRoutes(deps));
   app.use('/api/traffic', trafficRoutes({ ...deps, roads }));
   app.use('/api/coverage', coverageRoutes({ ...deps, roads }));

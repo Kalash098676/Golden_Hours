@@ -4,13 +4,13 @@
 
 export const FLOWS = [
   {
-    key: 'driver', name: 'Driver', summary: 'The driver page needs no buttons. It follows the simulated ambulance by itself.',
+    key: 'driver', name: 'Driver', summary: 'The driver confirms how the patient is. Everything else happens by itself.',
     boxes: [
       { kind: 'start', title: 'Log in on a phone', text: 'Then choose English, Hindi or Kannada.' },
       { kind: 'question', title: 'New job?', on: 'Yes', aside: ['No', 'Keep the page open. A new job appears by itself.'] },
-      { kind: 'step', title: 'See patient and route', text: 'How urgent it is, the way on the map and the time until arrival.' },
-      { kind: 'question', title: 'Traffic jam on the way?', on: 'No', aside: ['Yes', 'If another way is clearly faster, the route changes.'] },
-      { kind: 'step', title: 'Lights turn green', text: 'Signals ahead change in time. If one is still red, the page says so.' },
+      { kind: 'step', title: 'See patient and route', text: 'Lights ahead turn green, and the route avoids traffic jams.' },
+      { kind: 'question', title: 'As urgent as reported?', on: 'Yes', aside: ['No', 'Choose Critical, Serious or Normal. Critical needs a reason.'] },
+      { kind: 'step', title: 'Drive to the hospital', text: 'The page shows the way and the time until arrival.' },
       { kind: 'end', title: 'At the hospital', text: 'The job closes, and the ambulance is free for the next call.' },
     ],
     link: ['#/login', 'Log in as a driver'],

@@ -95,6 +95,7 @@ const ROUTES = [
   ['POST', '/traffic/congestion', ['admin']], ['DELETE', '/traffic/congestion/x', ['admin']],
   ['GET', '/races', STAFF], ['POST', '/races', STAFF], ['GET', '/races/x', STAFF],
   ['GET', '/phones', STAFF], ['POST', '/phones', STAFF], ['DELETE', '/phones', STAFF],
+  ['POST', '/driver/condition', ['driver']], ['POST', '/driver/found-patient', ['driver']],
   ['GET', '/analytics/summary', STAFF], ['GET', '/analytics/model', STAFF],
 ];
 

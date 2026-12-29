@@ -1,9 +1,8 @@
 import { Router } from 'express';
 import { allow } from '../auth.js';
 import { HttpError } from '../errors.js';
-import { invalidInput, requireEmergencyDetails, requireNodeNear, requireObject } from '../validate.js';
+import { invalidInput, requireEmergencyDetails, requireNodeNear, requireObject, requireRoomForEmergency } from '../validate.js';
 
-const MAX_UNFINISHED = 50;
 const STATUSES = ['WAITING', 'TO_PATIENT', 'ON_SCENE', 'TO_HOSPITAL', 'COMPLETED', 'INTERRUPTED'];
 
 export function emergencyRoutes({ graph, runner, emergencies }) {
@@ -14,9 +13,7 @@ export function emergencyRoutes({ graph, runner, emergencies }) {
     const body = requireObject(req.body, ['position', 'type', 'severity']);
     const { type, severity } = requireEmergencyDetails(body);
     const node = requireNodeNear(graph, body.position, 'position');
-    if (runner.getWorld().emergencies.length >= MAX_UNFINISHED) {
-      throw new HttpError(409, 'TOO_MANY', `At most ${MAX_UNFINISHED} emergencies can be open at once`);
-    }
+    requireRoomForEmergency(runner.getWorld());
     const emergency = runner.createEmergency({ id: emergencies.newId(), type, severity, nodeId: node.id });
     res.status(201).json(emergency);
   });

@@ -1,7 +1,9 @@
 // The driver page in three languages. Hospital names stay as they are.
 // The Hindi and Kannada texts still need a check by a native speaker.
 
-import { SEVERITIES, STATUSES, TYPES } from './labels.js';
+import { REASONS, SEVERITIES, STATUSES, TYPES } from './labels.js';
+
+export const CRITICAL_REASONS = Object.keys(REASONS);
 
 export const LANGUAGES = { en: 'English', hi: 'हिन्दी', kn: 'ಕನ್ನಡ' };
 
@@ -19,6 +21,18 @@ export const TEXTS = {
     waitingForBed: 'Waiting for a suitable hospital bed',
     types: TYPES,
     severities: SEVERITIES,
+    reasons: REASONS,
+    condition: 'Condition of the patient',
+    confirm: 'Is this right? Confirm it or choose another one.',
+    confirmed: 'Saved. You can still change it during the trip.',
+    whyCritical: 'Why is the patient critical?',
+    back: 'Back',
+    found: 'Found a patient on the way?',
+    foundButton: 'Start a trip for a patient',
+    kind: 'What happened?',
+    cancel: 'Cancel',
+    notSaved: 'Not saved.',
+    simulation: 'This is a simulation, not an emergency service. In a real emergency in India, call 112.',
     statuses: STATUSES,
   },
   hi: {
@@ -33,7 +47,22 @@ export const TEXTS = {
     noJob: 'अभी कोई काम नहीं है। नया काम यहाँ अपने आप दिखेगा।',
     waitingForBed: 'अस्पताल में सही बेड का इंतज़ार है',
     types: { accident: 'दुर्घटना', cardiac: 'दिल की समस्या', stroke: 'स्ट्रोक', maternity: 'प्रसव', other: 'अन्य' },
-    severities: { 1: 'अति गंभीर', 2: 'गंभीर', 3: 'मामूली' },
+    severities: { 1: 'अति गंभीर', 2: 'गंभीर', 3: 'सामान्य' },
+    reasons: {
+      unconscious: 'बेहोश', breathing: 'साँस लेने में दिक्कत', bleeding: 'बहुत खून बह रहा है', chest_pain: 'सीने में तेज़ दर्द',
+      stroke_signs: 'स्ट्रोक के लक्षण', getting_worse: 'हालत तेज़ी से बिगड़ रही है',
+    },
+    condition: 'मरीज़ की हालत',
+    confirm: 'क्या यह सही है? पुष्टि करें या दूसरा विकल्प चुनें।',
+    confirmed: 'सेव हो गया। यात्रा के दौरान इसे बदला जा सकता है।',
+    whyCritical: 'मरीज़ की हालत अति गंभीर क्यों है?',
+    back: 'वापस',
+    found: 'रास्ते में कोई मरीज़ मिला?',
+    foundButton: 'मरीज़ के लिए यात्रा शुरू करें',
+    kind: 'क्या हुआ?',
+    cancel: 'रद्द करें',
+    notSaved: 'सेव नहीं हुआ।',
+    simulation: 'यह एक सिमुलेशन है, आपातकालीन सेवा नहीं। भारत में असली आपात स्थिति में 112 पर कॉल करें।',
     statuses: {
       AVAILABLE: 'उपलब्ध', WAITING: 'एम्बुलेंस का इंतज़ार', TO_PATIENT: 'मरीज़ की ओर', ON_SCENE: 'मरीज़ के पास',
       TO_HOSPITAL: 'अस्पताल की ओर', COMPLETED: 'पूरा हुआ',
@@ -51,7 +80,22 @@ export const TEXTS = {
     noJob: 'ಈಗ ಯಾವುದೇ ಕೆಲಸವಿಲ್ಲ. ಹೊಸ ಕೆಲಸ ಇಲ್ಲಿ ತಾನಾಗಿಯೇ ಕಾಣಿಸುತ್ತದೆ.',
     waitingForBed: 'ಆಸ್ಪತ್ರೆಯಲ್ಲಿ ಸೂಕ್ತ ಹಾಸಿಗೆಗಾಗಿ ಕಾಯಲಾಗುತ್ತಿದೆ',
     types: { accident: 'ಅಪಘಾತ', cardiac: 'ಹೃದಯ ಸಮಸ್ಯೆ', stroke: 'ಪಾರ್ಶ್ವವಾಯು', maternity: 'ಹೆರಿಗೆ', other: 'ಇತರೆ' },
-    severities: { 1: 'ಅತಿ ಗಂಭೀರ', 2: 'ಗಂಭೀರ', 3: 'ಸಣ್ಣ' },
+    severities: { 1: 'ಅತಿ ಗಂಭೀರ', 2: 'ಗಂಭೀರ', 3: 'ಸಾಮಾನ್ಯ' },
+    reasons: {
+      unconscious: 'ಪ್ರಜ್ಞೆ ಇಲ್ಲ', breathing: 'ಉಸಿರಾಟದ ತೊಂದರೆ', bleeding: 'ತೀವ್ರ ರಕ್ತಸ್ರಾವ', chest_pain: 'ತೀವ್ರ ಎದೆ ನೋವು',
+      stroke_signs: 'ಪಾರ್ಶ್ವವಾಯುವಿನ ಲಕ್ಷಣಗಳು', getting_worse: 'ಸ್ಥಿತಿ ಬೇಗನೆ ಹದಗೆಡುತ್ತಿದೆ',
+    },
+    condition: 'ರೋಗಿಯ ಸ್ಥಿತಿ',
+    confirm: 'ಇದು ಸರಿಯೇ? ಖಚಿತಪಡಿಸಿ ಅಥವಾ ಬೇರೆಯದನ್ನು ಆರಿಸಿ.',
+    confirmed: 'ಉಳಿಸಲಾಗಿದೆ. ಪ್ರಯಾಣದ ಸಮಯದಲ್ಲಿ ಇದನ್ನು ಬದಲಾಯಿಸಬಹುದು.',
+    whyCritical: 'ರೋಗಿಯ ಸ್ಥಿತಿ ಅತಿ ಗಂಭೀರ ಏಕೆ?',
+    back: 'ಹಿಂದೆ',
+    found: 'ದಾರಿಯಲ್ಲಿ ರೋಗಿ ಸಿಕ್ಕಿದ್ದಾರೆಯೇ?',
+    foundButton: 'ರೋಗಿಗಾಗಿ ಪ್ರಯಾಣ ಪ್ರಾರಂಭಿಸಿ',
+    kind: 'ಏನಾಯಿತು?',
+    cancel: 'ರದ್ದುಮಾಡಿ',
+    notSaved: 'ಉಳಿಸಲಾಗಿಲ್ಲ.',
+    simulation: 'ಇದು ಸಿಮ್ಯುಲೇಶನ್, ತುರ್ತು ಸೇವೆಯಲ್ಲ. ಭಾರತದಲ್ಲಿ ನಿಜವಾದ ತುರ್ತು ಪರಿಸ್ಥಿತಿಯಲ್ಲಿ 112 ಗೆ ಕರೆ ಮಾಡಿ.',
     statuses: {
       AVAILABLE: 'ಲಭ್ಯವಿದೆ', WAITING: 'ಆಂಬುಲೆನ್ಸ್‌ಗಾಗಿ ಕಾಯುತ್ತಿದೆ', TO_PATIENT: 'ರೋಗಿಯ ಕಡೆಗೆ', ON_SCENE: 'ರೋಗಿಯ ಬಳಿ',
       TO_HOSPITAL: 'ಆಸ್ಪತ್ರೆಯ ಕಡೆಗೆ', COMPLETED: 'ಮುಗಿದಿದೆ',

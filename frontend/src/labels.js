@@ -8,7 +8,27 @@ export const TYPES = {
   other: 'Other',
 };
 
-export const SEVERITIES = { 1: 'Critical', 2: 'Serious', 3: 'Minor' };
+export const SEVERITIES = { 1: 'Critical', 2: 'Serious', 3: 'Normal' };
+
+/** Why a driver raised a patient to critical. */
+export const REASONS = {
+  unconscious: 'Unconscious',
+  breathing: 'Trouble breathing',
+  bleeding: 'Heavy bleeding',
+  chest_pain: 'Strong chest pain',
+  stroke_signs: 'Signs of a stroke',
+  getting_worse: 'Quickly getting worse',
+};
+
+/** The newest line of an emergency's severity log, in words. */
+export function describeAssessment({ from, to, reason, by }) {
+  const change = {
+    found: `Found on the way, ${SEVERITIES[to].toLowerCase()}`,
+    same: `${SEVERITIES[to]} confirmed`,
+    changed: `Changed from ${SEVERITIES[from]?.toLowerCase()} to ${SEVERITIES[to].toLowerCase()}`,
+  }[from === null ? 'found' : from === to ? 'same' : 'changed'];
+  return `${change} by ${by}${reason ? `: ${REASONS[reason].toLowerCase()}` : ''}`;
+}
 
 export const STATUSES = {
   AVAILABLE: 'Available',

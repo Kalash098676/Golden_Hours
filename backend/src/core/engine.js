@@ -6,7 +6,9 @@
 // gets no green lights, and a new call can still take it.
 // Emergency:  WAITING -> TO_PATIENT -> ON_SCENE -> TO_HOSPITAL -> COMPLETED
 
+import { severityEntry } from './condition.js';
 import { chooseAmbulance, chooseHospital, compareUrgency } from './dispatch.js';
+import { RuleError } from './errors.js';
 import { newAmbulance, newHospital, requireIdleAmbulance } from './fleet.js';
 import { advanceAlongRoute, departure, locateOnEdge } from './movement.js';
 import { getNode } from './routing/graph.js';
@@ -48,13 +50,9 @@ export function createWorld(graph, { ambulances, hospitals = [], signals = [], c
   };
 }
 
-/**
- * Adds an emergency between ticks. It works while paused too, because it does
- * not move time forward. The next tick sends an ambulance.
- */
-export function createEmergency(graph, world, { id, type, severity, nodeId }) {
+function newEmergency(graph, world, { id, type, severity, nodeId }) {
   const node = getNode(graph, nodeId, `Emergency ${id}`);
-  const emergency = {
+  return {
     id, type, severity, nodeId,
     position: [node.lat, node.lon],
     status: 'WAITING',
@@ -65,11 +63,48 @@ export function createEmergency(graph, world, { id, type, severity, nodeId }) {
     routes: [],
     secondsAtRed: 0,
     reroutes: [],
+    severityLog: [], // what the driver confirmed or changed, see condition.js
+    foundByDriver: false,
   };
+}
+
+/**
+ * Adds an emergency between ticks. It works while paused too, because it does
+ * not move time forward. The next tick sends an ambulance.
+ */
+export function createEmergency(graph, world, details) {
+  const emergency = newEmergency(graph, world, details);
   return {
     world: { ...world, emergencies: [...world.emergencies, emergency] },
     emergency,
     events: [{ type: 'EMERGENCY_UPDATED', emergency }],
+  };
+}
+
+/**
+ * A driver without a job meets a patient. The patient is placed at the next
+ * crossing the ambulance reaches, because it can only stop there.
+ */
+export function startFoundPatient(graph, world, { id, ambulanceId, type, severity, reason, by, at }) {
+  const old = world.ambulances.find((item) => item.id === ambulanceId);
+  if (!old) throw new RuleError('Your ambulance is out of service');
+  if (old.status !== 'AVAILABLE') throw new RuleError('You already have a job. Tell the dispatcher about this patient.');
+  const entry = severityEntry({ from: null, to: severity, reason, by, at, simTime: world.simTime });
+  const cost = travelTimesNow(graph, world);
+  const { nodeId } = departure(graph, old, cost);
+  const ambulance = { ...old, emergencyId: id };
+  const emergency = {
+    ...newEmergency(graph, world, { id, type, severity, nodeId }), ambulanceId, severityLog: [entry], foundByDriver: true,
+  };
+  recordTime(emergency, 'assigned', world.simTime);
+  startLeg(graph, ambulance, emergency, 'TO_PATIENT', nodeId, cost);
+  return {
+    world: {
+      ...world,
+      ambulances: world.ambulances.map((item) => (item === old ? ambulance : item)),
+      emergencies: [...world.emergencies, emergency],
+    },
+    events: [{ type: 'EMERGENCY_UPDATED', emergency }, { type: 'ROUTE_UPDATED', ambulance }],
   };
 }
 

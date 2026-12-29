@@ -37,6 +37,9 @@ export const getTrafficLevels = () => get('/traffic/levels');
 export const getCoverage = () => get('/coverage');
 export const repositionAmbulance = (id, nodeId) => request('POST', `/ambulances/${id}/reposition`, { nodeId });
 export const createEmergency = (emergency) => request('POST', '/emergencies', emergency);
+/** From the driver of the ambulance. The server takes the ambulance from the login. */
+export const setCondition = (change) => request('POST', '/driver/condition', change);
+export const startFoundPatient = (patient) => request('POST', '/driver/found-patient', patient);
 export const compareRoutes = (from, to) => request('POST', '/routes/compare', { from, to });
 
 export const updateSimulation = (changes) => request('PATCH', '/simulation', changes);

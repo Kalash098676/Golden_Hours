@@ -49,7 +49,7 @@ const STREET_STYLES = [
 const FIRST_NAMES = 6; // longest roads, named earlier than the others
 const FIRST_NAMES_ZOOM = 14;
 const ALL_NAMES_ZOOM = 15;
-const SEVERITY_MARKS = { 1: 'C', 2: 'S', 3: 'M' }; // letters, so colour is not the only sign
+const SEVERITY_MARKS = { 1: 'C', 2: 'S', 3: 'N' }; // letters, so colour is not the only sign
 
 const METERS_PER_DEGREE = 111_320; // of latitude
 
@@ -183,8 +183,10 @@ export function createCityMap(container, { onClick, onFollowEnd = () => {}, zoom
   function setEmergency({ id, position, severity, status }) {
     // Once the patient is on board, the marker has done its job.
     const visible = ['WAITING', 'TO_PATIENT', 'ON_SCENE'].includes(status);
-    if (visible && !emergencies.has(id)) {
-      const icon = labelIcon(`emergency-marker severity-${severity}`, SEVERITY_MARKS[severity], [26, 26]);
+    const icon = labelIcon(`emergency-marker severity-${severity}`, SEVERITY_MARKS[severity], [26, 26]);
+    if (visible && emergencies.has(id)) {
+      emergencies.get(id).setIcon(icon); // the driver may have changed the severity
+    } else if (visible) {
       const marker = L.marker(position, { icon, alt: 'Emergency', interactive: false, keyboard: false, zIndexOffset: 500 });
       emergencies.set(id, marker.addTo(map));
     } else if (!visible && emergencies.has(id)) {

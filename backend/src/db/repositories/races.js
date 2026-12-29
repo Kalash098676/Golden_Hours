@@ -21,6 +21,11 @@ export function createRaceRepository(db) {
   };
 }
 
+// A patient whom a driver finds has no call to wait for, so these trips would make the averages look too good.
+const averageSinceCall = (time) => (
+  { $avg: { $cond: ['$foundByDriver', null, { $subtract: [time, '$times.created'] }] } } // null is not counted
+);
+
 export function createAnalyticsRepository(db) {
   return {
     /** The database does the averaging, so we never load every trip into Node. */
@@ -33,8 +38,8 @@ export function createAnalyticsRepository(db) {
               $group: {
                 _id: null,
                 trips: { $sum: 1 },
-                averageResponseSeconds: { $avg: { $subtract: ['$times.atPatient', '$times.created'] } },
-                averageTotalSeconds: { $avg: { $subtract: ['$times.atHospital', '$times.created'] } },
+                averageResponseSeconds: averageSinceCall('$times.atPatient'),
+                averageTotalSeconds: averageSinceCall('$times.atHospital'),
               },
             }],
             perHospital: [

@@ -1,9 +1,39 @@
 import { useEffect, useRef, useState } from 'react';
+import { setCondition, startFoundPatient } from '../api/rest.js';
 import { openSocket } from '../api/socket.js';
+import ConditionButtons from '../components/ConditionButtons.jsx';
 import TripSteps from '../components/TripSteps.jsx';
 import { LANGUAGES, readLanguage, saveLanguage, TEXTS } from '../driverText.js';
 import { formatDuration } from '../labels.js';
 import { createCityMap } from '../map/cityMap.js';
+
+/** For a patient whom the driver meets without a call: what happened, and how urgent it is. */
+function FoundPatient({ text }) {
+  const [open, setOpen] = useState(false);
+  const [type, setType] = useState('accident');
+  if (!open) {
+    return (
+      <>
+        <p className="muted">{text.noJob}</p>
+        <h3>{text.found}</h3>
+        <button type="button" className="found-button" onClick={() => setOpen(true)}>{text.foundButton}</button>
+      </>
+    );
+  }
+  return (
+    <>
+      <label className="found-type">
+        {text.kind}
+        <select value={type} onChange={(event) => setType(event.target.value)}>
+          {Object.entries(text.types).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+        </select>
+      </label>
+      <h3>{text.condition}</h3>
+      <ConditionButtons text={text} onChoose={(severity, reason) => startFoundPatient({ type, severity, reason })} />
+      <button type="button" className="link" onClick={() => setOpen(false)}>{text.cancel}</button>
+    </>
+  );
+}
 
 /** The server sends drivers only their own data, so this page shows whatever arrives. */
 export default function DriverPage({ onConnection }) {
@@ -49,6 +79,9 @@ export default function DriverPage({ onConnection }) {
     };
   }, [onConnection]);
 
+  const withPatient = job?.status === 'ON_SCENE' || job?.status === 'TO_HOSPITAL';
+  const confirmed = job?.severityLog.length > 0;
+
   function follow(on) {
     setFollowing(on);
     cityMap.current.follow(on ? ambulance.id : null);
@@ -84,6 +117,7 @@ export default function DriverPage({ onConnection }) {
         <section>
           <h2>{text.currentJob}</h2>
           {job ? (
+            <>
             <ul className="cards">
               <li>
                 <span className="card-title">
@@ -94,10 +128,18 @@ export default function DriverPage({ onConnection }) {
                 <span className="muted">{job.hospitalName ?? text.waitingForBed}</span>
               </li>
             </ul>
-          ) : (
-            <p className="muted">{text.noJob}</p>
-          )}
+            {withPatient && (
+              <>
+                <h3>{text.condition}</h3>
+                <p role="status">{confirmed ? text.confirmed : text.confirm}</p>
+                <ConditionButtons key={job.id} text={text} current={job.severity} confirmed={confirmed}
+                  onChoose={(severity, reason) => setCondition({ emergencyId: job.id, severity, reason })} />
+              </>
+            )}
+            </>
+          ) : ambulance ? <FoundPatient text={text} /> : <p className="muted">{text.noJob}</p>}
         </section>
+        <section><p className="muted">{text.simulation}</p></section>
       </aside>
     </div>
   );

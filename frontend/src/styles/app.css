@@ -304,6 +304,18 @@ th:first-child { text-align: left; }
 .cards .steps li, .steps li { display: block; padding: 5px 0 0; border: 0; border-top: 3px solid var(--line); border-radius: 0; color: var(--muted); font-size: 0.8125rem; }
 .cards .steps li.done, .steps li.done { border-color: var(--accent); }
 .cards .steps li[aria-current], .steps li[aria-current] { border-color: var(--text); color: var(--text); font-weight: 600; }
+/* The driver's large buttons, easy to hit in a vehicle */
+.condition { margin: 10px 0; }
+.condition-choices { display: grid; gap: 10px; margin-top: 10px; }
+.condition-choices button { min-height: 60px; padding: 8px 14px; border: 2px solid var(--severity, var(--line)); border-radius: 10px; font-size: 1.125rem; font-weight: 600; text-align: left; }
+.condition-choices button::before { content: ''; display: inline-block; width: 14px; height: 14px; margin-right: 12px; border-radius: 50%; background: var(--severity); }
+.condition-choices .condition-back { min-height: 48px; font-size: 1rem; }
+.condition-choices .condition-back::before { display: none; }
+.panel .condition-choices button[aria-pressed='true'] { border-color: var(--severity); background: var(--severity); color: #0a0c10; }
+.condition-choices button[aria-pressed='true']::before { background: #0a0c10; }
+.found-button { width: 100%; min-height: 52px; margin-top: 8px; font-size: 1rem; }
+.found-type { display: grid; gap: 6px; }
+.found-type select { min-height: 48px; font-size: 1rem; }
 button.link { justify-self: start; min-height: 28px; padding: 0; border: 0; background: none; color: var(--accent); }
 button.link:hover { text-decoration: underline; }
 

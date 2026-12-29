@@ -168,6 +168,9 @@ None of this exists yet. Steps 4 and 5 must work before the first real signal ch
 - JWT login with three roles
 - A real phone on the live map, through an invitation link
 - Driver page in English, Hindi and Kannada
+- The driver confirms or changes the severity once with the patient. Critical needs a reason. Every change is saved with old and
+  new value, reason, username and time, and never with a patient's name
+- A driver without a job can start a trip for a patient found on the way
 
 ## Architecture
 
@@ -270,7 +273,7 @@ Select-String "^SEED_" .env
 |---|---|---|
 | `admin` | `SEED_ADMIN_PASSWORD=` | Everything below, plus ambulances, hospitals, signals, traffic and simulation speed |
 | `dispatcher` | `SEED_DISPATCHER_PASSWORD=` | Create emergencies, live map, races, analytics |
-| `driver1` to `driver6` | `SEED_DRIVER_PASSWORD=` | Only their own ambulance, route and current job |
+| `driver1` to `driver6` | `SEED_DRIVER_PASSWORD=` | Only their own ambulance, route and current job, including the patient's severity |
 
 The server checks the role on every REST route and filters every WebSocket
 message. Hiding buttons in the browser is only for convenience.
@@ -365,6 +368,7 @@ Password hashing uses `scrypt`, which is built into Node.
 - A token stays valid for up to 8 hours. Changing a user's role does not cancel it.
 - Failed logins are counted per visitor and username. On Render the visitor's address is read from `X-Forwarded-For`, from the right,
   and only past private and Cloudflare addresses, because the left part can be faked. An attacker with many addresses gets more tries.
+- Trips for patients found by a driver are left out of the average times, because nobody had to wait for the ambulance.
 - Analytics cover completed trips only, at any simulation speed.
 
 Map data © OpenStreetMap contributors, available under the

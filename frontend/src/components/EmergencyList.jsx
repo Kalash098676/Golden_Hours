@@ -1,5 +1,5 @@
 import TripSteps from './TripSteps.jsx';
-import { formatDuration, SEVERITIES, STATUSES, TYPES } from '../labels.js';
+import { describeAssessment, formatDuration, SEVERITIES, STATUSES, TYPES } from '../labels.js';
 
 export default function EmergencyList({ emergencies, finished, ambulances, onShow, onAdd, onAddRandom, disabled }) {
   const codeOf = (id) => ambulances.find((ambulance) => ambulance.id === id)?.code;
@@ -9,7 +9,7 @@ export default function EmergencyList({ emergencies, finished, ambulances, onSho
       <h2>Emergencies</h2>
       {emergencies.length === 0 && <p className="muted">None open. Click the map to add one, or start with a random one.</p>}
       <ul className="cards">
-        {emergencies.map(({ id, type, severity, status, ambulanceId, hospitalName, reroutes, position }) => (
+        {emergencies.map(({ id, type, severity, status, ambulanceId, hospitalName, reroutes, severityLog, position }) => (
           <li key={id}>
             <span className="card-title">
               <strong>{TYPES[type]}</strong>
@@ -19,6 +19,7 @@ export default function EmergencyList({ emergencies, finished, ambulances, onSho
             {ambulanceId && (
               <span className="muted">{codeOf(ambulanceId)}, {hospitalName ?? 'waiting for a suitable hospital bed'}</span>
             )}
+            {severityLog.length > 0 && <span className="muted">{describeAssessment(severityLog.at(-1))}</span>}
             {reroutes.length > 0 && (
               <span className="muted">
                 Rerouted {reroutes.length === 1 ? 'once' : `${reroutes.length} times`}, last change saved about{' '}

@@ -50,10 +50,21 @@ export function requireEmergencyDetails({ type, severity }) {
   if (typeof type !== 'string' || !Object.hasOwn(SPECIALTY_FOR_TYPE, type)) {
     throw invalidInput(`type must be one of ${Object.keys(SPECIALTY_FOR_TYPE).join(', ')}`);
   }
+  return { type, severity: requireSeverity(severity) };
+}
+
+export function requireSeverity(severity) {
   if (typeof severity !== 'number' || !Object.hasOwn(SEVERITIES, severity)) {
-    throw invalidInput('severity must be 1 (critical), 2 (serious) or 3 (minor)');
+    throw invalidInput('severity must be 1 (critical), 2 (serious) or 3 (normal)');
   }
-  return { type, severity };
+  return severity;
+}
+
+const MAX_UNFINISHED = 50;
+export function requireRoomForEmergency(world) {
+  if (world.emergencies.length >= MAX_UNFINISHED) {
+    throw new HttpError(409, 'TOO_MANY', `At most ${MAX_UNFINISHED} emergencies can be open at once`);
+  }
 }
 
 /** Turns a clicked [latitude, longitude] into the nearest road node. */

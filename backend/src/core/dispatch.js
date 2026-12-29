@@ -3,7 +3,7 @@
 import { departure } from './movement.js';
 import { secondsFrom, secondsTo } from './routing/search.js';
 
-export const SEVERITIES = { 1: 'critical', 2: 'serious', 3: 'minor' };
+export const SEVERITIES = { 1: 'critical', 2: 'serious', 3: 'normal' };
 
 /** Emergency type -> the hospital specialty it needs. */
 export const SPECIALTY_FOR_TYPE = {
