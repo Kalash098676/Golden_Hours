@@ -10,6 +10,13 @@ export const TYPES = {
 
 export const SEVERITIES = { 1: 'Critical', 2: 'Serious', 3: 'Normal' };
 
+/** What the signals do for each severity. The rule itself is in backend/src/core/signals/policy.js. */
+export const SIGNAL_POLICY = {
+  1: 'Lights turn green early',
+  2: 'A green light stays on, but no other green is cut short',
+  3: 'Signals follow their normal cycle',
+};
+
 /** Why a driver raised a patient to critical. */
 export const REASONS = {
   unconscious: 'Unconscious',
@@ -43,6 +50,7 @@ export const STATUSES = {
 export const DECISION_ACTIONS = {
   SWITCH: 'Signal switches to it safely',
   KEEP_GREEN: 'Signal stays green for it',
+  WAIT_NORMAL_GREEN: 'The other road keeps its normal green time first',
   WAIT_UNTIL_CLEAR: 'Waiting for the junction to clear',
 };
 

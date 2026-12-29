@@ -1,5 +1,5 @@
 import cost from '../data/cost.json';
-import { DECISION_ACTIONS, formatSimTime, SEVERITIES } from '../labels.js';
+import { DECISION_ACTIONS, formatSimTime, SEVERITIES, SIGNAL_POLICY } from '../labels.js';
 
 const THRESHOLDS = [10, 15, 30, 45, 60];
 const { recommendedLead } = cost.driving.waits;
@@ -23,10 +23,15 @@ export default function CorridorPanel({ sim, canAdmin, decisions, disabled: offl
           disabled={disabled}
           onChange={(event) => onChange({ corridorEnabled: event.target.checked })}
         />
-        Turn signals green for ambulances
+        Signals help ambulances with a patient
       </label>
+      <dl className="policy">
+        {Object.entries(SIGNAL_POLICY).map(([severity, text]) => (
+          <div key={severity}><dt className={`severity severity-${severity}`}>{SEVERITIES[severity]}</dt><dd>{text}</dd></div>
+        ))}
+      </dl>
       <label className="threshold">
-        Request green when arriving within
+        Signals react when it arrives within
         <select
           value={threshold}
           disabled={disabled}

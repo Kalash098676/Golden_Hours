@@ -82,7 +82,7 @@ export default function RacePage({ onConnection }) {
     <main className="page race-page">
       <div>
         <h2>Race</h2>
-        <p className="muted">The same emergency twice: once with normal signals, once with the green corridor.</p>
+        <p className="muted">The same emergency twice: once with normal signals, once with the green corridor. Critical patients get the full corridor, serious ones only a longer green, and normal ones no help.</p>
       </div>
       <form className="race-form" onSubmit={submit}>
         <label>Type

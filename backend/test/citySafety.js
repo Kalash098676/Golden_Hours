@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { addCongestion, createEmergency, createWorld, tick, updateCorridor } from '../src/core/engine.js';
 import { createRng } from '../src/core/rng.js';
 import { buildSeedData } from '../src/core/seedData.js';
+import { MIN_GREEN_SECONDS } from '../src/core/signals/controller.js';
 import { junctionOccupiedBy } from '../src/core/signals/corridor.js';
 import { loadGraph, readDataFile } from '../src/loadGraph.js';
 
@@ -46,6 +47,13 @@ export function stressTest({ randomSeed, corridorEnabled }) {
       const allowed = { GREEN: ['GREEN', 'YELLOW'], YELLOW: ['YELLOW', 'ALL_RED'], ALL_RED: ['ALL_RED', 'GREEN'] };
       assert.ok(allowed[old.state].includes(signal.state), `${old.state} -> ${signal.state}`);
       if (signal.phase !== old.phase) assert.equal(old.state, 'ALL_RED');
+      if (old.state === 'GREEN' && signal.state === 'YELLOW') {
+        const seconds = (old.ticks + 1) / 10;
+        assert.ok(seconds >= MIN_GREEN_SECONDS, `green for only ${seconds} s`);
+        if (seconds >= old.timings.green[old.phase]) return;
+        const { emergencyId } = before.ambulances.find(({ id }) => id === signal.corridorFor) ?? {};
+        assert.equal(before.emergencies.find(({ id }) => id === emergencyId)?.severity, 1, 'a green was cut short without a critical patient');
+      }
     });
 
     const signalOf = new Map(world.signals.map((s) => [s.junctionId, s]));

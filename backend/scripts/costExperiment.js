@@ -10,6 +10,7 @@ import { ON_SCENE_SECONDS } from '../src/core/engine.js';
 import { planPatients } from '../src/core/placementStudy.js';
 import { buildSeedData } from '../src/core/seedData.js';
 import { CHECK_SECONDS, PAST_QUEUE_MPS, VEHICLE_LENGTH_M } from '../src/core/signals/careful.js';
+import { priorityFor } from '../src/core/signals/policy.js';
 import { LANES, LEAVING_PER_LANE, PEAK_ARRIVALS } from '../src/core/signals/queues.js';
 import { cityFromSeed } from '../src/core/story.js';
 import { loadGraphWithPredictions, readDataFile } from '../src/loadGraph.js';
@@ -40,13 +41,40 @@ else {
 }
 
 /** @returns {Promise<(leadSeconds: number|null, careful: boolean) => object[]>} the trips of one rule */
-async function run({ leads, spots = currentSpots, trafficFactor = 1, patients = testing.length }) {
+async function run({ leads, ...options }) {
   const rules = [null, ...leads].flatMap((leadSeconds) => Object.values(DRIVING).map((careful) => ({ leadSeconds, careful })));
+  const tripsOf = await runAll(rules, options);
+  return (leadSeconds, careful) => tripsOf(rules.findIndex((rule) => rule.leadSeconds === leadSeconds && rule.careful === careful));
+}
+
+/** @returns {Promise<(index: number) => object[]>} the trips of the rule at this position */
+async function runAll(rules, { spots = currentSpots, trafficFactor = 1, patients = testing.length } = {}) {
   const byPatient = await runOnAllCores(import.meta.url, { rules, spots, trafficFactor, patients });
-  return (leadSeconds, careful) => {
-    const index = rules.findIndex((rule) => rule.leadSeconds === leadSeconds && rule.careful === careful);
-    return byPatient.map((trips) => trips[index]);
-  };
+  return (index) => byPatient.map((trips) => trips[index]);
+}
+
+/**
+ * Every severity with a full corridor and with the policy of the live map. The
+ * same patients are used three times, so only the rule differs.
+ */
+async function comparePriorities(leadSeconds) {
+  const both = Object.values(DRIVING).map((careful) => ({ careful }));
+  const rules = both.flatMap(({ careful }) => [
+    { careful, leadSeconds: null },
+    ...[1, 2, 3].flatMap((severity) => [true, false].map((sameForAll) => ({ careful, leadSeconds, severity, sameForAll }))),
+  ]);
+  const tripsOf = await runAll(rules);
+  return forBoth((careful) => {
+    const find = (check) => tripsOf(rules.findIndex((rule) => rule.careful === careful && check(rule)));
+    const normal = find((rule) => rule.leadSeconds === null);
+    const result = (severity, sameForAll) => {
+      const trips = find((rule) => rule.severity === severity && rule.sameForAll === sameForAll);
+      return { totalSeconds: averageOf(trips, 'totalSeconds'), redsPassed: averageOf(trips, 'redsPassed'), ...compareWithBaseline(normal, trips) };
+    };
+    return [1, 2, 3].map((severity) => ({
+      severity, priority: priorityFor(severity, { enabled: true }), fullCorridor: result(severity, true), policy: result(severity, false),
+    }));
+  });
 }
 
 /** Every lead time against normal signals, for one way of driving. */
@@ -79,6 +107,8 @@ async function main() {
     )));
   });
 
+  const bySeverity = { leadSeconds: best, ...await comparePriorities(best) };
+
   const otherTraffic = [];
   for (const trafficFactor of TRAFFIC_FACTORS) {
     const trips = await run({ leads: LEADS, trafficFactor, patients: FACTOR_PATIENTS });
@@ -96,6 +126,7 @@ async function main() {
     },
     driving,
     withSpots: { leadSeconds: best, ...withSpots },
+    bySeverity,
     otherTraffic,
   };
   const text = `${JSON.stringify(study, null, 1)}\n`;
@@ -107,6 +138,12 @@ async function main() {
     for (const name of Object.keys(DRIVING)) {
       const { normal, leads, recommendedLead } = part[name];
       console.log(`${title}, ambulance ${name}: normal ${normal.totalSeconds} s, ${normal.redsPassed} reds passed, recommended ${recommendedLead} s\n${leads.map(line).join('\n')}`);
+    }
+  }
+  for (const name of Object.keys(DRIVING)) {
+    for (const { severity, priority, fullCorridor, policy } of bySeverity[name]) {
+      const show = ({ saved, extraDelay }) => `saved ${saved.mean} (${saved.confidence95}), others +${extraDelay.mean} (${extraDelay.confidence95})`;
+      console.log(`Severity ${severity}, ambulance ${name}\n  full corridor: ${show(fullCorridor)}\n  ${priority}: ${show(policy)}`);
     }
   }
   console.log(JSON.stringify(study.withSpots, null, 1).replace(/\n {3,}/g, ' '));

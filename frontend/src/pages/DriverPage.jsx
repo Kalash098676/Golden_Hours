@@ -128,6 +128,13 @@ export default function DriverPage({ onConnection }) {
                 <span className="muted">{job.hospitalName ?? text.waitingForBed}</span>
               </li>
             </ul>
+            {ambulance?.priority && (
+              <div className={`priority priority-${ambulance.priority}`}>
+                <h3>{text.signals}: {text.priorities[ambulance.priority][0]}</h3>
+                <p>{text.priorities[ambulance.priority][1]}</p>
+                <p role="status">{text.signalNow[ambulance.signalNow]}</p>
+              </div>
+            )}
             {withPatient && (
               <>
                 <h3>{text.condition}</h3>

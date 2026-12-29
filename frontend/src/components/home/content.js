@@ -27,7 +27,7 @@ export const STEPS = [
   ['identify', 'Find free ambulances', 'The system looks up which ambulances are free, and where each one is right now.'],
   ['choose', 'Choose the best one', 'It picks the ambulance that can arrive first by road. That is not always the closest one on the map.'],
   ['route', 'Plan the route', 'It works out the quickest way on real streets, with one-way rules and the expected traffic.'],
-  ['corridor', 'Open a green corridor', 'Lights on the route turn green shortly before the ambulance arrives, always through yellow first.'],
+  ['corridor', 'Open a green corridor', 'For a critical patient, lights turn green shortly before the ambulance arrives, always through yellow first.'],
   ['drive', 'Drive to the hospital', 'The ambulance reaches the patient, then drives to a hospital that has a free bed and fits the case.'],
   ['measure', 'Measure the result', 'Every second is recorded, so the same call can be compared with and without our ideas.'],
 ];
@@ -85,7 +85,7 @@ export const PILOT = [
 export const FAQ = [
   ['What is GoldenHour?', 'A computer simulation of ambulances in a real part of Bengaluru. It tests two ideas for reaching patients sooner: letting ambulances wait in better places, and turning traffic lights green for them. The name comes from the “golden hour”, the first hour after a serious injury, when fast treatment can matter most.'],
   ['Why is ambulance positioning important?', 'An ambulance that starts close to the patient has less road to drive. In our simulation, better waiting spots saved more time than green lights did.'],
-  ['What is a green corridor?', 'A row of traffic lights that turn green one after another, just before the ambulance reaches them, so that it does not have to stop.'],
+  ['What is a green corridor?', 'A row of traffic lights that turn green one after another, just before the ambulance reaches them, so that it does not have to stop. In our simulation only critical patients get this. For serious patients a green light just stays on longer, and other patients get no help from signals.'],
   ['How does the system select an ambulance?', 'It compares how long each free ambulance would need by road and sends the one that arrives first. If more patients are waiting than ambulances are free, the most urgent patients go first.'],
   ['How does route calculation work?', 'The map is stored as crossings joined by streets. Each street has an expected driving time, which depends on its length, its type and the traffic at that hour. The computer then looks for the chain of streets with the smallest total time.'],
   ['What is Dijkstra’s algorithm?', 'A method for finding the quickest way. It explores outwards from the start in all directions, always continuing from the place it can reach soonest, until it arrives at the goal.'],

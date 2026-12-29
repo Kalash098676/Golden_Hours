@@ -17,23 +17,24 @@ export const ENOUGH_SHARE = 0.9;
 /**
  * Everyone is measured until the same moment, otherwise a longer trip would
  * also count more ordinary waiting.
- * @param {{ leadSeconds: number|null, careful: boolean }[]} rules  leadSeconds null = normal signals
+ * @param {{ leadSeconds: number|null, careful: boolean, severity?: number, sameForAll?: boolean }[]} rules
+ *   leadSeconds null = normal signals; severity replaces the patient's own; sameForAll = full corridor for everyone
  * @returns {{ totalSeconds: number, responseSeconds: number, redsPassed: number, delaySeconds: number }[]}
  *   delaySeconds: waiting of all other vehicles together
  */
 export function runRules(graph, input, rules, { trafficFactor = 1, recoverySeconds = RECOVERY_SECONDS } = {}) {
   let queues;
   const trips = [];
-  for (const { leadSeconds, careful } of rules) {
+  for (const { leadSeconds, careful, severity = input.severity, sameForAll = false } of rules) {
     // Careful driving only matters at a stop. Without one, the trip is the same.
-    const same = trips.find((trip) => careful && trip.leadSeconds === leadSeconds && trip.done.secondsAtRed === 0);
+    const same = trips.find((trip) => careful && trip.leadSeconds === leadSeconds && trip.severity === severity && trip.sameForAll === sameForAll && trip.done.secondsAtRed === 0);
     if (same) {
       trips.push(same);
       continue;
     }
-    const start = tripWorld(graph, input, { enabled: leadSeconds !== null, thresholdSeconds: leadSeconds ?? 0 });
+    const start = tripWorld(graph, { ...input, severity }, { enabled: leadSeconds !== null, thresholdSeconds: leadSeconds ?? 0, sameForAll });
     queues ??= createQueues(graph, start, trafficFactor);
-    trips.push({ leadSeconds, ...runTrip(graph, { ...start, queues, carefulAtRed: careful }) });
+    trips.push({ leadSeconds, severity, sameForAll, ...runTrip(graph, { ...start, queues, carefulAtRed: careful }) });
   }
   const end = Math.max(...trips.map(({ world }) => world.tick)) + recoverySeconds * TICKS_PER_SECOND;
   const delays = new Map([...new Set(trips)].map((trip) => [trip, delayUntil(graph, trip.world, end)]));

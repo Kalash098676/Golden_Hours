@@ -304,6 +304,23 @@ th:first-child { text-align: left; }
 .cards .steps li, .steps li { display: block; padding: 5px 0 0; border: 0; border-top: 3px solid var(--line); border-radius: 0; color: var(--muted); font-size: 0.8125rem; }
 .cards .steps li.done, .steps li.done { border-color: var(--accent); }
 .cards .steps li[aria-current], .steps li[aria-current] { border-color: var(--text); color: var(--text); font-weight: 600; }
+/* A column of text in a table of numbers */
+table .words.words { text-align: left; }
+
+/* What signals do for each severity */
+.policy { display: grid; gap: 6px; margin: 10px 0; font-size: 0.875rem; }
+.policy div { display: grid; grid-template-columns: 84px 1fr; gap: 8px; }
+.policy dt { align-self: start; }
+.policy dd { margin: 0; color: var(--muted); }
+
+/* Which signal priority the driver has now. Its line is solid, dashed or grey, so colour is not the only sign. */
+.priority { margin: 12px 0; padding: 10px 14px; border-left: 4px solid var(--line); background: var(--raised); }
+.priority p { margin-top: 4px; }
+.priority p:empty { display: none; }
+.priority [role='status'] { color: var(--accent); font-weight: 600; }
+.priority-FULL { border-left-color: var(--accent); }
+.priority-LIMITED { border-left: 4px dashed var(--accent); }
+
 /* The driver's large buttons, easy to hit in a vehicle */
 .condition { margin: 10px 0; }
 .condition-choices { display: grid; gap: 10px; margin-top: 10px; }

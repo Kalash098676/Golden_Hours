@@ -29,19 +29,21 @@ export function createSignal(junctionId, { timings = DEFAULT_TIMINGS, offset = 0
 /**
  * Moves one signal forward by one tick.
  * @param {number|null} wantedPhase  phase an ambulance needs, or null for the normal cycle
+ * @param {boolean} mayCutShort      false: the ambulance can only keep a green on, never end another one early
  * @param {boolean} occupied         an ambulance is inside the junction
  */
-export function stepSignal(signal, { wantedPhase = null, occupied = false } = {}) {
+export function stepSignal(signal, { wantedPhase = null, mayCutShort = true, occupied = false } = {}) {
   const { timings, phase, state } = signal;
   const ticks = signal.ticks + 1;
   const lasted = (seconds) => ticks >= seconds * TICKS_PER_SECOND;
   const stay = { ...signal, ticks };
+  const early = wantedPhase !== null && mayCutShort;
   const change = (changes) => ({ ...signal, ticks: 0, ...changes });
 
   switch (state) {
     case 'GREEN': {
       if (occupied || wantedPhase === phase) return stay;
-      const greenSeconds = wantedPhase === null ? timings.green[phase] : MIN_GREEN_SECONDS;
+      const greenSeconds = early ? MIN_GREEN_SECONDS : timings.green[phase];
       return lasted(greenSeconds) ? change({ state: 'YELLOW' }) : stay;
     }
     case 'YELLOW':
@@ -49,7 +51,7 @@ export function stepSignal(signal, { wantedPhase = null, occupied = false } = {}
     case 'ALL_RED': {
       if (occupied || !lasted(timings.allRed)) return stay;
       // Everything is red here, so it is safe to choose any phase next.
-      return change({ state: 'GREEN', phase: wantedPhase ?? (phase + 1) % PHASE_COUNT });
+      return change({ state: 'GREEN', phase: early ? wantedPhase : (phase + 1) % PHASE_COUNT });
     }
     default:
       throw new Error(`Unknown signal state ${state}`);

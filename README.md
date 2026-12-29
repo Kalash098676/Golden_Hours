@@ -78,6 +78,20 @@ a close call: 5 s reaches 89.7%. 10 seconds
 fits the signals: a light needs at most 5 s of minimum green, 3 s of yellow and 2 s of all-red to switch.
 A real city would need more, because GPS positions and arrival times are not exact.
 
+**Signals help by severity.** One rule in `backend/src/core/signals/policy.js` decides this for the live map, the races and the demo.
+Every change still goes through yellow, all-red and the minimum green. The same 400 patients, 10 s of lead time:
+
+| Severity | What signals do | Ambulance saves, with 95% interval | All other drivers together wait longer, with 95% interval |
+|---|---|---|---|
+| Critical | Lights turn green early (full corridor) | 25.0 s (22.2 to 27.8) | 17.5 vehicle-seconds (9.0 to 26.0) |
+| Serious | A green light stays on. No other green is cut short | 11.0 s (9.0 to 12.9) | 6.8 vehicle-seconds (4.1 to 9.6) |
+| Normal | Nothing | 0.0 s (0.0 to 0.0) | 0.0 vehicle-seconds (0.0 to 0.0) |
+
+A full corridor for everyone would give every row the numbers of the first one. For serious patients the rule keeps 11.0 of
+25.0 seconds. Against careful drivers it keeps 2.1 of 7.1 seconds, so it helps little there. These signals have only two directions, so once the
+other road has had its normal green, the ambulance's road is next anyway. In practice, "limited" therefore means a longer green.
+The other tables on this page are for critical patients.
+
 **Against careful drivers the corridor saves much less.** Real ambulances often slow down and pass red lights
 instead of waiting. Against that baseline a 10 s corridor saves 7.1 s (6.4 to 7.8), not 25.0 s. Its other
 benefit is that ambulances no longer pass red lights: 1.2 per trip before, none after.
@@ -98,7 +112,7 @@ drive carefully. Together with a 10 s corridor it is 78.5 s and 60.5 s.
 With 10% more traffic the recommendation stays 10 s. With half the traffic, 5 s is already enough if ambulances wait
 at red. Those two checks use 100 patients each. The live map, the races and the other two experiments do not include queues.
 
-`npm run experiment:cost` in `backend` repeats it in about 3 minutes. All numbers are in [docs/cost.json](docs/cost.json).
+`npm run experiment:cost` in `backend` repeats it in about 6 minutes. All numbers are in [docs/cost.json](docs/cost.json).
 
 ## Result: green lights alone, in 100 races
 
@@ -168,6 +182,7 @@ None of this exists yet. Steps 4 and 5 must work before the first real signal ch
 - JWT login with three roles
 - A real phone on the live map, through an invitation link
 - Driver page in English, Hindi and Kannada
+- Signals help by severity, and the driver sees which priority is active and why
 - The driver confirms or changes the severity once with the patient. Critical needs a reason. Every change is saved with old and
   new value, reason, username and time, and never with a patient's name
 - A driver without a job can start a trip for a patient found on the way
@@ -204,7 +219,7 @@ ambulances at the planned waiting spots. The result card compares three measured
 signals, corridor only, corridor with planned spots) and shows the average of the 400 test patients below them.
 
 The story is arranged. `npm run find:story` in `backend` takes the first match where every situation really happens and the
-planned spots help the critical patient. This patient gains far more than average, mostly because the ambulance from
+planned spots help the critical patient. This patient gains more than average, mostly because the ambulance from
 the planned spot misses the jam. The card says so.
 
 **The map** is drawn from the project's own road data, so it needs no map service, account or key. The live map

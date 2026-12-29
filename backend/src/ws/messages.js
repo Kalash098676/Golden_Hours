@@ -2,7 +2,18 @@
 
 import { secondsRemaining } from '../core/movement.js';
 import { pathGeometry } from '../core/routing/graph.js';
+import { priorityFor } from '../core/signals/policy.js';
 import { secondsOfDay, travelTimesNow } from '../core/traffic/travelTimes.js';
+
+/** What the signals do for an ambulance with a patient, and if a light helps it or makes it wait right now. */
+function signalHelp(world, { id, emergencyId }) {
+  const emergency = emergencyId && world.emergencies.find((item) => item.id === emergencyId);
+  if (!emergency) return { priority: null, signalNow: null };
+  let signalNow = null;
+  if (world.signals.some(({ corridorFor }) => corridorFor === id)) signalNow = 'HELPS';
+  else if (world.signals.some(({ conflictKey }) => conflictKey?.endsWith(`>${id}`))) signalNow = 'OTHER_FIRST';
+  return { priority: priorityFor(emergency.severity, world.corridor) ?? 'OFF', signalNow };
+}
 
 const round = (value, digits) => Number(value.toFixed(digits));
 
@@ -23,6 +34,7 @@ export function stateMessage(graph, world, settings) {
         position: ambulance.position.map((value) => round(value, 6)), // about 10 cm
         speedKmh: ambulance.speedKmh,
         atRed: ambulance.atRed,
+        ...signalHelp(world, ambulance),
         etaSeconds: ambulance.route && Math.ceil(secondsRemaining(graph, ambulance.route, cost)),
       })),
       // Short on purpose, as this is sent 5 times a second:

@@ -17,6 +17,7 @@ import { astar } from './routing/search.js';
 import { createSignal, isGreenFor, stepSignal } from './signals/controller.js';
 import { carefulSeconds } from './signals/careful.js';
 import { junctionOccupiedBy, junctionsAhead, resolveRequests } from './signals/corridor.js';
+import { FULL, NONE, priorityFor } from './signals/policy.js';
 import { isCleared, queueAt, stepQueues } from './signals/queues.js';
 import { TICK_SECONDS, TICKS_PER_SECOND } from './time.js';
 import { DEFAULT_CLOCK, edgesInCircle, hourOfDay, moveClock, travelTimesNow } from './traffic/travelTimes.js';
@@ -30,7 +31,7 @@ export const BED_STAY_SECONDS = 1800; // assumed; short, so that beds free up in
  * @param {object[]} setup.ambulances  { id, code, nodeId }
  * @param {object[]} setup.hospitals   { id, name, nodeId, specialties, totalBeds, freeBeds }
  * @param {object[]} setup.signals     { junctionId, timings, offset }
- * @param {object} setup.corridor      { enabled, thresholdSeconds }
+ * @param {object} setup.corridor      { enabled, thresholdSeconds, sameForAll? }, see signals/policy.js
  */
 export function createWorld(graph, { ambulances, hospitals = [], signals = [], corridor = DEFAULT_CORRIDOR }) {
   const signalSettings = new Map(signals.map((signal) => [signal.junctionId, signal]));
@@ -223,12 +224,13 @@ function updateSignals(graph, world, signals, changed, cost) {
   return signals.map((signal) => {
     const isOccupied = occupied.has(signal.junctionId);
     const wanted = requests.get(signal.junctionId);
-    if (!wanted) return { ...stepSignal(signal, { occupied: isOccupied }), corridorFor: null, conflictKey: null };
+    // An ambulance without priority never comes first, unless nobody here has any.
+    if (!wanted?.some(({ priority }) => priority !== NONE)) return { ...stepSignal(signal, { occupied: isOccupied }), corridorFor: null, conflictKey: null };
 
     const { winner, loser, reason } = resolveRequests(wanted);
     const conflictKey = loser && `${winner.ambulanceId}>${loser.ambulanceId}`;
     if (loser && conflictKey !== signal.conflictKey) {
-      let action = 'SWITCH';
+      let action = winner.priority === FULL ? 'SWITCH' : 'WAIT_NORMAL_GREEN';
       if (isGreenFor(signal, winner.phase)) action = 'KEEP_GREEN';
       else if (isOccupied) action = 'WAIT_UNTIL_CLEAR';
       changed.decisions.push({
@@ -239,9 +241,12 @@ function updateSignals(graph, world, signals, changed, cost) {
         winner, loser, reason, action,
       });
     }
+    const mayCutShort = winner.priority === FULL;
+    const next = stepSignal(signal, { wantedPhase: winner.phase, mayCutShort, occupied: isOccupied });
     return {
-      ...stepSignal(signal, { wantedPhase: winner.phase, occupied: isOccupied }),
-      corridorFor: winner.ambulanceId,
+      ...next,
+      // With limited priority, a red light follows its normal cycle, so it is not held for anyone.
+      corridorFor: mayCutShort || isGreenFor(next, winner.phase) ? winner.ambulanceId : null,
       conflictKey,
     };
   });
@@ -260,6 +265,7 @@ function collectRequests(graph, world, cost) {
         phase: ahead.phase,
         etaSeconds: ahead.etaSeconds,
         severity,
+        priority: priorityFor(severity, world.corridor),
         patientOnBoard: ambulance.status === 'TO_HOSPITAL',
       };
       requests.set(ahead.junctionId, [...(requests.get(ahead.junctionId) ?? []), request]);

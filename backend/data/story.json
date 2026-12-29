@@ -16,7 +16,7 @@
     "id": "story-1",
     "type": "cardiac",
     "severity": 1,
-    "nodeId": "4202330456"
+    "nodeId": "1842455533"
    }
   },
   {
@@ -24,8 +24,8 @@
    "congestion": {
     "id": "story-jam",
     "position": [
-     12.97386,
-     77.64175
+     12.97341,
+     77.64362
     ],
     "radiusMeters": 150,
     "multiplier": 6,
@@ -33,12 +33,12 @@
    }
   },
   {
-   "at": 282,
+   "at": 198,
    "emergency": {
     "id": "story-2",
     "type": "accident",
-    "severity": 3,
-    "nodeId": "421264365"
+    "severity": 2,
+    "nodeId": "448305148"
    }
   }
  ]

@@ -35,7 +35,7 @@ export default function StoryResult({ result, onAgain, onExplore }) {
       <Times caption="This critical patient, measured in your browser" seconds={times(FIRST)} />
       <Times caption={`Average of ${testPatients} simulated patients`} seconds={ROWS.map(({ average }) => average.total.mean)} />
       <p className="muted">
-        This story was arranged: every situation happens once, and the planned spots help this patient, far more than average.
+        This story was arranged: every situation happens once, and the planned spots help this patient more than average.
         Most of the gain here comes from the jam: from the planned spot, the ambulance did not drive through it.
         In the test, {savedComparedWithCurrent.both.total.slower} of {testPatients} patients got a slower trip with both ideas.
         The second patient of the story needed {times(SECOND).map(formatDuration).join(', then ')}. All trips are simulated.
