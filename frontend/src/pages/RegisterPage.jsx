@@ -26,7 +26,7 @@ function RegisterForm() {
       specialties: values.getAll('specialties'),
       totalBeds: Number(values.get('totalBeds')),
       ambulances: values.getAll('start').map(placeOf),
-      driverPassword: values.get('driverPassword'),
+      password: values.get('password'),
     }));
     setSending(false);
     if (answer) window.location.hash = `#/register/${answer.code}`;
@@ -59,12 +59,12 @@ function RegisterForm() {
             {count > 1 && <button type="button" onClick={() => setCount(count - 1)}>Remove the last one</button>}
           </div>
 
-          <h2>Driver login</h2>
+          <h2>Your login</h2>
           <label>
-            Choose one password for all your drivers
-            <input name="driverPassword" type="password" minLength="8" maxLength="200" autoComplete="new-password" aria-describedby="password-help" required />
+            Choose a password for the hospital account
+            <input name="password" type="password" minLength="8" maxLength="200" autoComplete="new-password" aria-describedby="password-help" required />
           </label>
-          <p id="password-help" className="muted">At least 8 characters. Do not use a password that you have anywhere else. The usernames appear after approval.</p>
+          <p id="password-help" className="muted">At least 8 characters. Do not use a password that you have anywhere else. Your username appears after approval. Then you add your drivers, and each one gets an own password.</p>
           <button type="submit" className="primary" disabled={sending}>{sending ? 'Sending…' : 'Send for approval'}</button>
         </form>
       )}
@@ -87,7 +87,7 @@ function RegistrationStatus({ code }) {
       </>
     );
   }
-  const { status, name, ambulanceCount, drivers } = registration;
+  const { status, name, ambulanceCount, username } = registration;
   return (
     <>
       {status === 'PENDING' && (
@@ -102,11 +102,9 @@ function RegistrationStatus({ code }) {
       {status === 'APPROVED' && (
         <>
           <h1>{name} is approved</h1>
-          <p>It is part of the simulation now. Drivers log in with these usernames and the password you chose.</p>
-          <table>
-            <thead><tr><th scope="col">Ambulance</th><th scope="col">Username</th></tr></thead>
-            <tbody>{drivers.map(({ code: ambulance, username }) => <tr key={ambulance}><td>{ambulance}</td><td><strong>{username}</strong></td></tr>)}</tbody>
-          </table>
+          <p>It is part of the simulation now. Log in with this username and the password you chose.</p>
+          <p className="big-name">{username}</p>
+          <p>Then add a driver for each ambulance. An ambulance gets calls after its driver has gone on duty.</p>
           <a href="#/login">Go to the login</a>
         </>
       )}

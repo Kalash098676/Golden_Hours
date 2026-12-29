@@ -2,6 +2,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
+import { createSessions } from './auth/sessions.js';
 import { createTokens } from './auth/tokens.js';
 import { readConfig } from './config.js';
 import { createWorld } from './core/engine.js';
@@ -59,7 +60,7 @@ async function main() {
   const congestionEvents = createCongestionRepository(db, runId);
   const congestionRecorder = createRecorder({ save: (congestion) => congestionEvents.save(congestion) });
   const world = createWorld(graph, {
-    ambulances: fleet.map(({ id, code, homeNodeId, duty, mode }) => ({ id, code, nodeId: homeNodeId, duty, mode })),
+    ambulances: fleet.map(({ id, code, homeNodeId, hospitalId, duty, mode }) => ({ id, code, nodeId: homeNodeId, hospitalId, duty, mode })),
     hospitals: hospitalList,
     signals: signalList,
   });
@@ -120,12 +121,15 @@ async function main() {
   });
 
   const phones = createPhones({ onChange: (list) => hub?.broadcast({ type: 'phones.updated', payload: { phones: list } }) });
-  const tokens = createTokens(config.jwtSecret);
+  const users = createUserRepository(db);
+  const sessions = createSessions({
+    tokens: createTokens(config.jwtSecret), versions: await users.tokenVersions(), onEnd: (id) => hub?.endSession(id),
+  });
   const app = createApp({
     graph,
-    tokens,
+    sessions,
     behindProxy: config.behindProxy,
-    users: createUserRepository(db),
+    users,
     registrations,
     races,
     raceRunner,
@@ -171,7 +175,7 @@ async function main() {
     hub = createHub({
       server,
       allowedOrigins: config.allowedOrigins,
-      verifyToken: tokens.verify,
+      verifyToken: sessions.verify,
       getSnapshot,
       getRaceMessages,
     });

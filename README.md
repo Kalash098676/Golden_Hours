@@ -179,7 +179,8 @@ None of this exists yet. Steps 4 and 5 must work before the first real signal ch
 - Predicted traffic, congestion added by an admin, and rerouting
 - Race view: the same trip with normal signals and with the corridor
 - Analytics drawn with plain SVG
-- JWT login with three roles
+- JWT login with four roles: admin, dispatcher, hospital and driver
+- Hospital accounts with a dashboard, driver logins and demo plans (no payment)
 - A real phone on the live map, through an invitation link
 - Driver page in English, Hindi and Kannada
 - Drivers confirm their ambulance, set a location and go on duty before they get calls. A phone's GPS can move the ambulance
@@ -263,12 +264,28 @@ Anyone can open **Register your hospital** (`#/register`) and send a hospital wi
 
 1. The request waits. Nothing changes in the simulation yet. The hospital gets a private address that shows the answer.
 2. An admin approves or rejects it under **Manage > Requests**.
-3. After approval, the hospital and its ambulances join the live simulation, and each ambulance gets a driver login.
-   An ambulance gets its first call after its driver has gone on duty.
+3. After approval, the hospital and its ambulances join the live simulation. The private address shows the hospital's username.
+4. The hospital logs in and adds its drivers. An ambulance gets its first call after its driver has gone on duty.
 
-The hospital chooses the driver password itself. Only a salted hash is stored, and it leaves the request once an admin decides.
+The hospital chooses its own password. Only a salted hash is stored, and it leaves the request once an admin decides.
 The private address is also stored only as a hash. At most 20 requests can wait, and at most 20 can be sent per hour.
 Places must be in Indiranagar. The planned waiting spots stay at six, because they were calculated for six ambulances.
+
+### What a hospital account can do
+
+- **See only its own data:** free beds, its ambulances and drivers with their duty, patients on the way to it with type, severity and
+  arrival time, and its severity log. The server builds this list in `backend/src/http/hospitalView.js`. If another hospital's
+  ambulance brings a patient, its code and driver are not shown.
+- **Manage drivers:** each driver gets an own random password. It is shown once and saved only as a hash. Disabling a driver or
+  resetting a password ends open logins at once. The simulator finishes the trip of a disabled driver, and then the ambulance waits for another driver.
+- **Choose a demo plan. No payment, nothing is sold.** A plan only limits how many ambulances the hospital can add. An expired
+  plan blocks new ambulances, but never a trip or a login.
+
+| Demo plan | Ambulances | Days |
+|---|---|---|
+| Trial, for new hospitals | 5 | 14 |
+| Basic | 8 | 30 |
+| Pro | 12 | 30 |
 
 ## Setup
 
@@ -305,6 +322,7 @@ Select-String "^SEED_" .env
 |---|---|---|
 | `admin` | `SEED_ADMIN_PASSWORD=` | Everything below, plus ambulances, hospitals, signals, traffic and simulation speed |
 | `dispatcher` | `SEED_DISPATCHER_PASSWORD=` | Create emergencies, live map, races, analytics |
+| `hospital1` and so on | Chosen in the registration form | Only its own ambulances, drivers, incoming patients, severity log and plan |
 | `driver1` to `driver6` | `SEED_DRIVER_PASSWORD=` | Only their own ambulance, route and current job, including the patient's severity |
 
 The server checks the role on every REST route and filters every WebSocket
@@ -399,7 +417,8 @@ Password hashing uses `scrypt`, which is built into Node.
 - With GPS, a light near a waiting ambulance can stay green for a long time, because the phone does not say if the crew is about to drive.
 - A phone must keep its page open with the screen on. GPS inside a building can be wrong by many metres.
 - The Hindi and Kannada texts have not been checked by a native speaker yet.
-- A token stays valid for up to 8 hours. Changing a user's role does not cancel it.
+- A token stays valid for up to 8 hours. Disabling a driver or resetting a password cancels it, but changing a role in the database does not.
+- A hospital that forgets its password cannot reset it itself. The six drivers from `npm run seed` still share one password.
 - Failed logins are counted per visitor and username. On Render the visitor's address is read from `X-Forwarded-For`, from the right,
   and only past private and Cloudflare addresses, because the left part can be faked. An attacker with many addresses gets more tries.
 - Trips for patients found by a driver are left out of the average times, because nobody had to wait for the ambulance.

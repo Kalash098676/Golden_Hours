@@ -109,7 +109,7 @@ export default function AdminPage({ onRequests }) {
 
   const requestList = (
     <section>
-      <p className="muted">Hospitals that filled in the public registration page. Approving adds the hospital, its ambulances and a login for each driver.</p>
+      <p className="muted">Hospitals that filled in the public registration page. Approving adds the hospital, its ambulances and a login for the hospital, which then adds its own drivers.</p>
       {requests.length === 0 ? <p>No requests are waiting. Share the address of the <a href="#/register">registration page</a> with a hospital.</p> : (
         <ul className="rows">
           {requests.map(({ id, hospital: { name, specialties, totalBeds }, ambulances: asked }) => (

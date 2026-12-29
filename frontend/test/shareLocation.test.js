@@ -91,6 +91,7 @@ test('without any location the page is told at once', () => {
 test('the checklist is complete only on duty with a location', () => {
   const steps = (duty, location, sharing = false) => Object.values(setupSteps({ duty, location }, sharing));
   assert.deepEqual(steps('SIMULATED', 'DEMO'), [false, false, false]);
+  assert.deepEqual(steps('NEW', null), [false, false, false], 'a new ambulance has to be confirmed too');
   assert.deepEqual(steps('OFF', null), [true, false, false]);
   assert.deepEqual(steps('OFF', 'DEMO'), [true, true, false]);
   assert.deepEqual(steps('ON', 'DEMO'), [true, true, true]);

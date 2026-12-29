@@ -30,6 +30,19 @@ export function createEmergencyRepository(db) {
       return documents.map(toPublic);
     },
 
+    /** Trips to a hospital or by its ambulances on which a driver set the severity. Newest first. */
+    async listAssessed({ hospitalId, ambulanceIds, since, limit }) {
+      const documents = await collection
+        .find(
+          { $or: [{ hospitalId }, { ambulanceId: { $in: ambulanceIds } }], createdAt: { $gte: since }, 'severityLog.0': { $exists: true } },
+          { projection: { type: 1, ambulanceId: 1, severityLog: 1 } },
+        )
+        .sort({ createdAt: -1 })
+        .limit(limit)
+        .toArray();
+      return documents.map(toPublic);
+    },
+
     async findById(id) {
       const document = await collection.findOne({ _id: new ObjectId(id) });
       return document && toPublic(document);

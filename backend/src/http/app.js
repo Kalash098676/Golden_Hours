@@ -1,4 +1,5 @@
 import express from 'express';
+import { createSessions } from '../auth/sessions.js';
 import { authenticate, authRoutes } from './auth.js';
 import { allowOrigins } from './cors.js';
 import { errorHandler, notFound } from './errors.js';
@@ -9,6 +10,7 @@ import { coverageRoutes } from './routes/coverage.js';
 import { driverRoutes } from './routes/driver.js';
 import { emergencyRoutes } from './routes/emergencies.js';
 import { fleetRoutes } from './routes/fleet.js';
+import { hospitalRoutes } from './routes/hospital.js';
 import { phoneAdminRoutes, phoneRoutes } from './routes/phones.js';
 import { raceRoutes } from './routes/races.js';
 import { registrationAdminRoutes, registrationRoutes } from './routes/registrations.js';
@@ -19,11 +21,12 @@ import { trafficRoutes } from './routes/traffic.js';
 
 /**
  * Builds the Express app. Everything it needs is passed in, so it is easy to test.
- * @param {object} deps  graph, runner, raceRunner, phones, tokens, recordCongestion, pingDb, allowedOrigins
+ * @param {object} allDeps  graph, runner, raceRunner, phones, tokens or sessions, recordCongestion, pingDb, allowedOrigins
  *   and the repositories: users, registrations, ambulances, hospitals, signals, decisions,
  *   emergencies, races, analytics
  */
-export function createApp(deps) {
+export function createApp(allDeps) {
+  const deps = { ...allDeps, sessions: allDeps.sessions ?? createSessions({ tokens: allDeps.tokens }) };
   const roads = roadShapes(deps.graph);
   const app = express();
   app.disable('x-powered-by');
@@ -41,10 +44,11 @@ export function createApp(deps) {
   app.use('/api/registrations', registrationRoutes(deps));
 
   // Every route below needs a valid token. Each one then checks the role.
-  app.use('/api', authenticate(deps.tokens));
+  app.use('/api', authenticate(deps.sessions));
   app.use('/api/simulation', simulationRoutes(deps.runner));
   app.use('/api/emergencies', emergencyRoutes(deps));
   app.use('/api/driver', driverRoutes(deps));
+  app.use('/api/hospital', hospitalRoutes(deps));
   app.use('/api/routes', routingRoutes(deps));
   app.use('/api/traffic', trafficRoutes({ ...deps, roads }));
   app.use('/api/coverage', coverageRoutes({ ...deps, roads }));

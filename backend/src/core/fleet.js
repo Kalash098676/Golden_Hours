@@ -5,12 +5,14 @@ import { RuleError } from './errors.js';
 import { getNode } from './routing/graph.js';
 
 /** Without a driver the simulator runs an ambulance, see duty.js. */
-export function newAmbulance(graph, { id, code, nodeId, duty = 'SIMULATED', mode = duty === 'SIMULATED' ? 'DEMO' : null, fresh = false }) {
+export function newAmbulance(graph, {
+  id, code, nodeId, hospitalId = null, duty = 'SIMULATED', mode = duty === 'SIMULATED' ? 'DEMO' : null, fresh = false,
+}) {
   const node = getNode(graph, nodeId, `Ambulance ${code}`);
   return {
     id, code, status: 'AVAILABLE', emergencyId: null, nodeId, route: null,
     position: [node.lat, node.lon], heading: 0, speedKmh: 0, atRed: false,
-    duty, mode, fresh,
+    hospitalId, duty, mode, fresh,
   };
 }
 

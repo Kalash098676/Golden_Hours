@@ -18,6 +18,7 @@ const PAGES = [
   { path: 'race', label: 'Race', roles: ['admin', 'dispatcher'], Page: lazy(() => import('./pages/RacePage.jsx')) },
   { path: 'analytics', label: 'Analytics', roles: ['admin', 'dispatcher'], Page: lazy(() => import('./pages/AnalyticsPage.jsx')) },
   { path: 'manage', label: 'Manage', roles: ['admin'], Page: lazy(() => import('./pages/AdminPage.jsx')) },
+  { path: 'hospital', label: 'Our hospital', roles: ['hospital'], Page: lazy(() => import('./pages/HospitalPage.jsx')) },
   { path: 'job', label: 'My job', roles: ['driver'], Page: lazy(() => import('./pages/DriverPage.jsx')) },
 ];
 

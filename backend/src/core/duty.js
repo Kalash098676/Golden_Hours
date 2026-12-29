@@ -1,6 +1,7 @@
 // Who may be sent to a patient, and who moves the ambulance.
 //
 // duty:  SIMULATED  no driver has taken it over, so the simulator runs it
+//        NEW        waits for a driver who confirms it
 //        OFF        a driver has it, but is not on duty (or is still setting up)
 //        ON         a driver is on duty
 // mode:  DEMO       the simulator moves the ambulance on the map
@@ -15,7 +16,9 @@ export const isLost = ({ mode, fresh }) => mode === 'GPS' && !fresh;
 
 /** The one rule for who can get a call. */
 export const canDispatch = (ambulance) =>
-  ambulance.status === 'AVAILABLE' && ambulance.duty !== 'OFF' && ambulance.mode !== null && !isLost(ambulance);
+  ambulance.status === 'AVAILABLE' && !['NEW', 'OFF'].includes(ambulance.duty) && ambulance.mode !== null && !isLost(ambulance);
+
+const isUnconfirmed = (duty) => duty === 'SIMULATED' || duty === 'NEW';
 
 function change(world, id, makeChanges) {
   const old = world.ambulances.find((item) => item.id === id);
@@ -31,12 +34,12 @@ const requireNoTrip = ({ status }) => {
   if (status !== 'AVAILABLE') throw new RuleError('Finish the current trip first');
 };
 const requireConfirmed = ({ duty }) => {
-  if (duty === 'SIMULATED') throw new RuleError('Confirm your ambulance first');
+  if (isUnconfirmed(duty)) throw new RuleError('Confirm your ambulance first');
 };
 
 /** The driver takes the ambulance over. It gets no calls until the driver is on duty. */
 export const confirmAmbulance = (world, id) => change(world, id, (old) => {
-  if (old.duty !== 'SIMULATED') return {};
+  if (!isUnconfirmed(old.duty)) return {};
   requireNoTrip(old);
   return { duty: 'OFF', mode: null };
 });
@@ -66,6 +69,11 @@ export const startGps = (graph, world, id, position) => change(world, id, (old) 
 
 /** The phone is silent: no new calls and no help from signals until it is back. A trip goes on. */
 export const loseLocation = (world, id) => change(world, id, ({ mode }) => (mode === 'GPS' ? { fresh: false } : {}));
+
+/** Its driver may not drive any more. The simulator finishes a trip, and then the ambulance waits for another driver. */
+export const releaseAmbulance = (world, id) => change(world, id, ({ status }) => (
+  { duty: 'NEW', mode: status === 'AVAILABLE' ? null : 'DEMO', fresh: false }
+));
 
 export const setDuty = (world, id, onDuty) => change(world, id, (old) => {
   requireConfirmed(old);

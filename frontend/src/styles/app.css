@@ -412,3 +412,24 @@ button.link:hover { text-decoration: underline; }
 .phone-page ul { display: grid; gap: 6px; padding-left: 1.2em; }
 .phone-page .toggle { margin: 0; }
 .phone-page button { min-height: 48px; }
+
+/* The page of a hospital */
+.page .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.facts > div { padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.facts dt { color: var(--muted); font-size: 0.875rem; }
+.facts dd { font: 600 2.1rem/1.15 var(--condensed); font-variant-numeric: tabular-nums; }
+.facts dd span { color: var(--muted); font-size: 1.1rem; font-weight: 400; }
+.text-table th, .text-table td { padding: 10px 16px 10px 0; text-align: left; vertical-align: top; }
+.rows.two > li { grid-template-columns: minmax(0, 1fr) auto; }
+.rows .disabled { color: var(--muted); }
+.new-password { display: grid; gap: 8px; justify-items: start; margin-bottom: 14px; padding: 14px 16px; border: 2px solid var(--accent); border-radius: 10px; }
+.password, .big-name { font: 600 1.6rem/1.2 ui-monospace, Consolas, monospace; user-select: all; overflow-wrap: anywhere; }
+.tag { margin-left: 8px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); font-size: 0.8125rem; font-weight: 400; }
+.plans { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 12px 0; }
+.plans li { display: grid; gap: 6px; align-content: start; justify-items: start; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; }
+.plans .chosen { border-color: var(--accent); }
+@media (max-width: 760px) {
+  .plans { grid-template-columns: minmax(0, 1fr); }
+  .page .facts { gap: 8px; }
+  .facts > div { padding: 10px; }
+}

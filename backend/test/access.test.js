@@ -79,8 +79,8 @@ const request = (method, path, token, body) => fetch(`http://${base}/api${path}`
 
 const STAFF = ['admin', 'dispatcher'];
 const ROUTES = [
-  ['GET', '/auth/me', ['admin', 'dispatcher', 'driver']],
-  ['GET', '/network', ['admin', 'dispatcher', 'driver']],
+  ['GET', '/auth/me', ['admin', 'dispatcher', 'driver', 'hospital']],
+  ['GET', '/network', ['admin', 'dispatcher', 'driver', 'hospital']],
   ['GET', '/ambulances', STAFF], ['POST', '/ambulances', ['admin']],
   ['PATCH', `/ambulances/${ID}`, ['admin']], ['DELETE', `/ambulances/${ID}`, ['admin']],
   ['POST', `/ambulances/${ID}/reposition`, STAFF], ['GET', '/coverage', STAFF],
@@ -96,6 +96,11 @@ const ROUTES = [
   ['GET', '/races', STAFF], ['POST', '/races', STAFF], ['GET', '/races/x', STAFF],
   ['GET', '/phones', STAFF], ['POST', '/phones', STAFF], ['DELETE', '/phones', STAFF],
   ['POST', '/driver/condition', ['driver']], ['POST', '/driver/found-patient', ['driver']],
+  ['GET', '/driver/ambulance', ['driver']], ['POST', '/driver/confirm', ['driver']], ['POST', '/driver/location', ['driver']],
+  ['POST', '/driver/location/stop', ['driver']], ['POST', '/driver/duty', ['driver']],
+  ['GET', '/hospital', ['hospital']], ['GET', '/hospital/account', ['hospital']], ['POST', '/hospital/plan', ['hospital']],
+  ['POST', '/hospital/ambulances', ['hospital']], ['POST', '/hospital/drivers', ['hospital']],
+  ['PATCH', `/hospital/drivers/${ID}`, ['hospital']], ['POST', `/hospital/drivers/${ID}/password`, ['hospital']],
   ['GET', '/analytics/summary', STAFF], ['GET', '/analytics/model', STAFF],
 ];
 
@@ -103,8 +108,8 @@ test('every route checks the role, and nothing works without a login', async () 
   for (const [method, path, allowed] of ROUTES) {
     const body = method === 'GET' || method === 'DELETE' ? undefined : {};
     assert.equal((await request(method, path, null, body)).status, 401, `${method} ${path} without login`);
-    for (const role of ['admin', 'dispatcher', 'driver']) {
-      const { status } = await request(method, path, tokenFor(role, 'amb1'), body);
+    for (const role of ['admin', 'dispatcher', 'driver', 'hospital']) {
+      const { status } = await request(method, path, tokenFor(role, 'none'), body);
       const message = `${method} ${path} as ${role} gave ${status}`;
       if (allowed.includes(role)) assert.ok(status !== 401 && status !== 403 && status !== 500, message);
       else assert.equal(status, 403, message);
@@ -160,22 +165,33 @@ test('a driver receives only their own ambulance, route and job', async () => {
   const staff = connect(auth(tokenFor('dispatcher')));
   const driver = connect(auth(tokenFor('driver', 'amb1')));
   const other = connect(auth(tokenFor('driver', 'amb2')));
+  const hospital = connect(auth(tokens.sign({ id: 'h', username: 'h', role: 'hospital', hospitalId: 'h1' })));
   await pause(80);
   runner.createEmergency({ id: 'job1', type: 'other', severity: 1, nodeId: 'a' }); // amb1 is already there
   for (let i = 0; i < 8; i++) runner.step(100);
-  driver.socket.send(JSON.stringify({ type: 'race.subscribe', payload: { raceId: 'x' } }));
+  for (const { socket } of [driver, hospital]) socket.send(JSON.stringify({ type: 'race.subscribe', payload: { raceId: 'x' } }));
   await pause(80);
 
   const types = (client) => new Set(client.messages.map((message) => message.type));
   assert.ok(types(staff).has('hospital.updated'));
   assert.deepEqual(types(driver), new Set(['auth.ok', 'snapshot', 'emergency.updated', 'route.updated', 'state', 'error']));
   assert.ok(!types(other).has('emergency.updated'));
+  assert.deepEqual(types(hospital), new Set(['auth.ok', 'error']), 'a hospital gets nothing over the socket');
 
   const driverText = JSON.stringify(driver.messages);
   assert.ok(driverText.includes('job1') && driverText.includes('amb1'));
   assert.ok(!driverText.includes('amb2') && !driverText.includes('AMB-2'));
   assert.ok(!JSON.stringify(other.messages).includes('job1'));
-  for (const { socket } of [staff, driver, other]) socket.close();
+  for (const { socket } of [staff, driver, other, hospital]) socket.close();
+});
+
+test('ending a session closes the open connection of that user only', async () => {
+  const [driver, other] = [connect(auth(tokenFor('driver', 'amb1'))), connect(auth(tokenFor('dispatcher')))];
+  await pause(80);
+  hub.endSession('driver');
+  assert.equal(await driver.closed, NOT_LOGGED_IN);
+  assert.equal(other.socket.readyState, WebSocket.OPEN);
+  other.socket.close();
 });
 
 test('a phone needs only its link, and drivers never see it', async () => {

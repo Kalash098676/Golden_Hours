@@ -48,7 +48,7 @@ try {
     ...fleet.map(({ id, code }) => ({ username: code.replace('AMB-', 'driver'), role: 'driver', ambulanceId: id })),
   ];
   await createUserRepository(connection.db).upsertMany(
-    await Promise.all(users.map(async (user) => ({ ...user, passwordHash: await hashPassword(passwords[user.role]) }))),
+    await Promise.all(users.map(async (user) => ({ ...user, disabled: false, passwordHash: await hashPassword(passwords[user.role]) }))),
   );
   await createSignalRepository(connection.db).upsertMany(data.signals);
   console.log(

@@ -1,0 +1,62 @@
+// What a hospital may see: its own ambulances, and patients on the way to it.
+// Like ws/visibility.js, this lists what IS allowed, so nothing new leaks by accident.
+
+import { compareUrgency } from '../core/dispatch.js';
+import { canDispatch, isLost } from '../core/duty.js';
+import { ON_SCENE_SECONDS } from '../core/engine.js';
+import { secondsRemaining } from '../core/movement.js';
+import { secondsTo } from '../core/routing/search.js';
+import { travelTimesNow } from '../core/traffic/travelTimes.js';
+
+/** Seconds until the patient arrives, without red lights. Null when nobody knows where the ambulance is. */
+function arrivalSeconds(graph, world, { status, nodeId, times }, ambulance, fromPatient, cost) {
+  if (isLost(ambulance)) return null;
+  const driving = ambulance.route ? secondsRemaining(graph, ambulance.route, cost) : 0;
+  if (status === 'TO_HOSPITAL') return driving;
+  const onScene = status === 'ON_SCENE' ? Math.max(0, times.atPatient + ON_SCENE_SECONDS - world.simTime) : ON_SCENE_SECONDS;
+  return driving + onScene + (fromPatient.get(nodeId) ?? 0);
+}
+
+/** Null when the hospital is closed. */
+export function hospitalOverview(graph, world, hospitalId) {
+  const hospital = world.hospitals.find(({ id }) => id === hospitalId);
+  if (!hospital) return null;
+  const cost = travelTimesNow(graph, world);
+  const patients = world.emergencies.filter((emergency) => emergency.hospitalId === hospitalId).sort(compareUrgency);
+  const fromPatient = patients.length > 0 ? secondsTo(graph, hospital.nodeId, cost) : null;
+  return {
+    name: hospital.name,
+    freeBeds: hospital.freeBeds,
+    totalBeds: hospital.totalBeds,
+    ambulances: ownAmbulances(world, hospitalId).map((ambulance) => ({
+      id: ambulance.id, code: ambulance.code, status: ambulance.status, duty: ambulance.duty,
+      location: isLost(ambulance) ? 'LOST' : ambulance.mode, free: canDispatch(ambulance),
+    })),
+    incoming: patients.map((emergency) => {
+      const ambulance = world.ambulances.find(({ id }) => id === emergency.ambulanceId);
+      const seconds = arrivalSeconds(graph, world, emergency, ambulance, fromPatient, cost);
+      return {
+        id: emergency.id, type: emergency.type, severity: emergency.severity, status: emergency.status,
+        confirmed: emergency.severityLog.length > 0,
+        arrivalSeconds: seconds === null ? null : Math.ceil(seconds),
+        ambulance: ambulance.hospitalId === hospitalId ? ambulance.code : null, // null: not one of its own
+      };
+    }),
+  };
+}
+
+export const ownAmbulances = (world, hospitalId) => world.ambulances.filter((ambulance) => ambulance.hospitalId === hospitalId);
+
+const LOG_LINES = 20;
+
+/** Newest first. Who drives for another hospital is not shown. */
+export function severityLogView(emergencies, ambulances) {
+  const codes = new Map(ambulances.map(({ id, code }) => [id, code]));
+  return emergencies
+    .flatMap(({ id, type, ambulanceId, severityLog }) => severityLog.map(({ from, to, reason, by, at }, i) => {
+      const ambulance = codes.get(ambulanceId) ?? null;
+      return { id: `${id}-${i}`, type, from, to, reason, at, ambulance, by: ambulance && by };
+    }))
+    .sort((a, b) => (a.at < b.at ? 1 : -1))
+    .slice(0, LOG_LINES);
+}

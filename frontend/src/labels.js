@@ -27,14 +27,19 @@ export const REASONS = {
   getting_worse: 'Quickly getting worse',
 };
 
-/** The newest line of an emergency's severity log, in words. */
-export function describeAssessment({ from, to, reason, by }) {
+/** One line of an emergency's severity log, in words and without who decided it. */
+export function describeChange({ from, to, reason }) {
   const change = {
     found: `Found on the way, ${SEVERITIES[to].toLowerCase()}`,
     same: `${SEVERITIES[to]} confirmed`,
     changed: `Changed from ${SEVERITIES[from]?.toLowerCase()} to ${SEVERITIES[to].toLowerCase()}`,
   }[from === null ? 'found' : from === to ? 'same' : 'changed'];
-  return `${change} by ${by}${reason ? `: ${REASONS[reason].toLowerCase()}` : ''}`;
+  return `${change}${reason ? `: ${REASONS[reason].toLowerCase()}` : ''}`;
+}
+
+export function describeAssessment({ by, reason, ...entry }) {
+  const why = reason ? `: ${REASONS[reason].toLowerCase()}` : '';
+  return `${describeChange(entry)} by ${by}${why}`;
 }
 
 export const STATUSES = {
@@ -45,6 +50,15 @@ export const STATUSES = {
   TO_HOSPITAL: 'To hospital',
   COMPLETED: 'Completed',
 };
+
+/** What an ambulance is doing, or why it cannot get a call. */
+export function describeAmbulance({ status, etaSeconds, atRed, duty, location, free }) {
+  if (location === 'LOST') return status === 'AVAILABLE' ? 'No location' : `${STATUSES[status]}, no location`;
+  if (atRed) return 'Waiting at red';
+  if (status !== 'AVAILABLE') return STATUSES[status];
+  if (!free) return { NEW: 'Waiting for its driver', OFF: 'Off duty' }[duty] ?? 'No location';
+  return etaSeconds != null ? 'Free, moving' : STATUSES.AVAILABLE;
+}
 
 /** Why one ambulance went first, and what the signal did about it. */
 export const DECISION_ACTIONS = {

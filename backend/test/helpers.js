@@ -14,3 +14,45 @@ export const squareData = () => ({
 });
 export const squareGraph = () => createGraph(squareData());
 export const LOOP = ['ab', 'bc', 'cd', 'da'];
+
+/** Storage in memory that behaves like the real one: unique names, and switched off instead of deleted. */
+export function memoryNamed(field, start) {
+  const list = start.map((item) => ({ ...item, active: true }));
+  return {
+    list,
+    listActive: async () => list.filter(({ active }) => active),
+    async create(fields) {
+      const old = list.find((item) => item[field] === fields[field]);
+      if (old?.active) return null;
+      if (old) return Object.assign(old, fields, { active: true });
+      const item = { ...fields, id: `${field}${list.length}`, active: true };
+      list.push(item);
+      return item;
+    },
+    update: async (id, changes) => Object.assign(list.find((item) => item.id === id), changes),
+  };
+}
+
+/** Like db/repositories/users.js. */
+export function memoryUsers(list = []) {
+  const isDriverOf = (hospitalId) => (user) => user.role === 'driver' && user.hospitalId === hospitalId;
+  return {
+    list,
+    findByUsername: async (username) => list.find((user) => user.username === username) ?? null,
+    async insert(user) {
+      if (list.some(({ username }) => username === user.username)) return null;
+      list.push({ ...user, id: `user${list.length}` });
+      return list.at(-1);
+    },
+    remove: async (id) => { list.splice(list.findIndex((user) => user.id === id), 1); },
+    listDrivers: async (hospitalId) => list.filter(isDriverOf(hospitalId)),
+    async updateDriver(id, hospitalId, changes) {
+      const user = list.filter(isDriverOf(hospitalId)).find((item) => item.id === id);
+      return user ? Object.assign(user, changes, { version: (user.version ?? 0) + 1 }) : null;
+    },
+    async disableFor({ hospitalId = null, ambulanceIds }) {
+      const found = list.filter((user) => ambulanceIds.includes(user.ambulanceId) || (hospitalId && user.hospitalId === hospitalId));
+      return found.map((user) => Object.assign(user, { disabled: true, version: (user.version ?? 0) + 1 }));
+    },
+  };
+}

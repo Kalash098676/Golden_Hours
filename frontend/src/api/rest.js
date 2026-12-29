@@ -72,6 +72,14 @@ export const getHospitals = () => get('/hospitals');
 export const addHospital = (hospital) => request('POST', '/hospitals', hospital);
 export const updateHospital = (id, changes) => request('PATCH', `/hospitals/${id}`, changes);
 export const removeHospital = (id) => request('DELETE', `/hospitals/${id}`);
+/** For a hospital account. The server knows which hospital it is from the login. */
+export const getOwnHospital = () => get('/hospital');
+export const getHospitalAccount = () => get('/hospital/account');
+export const choosePlan = (plan) => request('POST', '/hospital/plan', { plan });
+export const addOwnAmbulance = (position) => request('POST', '/hospital/ambulances', { position });
+export const addDriver = (ambulanceId) => request('POST', '/hospital/drivers', { ambulanceId });
+export const setDriverDisabled = (id, disabled) => request('PATCH', `/hospital/drivers/${id}`, { disabled });
+export const resetDriverPassword = (id) => request('POST', `/hospital/drivers/${id}/password`, {});
 /** Junctions to choose from, for visitors without a login. */
 export const getPlaces = () => get('/registrations/places');
 export const registerHospital = (registration) => request('POST', '/registrations', registration);

@@ -1,15 +1,16 @@
 import { Router } from 'express';
 import { hashPassword, verifyPassword } from '../auth/passwords.js';
+import { createSessions } from '../auth/sessions.js';
 import { clientAddress } from './clientAddress.js';
 import { HttpError } from './errors.js';
 import { createLimiter } from './rateLimit.js';
 import { invalidInput, requireObject } from './validate.js';
 
 /** Middleware: only continue with a valid token. Adds req.user. */
-export function authenticate(tokens) {
+export function authenticate(sessions) {
   return (req, res, next) => {
     const [scheme, token] = (req.get('authorization') ?? '').split(' ');
-    req.user = scheme === 'Bearer' ? tokens.verify(token) : null;
+    req.user = scheme === 'Bearer' ? sessions.verify(token) : null;
     next(req.user ? undefined : new HttpError(401, 'NOT_LOGGED_IN', 'Please log in'));
   };
 }
@@ -24,7 +25,7 @@ export function allow(...roles) {
 const publicUser = ({ username, role, ambulanceId = null }) => ({ username, role, ambulanceId });
 
 /** @param {boolean} deps.behindProxy  true when visitors arrive through the host's proxy */
-export function authRoutes({ users, tokens, behindProxy = false }) {
+export function authRoutes({ users, tokens, sessions = createSessions({ tokens }), behindProxy = false }) {
   const router = Router();
   const limiter = createLimiter({ max: 10, windowMs: 15 * 60 * 1000 });
   // Checked when the username does not exist, so both failures take equally long.
@@ -43,14 +44,14 @@ export function authRoutes({ users, tokens, behindProxy = false }) {
     }
     const user = await users.findByUsername(name);
     const correct = await verifyPassword(password, user?.passwordHash ?? (await dummyHash));
-    if (!user || !correct) {
+    if (!user || !correct || user.disabled) {
       limiter.fail(key);
       throw new HttpError(401, 'WRONG_LOGIN', 'Wrong username or password'); // does not say which
     }
     limiter.reset(key);
-    res.json({ token: tokens.sign(user), user: publicUser(user) });
+    res.json({ token: sessions.sign(user), user: publicUser(user) });
   });
 
-  router.get('/me', authenticate(tokens), (req, res) => res.json(publicUser(req.user)));
+  router.get('/me', authenticate(sessions), (req, res) => res.json(publicUser(req.user)));
   return router;
 }

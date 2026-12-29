@@ -144,7 +144,7 @@ export default function DriverPage({ onConnection }) {
           {ambulance ? (
             <>
               <p className="clock">{ambulance.code}</p>
-              <p>{ambulance.atRed ? text.waitingAtRed : (ambulance.duty === 'OFF' && text.offDuty) || text.statuses[ambulance.status]}</p>
+              <p>{ambulance.atRed ? text.waitingAtRed : (!job && ['NEW', 'OFF'].includes(ambulance.duty) && text.offDuty) || text.statuses[ambulance.status]}</p>
               {ambulance.etaSeconds != null && (
                 <p className="muted">{text.arriving(formatDuration(ambulance.etaSeconds), ambulance.speedKmh)}</p>
               )}

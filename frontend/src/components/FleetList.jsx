@@ -1,12 +1,4 @@
-import { formatDuration, STATUSES } from '../labels.js';
-
-const describe = ({ status, etaSeconds, atRed, duty, location, free }) => {
-  if (location === 'LOST') return status === 'AVAILABLE' ? 'No location' : `${STATUSES[status]}, no location`;
-  if (atRed) return 'Waiting at red';
-  if (status !== 'AVAILABLE') return STATUSES[status];
-  if (!free) return duty === 'OFF' ? 'Off duty' : 'No location';
-  return etaSeconds != null ? 'Free, moving' : STATUSES.AVAILABLE;
-};
+import { describeAmbulance, formatDuration } from '../labels.js';
 
 /** Click an ambulance to keep the map on it, and again to stop. */
 export default function FleetList({ ambulances, followed, onFollow }) {
@@ -19,7 +11,7 @@ export default function FleetList({ ambulances, followed, onFollow }) {
           <li key={id} className={status === 'AVAILABLE' ? undefined : 'busy'}>
             <button type="button" onClick={() => onFollow(id)} aria-pressed={id === followed} title="Keep the map on this ambulance">
               <strong>{code}</strong>
-              <span>{describe({ status, etaSeconds, ...rest })}</span>
+              <span>{describeAmbulance({ status, etaSeconds, ...rest })}</span>
               <span className="muted">{etaSeconds == null ? '' : formatDuration(etaSeconds)}</span>
             </button>
           </li>

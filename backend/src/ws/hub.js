@@ -4,6 +4,7 @@ import { WebSocket, WebSocketServer } from 'ws';
 import { visibleTo } from './visibility.js';
 
 const HEARTBEAT_MS = 30_000;
+const RACE_ROLES = ['admin', 'dispatcher'];
 const MAX_BUFFERED_BYTES = 1_000_000;
 export const NOT_LOGGED_IN = 4401; // our own close code, like HTTP 401
 
@@ -34,7 +35,7 @@ export function createHub({ server, allowedOrigins, verifyToken, getSnapshot, ge
       if (!client) {
         clearTimeout(authTimer);
         logIn(socket, message);
-      } else if (message?.type === 'race.subscribe' && client.user.role !== 'driver') {
+      } else if (message?.type === 'race.subscribe' && RACE_ROLES.includes(client.user.role)) {
         client.raceId = String(message.payload?.raceId);
         for (const update of getRaceMessages(client.raceId)) send(socket, JSON.stringify(update));
       } else if (message?.type === 'race.unsubscribe') {
@@ -99,6 +100,10 @@ export function createHub({ server, allowedOrigins, verifyToken, getSnapshot, ge
     sendToRace(raceId, message) {
       const text = JSON.stringify(message);
       for (const [socket, client] of clients) if (client.raceId === raceId) send(socket, text);
+    },
+    /** After a user was disabled or got a new password. */
+    endSession(userId) {
+      for (const [socket, { user }] of clients) if (user.id === userId) socket.close(NOT_LOGGED_IN, 'Login ended');
     },
     close() {
       clearInterval(heartbeat);

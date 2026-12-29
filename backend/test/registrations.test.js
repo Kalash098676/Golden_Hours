@@ -1,4 +1,4 @@
-// Registers a hospital over HTTP with storage in memory, up to the driver's login.
+// Registers a hospital over HTTP with storage in memory, up to its login.
 
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -7,34 +7,19 @@ import { createTokens } from '../src/auth/tokens.js';
 import { createWorld } from '../src/core/engine.js';
 import { createApp } from '../src/http/app.js';
 import { createSimRunner } from '../src/sim/simRunner.js';
-import { squareGraph } from './helpers.js';
+import { memoryNamed, memoryUsers, squareGraph } from './helpers.js';
 
 const graph = squareGraph();
 const tokens = createTokens('x'.repeat(40));
 const admin = tokens.sign({ id: 'a', username: 'admin', role: 'admin' });
+const NO_PASSWORD = `00:${'0'.repeat(128)}`;
 let server, runner, saved, usersFail;
-
-/** Storage like the real one: unique names, and switched off instead of deleted. */
-function named(field, start) {
-  const list = start.map((item) => ({ ...item, active: true }));
-  return {
-    list,
-    listActive: async () => list.filter(({ active }) => active),
-    async create(fields) {
-      if (list.some((item) => item[field] === fields[field] && item.active)) return null;
-      const item = { ...fields, id: `${field}${list.length}`, active: true };
-      list.push(item);
-      return item;
-    },
-    update: async (id, changes) => Object.assign(list.find((item) => item.id === id), changes),
-  };
-}
 
 beforeEach(async () => {
   server?.close();
   usersFail = false;
   const hospital = { id: 'h', name: 'Old Hospital', nodeId: 'd', specialties: ['general'], totalBeds: 2, freeBeds: 2 };
-  saved = { registrations: [], users: new Map(), ambulances: named('code', [{ id: 'a1', code: 'AMB-1', homeNodeId: 'a' }]), hospitals: named('name', [hospital]) };
+  saved = { registrations: [], users: memoryUsers([{ id: 'old', username: 'driver2', role: 'driver', ambulanceId: 'gone', passwordHash: NO_PASSWORD }]), ambulances: memoryNamed('code', [{ id: 'a1', code: 'AMB-1', homeNodeId: 'a' }]), hospitals: memoryNamed('name', [hospital]) };
   runner = createSimRunner({
     graph, onState() {}, onEvents() {}, onError: assert.fail,
     world: createWorld(graph, { ambulances: [{ id: 'a1', code: 'AMB-1', nodeId: 'a' }], hospitals: [hospital] }),
@@ -43,10 +28,10 @@ beforeEach(async () => {
     graph, runner, tokens, allowedOrigins: [], pingDb: async () => {},
     ambulances: saved.ambulances, hospitals: saved.hospitals,
     users: {
-      findByUsername: async (name) => saved.users.get(name) ?? null,
-      async upsertMany(users) {
+      ...saved.users,
+      async insert(user) {
         if (usersFail) throw new Error('database lost');
-        for (const user of users) saved.users.set(user.username, { id: user.username, ...user });
+        return saved.users.insert(user);
       },
     },
     registrations: {
@@ -72,29 +57,30 @@ const send = async (path, body, token) => {
   return { status: response.status, body: response.status === 204 ? null : await response.json() };
 };
 const place = [0, 0];
-const good = { name: 'New Hospital', position: place, specialties: ['cardiac'], totalBeds: 4, ambulances: [place, place], driverPassword: 'drive-safely' };
+const good = { name: 'New Hospital', position: place, specialties: ['cardiac'], totalBeds: 4, ambulances: [place, place], password: 'drive-safely' };
 
-test('nothing changes until an admin approves, then drivers can log in', async () => {
+test('nothing changes until an admin approves, then the hospital can log in', async () => {
   const before = runner.getWorld();
   const { status, body: { code } } = await send('/registrations', good);
   assert.equal(status, 201);
   assert.equal(runner.getWorld(), before);
   assert.ok(!JSON.stringify(saved.registrations).includes(code) && !JSON.stringify(saved.registrations).includes('drive-safely'));
-  assert.deepEqual((await send('/registrations/status', { code })).body, { status: 'PENDING', name: 'New Hospital', ambulanceCount: 2, drivers: [] });
-  assert.equal((await send('/auth/login', { username: 'driver2', password: 'drive-safely' })).status, 401);
+  assert.deepEqual((await send('/registrations/status', { code })).body, { status: 'PENDING', name: 'New Hospital', ambulanceCount: 2, username: null });
+  assert.equal((await send('/auth/login', { username: 'hospital1', password: 'drive-safely' })).status, 401);
 
   assert.equal((await send('/registrations/r0/approve', {}, admin)).status, 200);
   const world = runner.getWorld();
   assert.deepEqual(world.ambulances.map((item) => item.code), ['AMB-1', 'AMB-2', 'AMB-3']);
   assert.equal(world.hospitals[1].freeBeds, 4);
-  assert.deepEqual(world.ambulances.map(({ duty }) => duty), ['SIMULATED', 'OFF', 'OFF'], 'no calls before the driver is ready');
+  assert.deepEqual(world.ambulances.map(({ duty }) => duty), ['SIMULATED', 'NEW', 'NEW'], 'no calls before the driver is ready');
   assert.equal(saved.ambulances.list[1].hospitalId, saved.hospitals.list[1].id);
   const { body } = await send('/registrations/status', { code });
   assert.equal(body.status, 'APPROVED');
-  assert.deepEqual(body.drivers, [{ code: 'AMB-2', username: 'driver2' }, { code: 'AMB-3', username: 'driver3' }]);
+  assert.equal(body.username, 'hospital1');
   assert.ok(!JSON.stringify(body).includes('Hash'));
-  const login = await send('/auth/login', { username: 'driver3', password: 'drive-safely' });
-  assert.equal(login.body.user.ambulanceId, world.ambulances[2].id);
+  const login = await send('/auth/login', { username: 'hospital1', password: 'drive-safely' });
+  assert.equal(login.body.user.role, 'hospital');
+  assert.equal((await send('/auth/login', { username: 'driver2', password: 'drive-safely' })).status, 401, 'drivers get their own password later');
   assert.equal((await send('/registrations/r0/approve', {}, admin)).status, 404); // only once
 });
 
@@ -123,7 +109,7 @@ test('a failed approval leaves nothing behind and can be repeated', async () => 
 test('bad requests are refused', async () => {
   const bad = [
     { name: 'x' }, { position: [50, 50] }, { specialties: ['magic'] }, { totalBeds: 0 }, { ambulances: [] },
-    { ambulances: Array(6).fill(place) }, { driverPassword: 'short' }, { driverPassword: { $ne: null } }, { status: 'APPROVED' },
+    { ambulances: Array(6).fill(place) }, { password: 'short' }, { password: { $ne: null } }, { status: 'APPROVED' },
   ];
   for (const change of bad) assert.equal((await send('/registrations', { ...good, ...change })).status, 400, JSON.stringify(change));
   assert.equal((await send('/registrations', { ...good, name: 'old hospital' })).status, 409);
@@ -136,4 +122,17 @@ test('a flood of registrations is stopped', async () => {
   const statuses = [];
   for (let i = 0; i < 21; i++) statuses.push((await send('/registrations', { ...good, name: `Hospital ${i}` })).status);
   assert.deepEqual(statuses, [...Array(20).fill(201), 429]);
+});
+
+test('when an old record is used again, its old logins end', async () => {
+  saved.hospitals.list.push({ id: 'closed', name: 'New Hospital', active: false });
+  saved.ambulances.list.push({ id: 'gone', code: 'AMB-2', active: false });
+  saved.users.list.push({ id: 'before', username: 'hospital1', role: 'hospital', hospitalId: 'closed', passwordHash: NO_PASSWORD });
+  const oldLogin = tokens.sign({ id: 'old', username: 'driver2', role: 'driver', ambulanceId: 'gone' });
+  await send('/registrations', good);
+  assert.notEqual((await send('/driver/confirm', {}, oldLogin)).status, 401);
+  const { body } = await send('/registrations/r0/approve', {}, admin);
+  assert.equal(body.username, 'hospital2');
+  assert.deepEqual(saved.users.list.map(({ disabled = false }) => disabled), [true, true, false]);
+  assert.equal((await send('/driver/confirm', {}, oldLogin)).status, 401);
 });
