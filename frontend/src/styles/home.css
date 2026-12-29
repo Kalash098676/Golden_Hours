@@ -37,6 +37,16 @@
 .home-section h2 { margin-bottom: 12px; font: 600 2.1rem/1.1 var(--condensed); }
 .lead { max-width: 66ch; font-size: 1.0625rem; line-height: 1.6; }
 .home-section .experiment { margin-top: 32px; }
+.note { max-width: 80ch; margin-top: 18px; line-height: 1.55; }
+.home-section .chart { margin-top: 28px; }
+.comparison { min-width: 560px; margin-top: 24px; font-size: 0.9375rem; }
+.comparison th, .comparison td { width: 33%; padding: 11px 16px 11px 0; text-align: left; vertical-align: top; line-height: 1.45; }
+.comparison tbody th { color: var(--text); font-weight: 500; }
+.pilot { display: grid; gap: 14px; max-width: 86ch; margin: 22px 0 0; padding-left: 1.3em; }
+.pilot li { padding-left: 6px; line-height: 1.55; }
+.pilot li::marker { color: var(--muted); font-variant-numeric: tabular-nums; }
+.pilot strong { display: block; font-weight: 600; }
+.pilot span { color: var(--muted); }
 .parts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 56px; margin-top: 22px; }
 .parts dt { margin-bottom: 4px; font-size: 1.125rem; font-weight: 600; }
 .parts dd { max-width: 58ch; color: var(--muted); line-height: 1.55; }

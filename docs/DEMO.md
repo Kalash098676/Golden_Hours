@@ -1,24 +1,68 @@
-# 2-minute demo script
+# Pitch and demo
 
-**Before you start**
+## 30-second pitch
 
-- Start the backend and frontend, and log in as `admin` in one window.
-- Log in as `driver1` in a private window.
-- Set the simulation to 5x. Run one race and finish one trip, so Analytics has data.
-- Practise once with a timer. Use seed 6 for the race, so it looks the same every time.
+"Everyone builds green corridors for ambulances, and Bengaluru already has them. We asked what actually saves
+time. We simulated 400 patients on the real roads of Indiranagar. Green lights saved 23 seconds per trip. Better
+waiting spots saved 57. Both together saved 76. We also measured what green lights cost other drivers: 10 seconds of
+warning saves almost as much as 30, and holds others up far less. GoldenHour lets a city test where ambulances
+should wait, and which settings to use, before it touches a real signal."
+
+## 2-minute demo
+
+**Before you start:** open the home page in one tab. In a second tab open the live demo, choose **Explore on my
+own** and wait until the map has loaded. It needs no login. Press **Reset** just before you begin.
 
 | Time | Do | Say |
 |---|---|---|
-| 0:00 | Show the home page, then the live map | "GoldenHour simulates a green corridor for ambulances in Indiranagar. The roads and signal locations are real, from OpenStreetMap. Everything that moves is simulated, and the server runs the whole simulation." |
-| 0:15 | Click the map, add a critical cardiac emergency, then click its ambulance in the list to follow it | "The server picks the available ambulance with the lowest road travel time. It does that with one search backwards from the patient, instead of one search per ambulance." |
-| 0:35 | Point at a signal on the route | "When the ambulance is under 30 seconds away, the junction gets a request. It still goes through yellow and all-red first. If two ambulances want different greens, severity decides first, and the reason is logged." |
-| 0:55 | Traffic tab: add congestion on the route | "An admin can add a traffic jam. The ambulance changes route only if that saves over 20 seconds and over 10 percent, so it does not keep switching." |
-| 1:10 | Open Race, place a patient, seed 6, 30x | "This is the same trip twice. Route, traffic, start time and seed are equal, so only the signals differ. The normal side waits at every red, which may overstate the saving." |
-| 1:35 | Open Analytics | "These are averages from saved trips. A random forest predicts the traffic. It beat the historical average, but only on simulated data, so I make no claim about real roads." |
-| 1:50 | Show the driver window | "A driver sees only their own ambulance and job. The server filters every message by role, so this is not just hidden in the interface." |
+| 0:00 | Home page, first screen | "An ambulance loses time before it meets a single red light, because it starts too far away. The roads here are real, from OpenStreetMap. The traffic, ambulances and patients are simulated." |
+| 0:15 | Demo tab: **Coverage**, then **Now** | "Light roads are more than 4 minutes from a free ambulance. The whole east side is badly covered." |
+| 0:30 | **Planned** | "Same six ambulances, better spots. Read the table: more roads are under 2 minutes. We search backwards from many possible patients, add the best spot six times, then swap spots while it helps." |
+| 0:50 | **Dispatch**, then **Random emergency** until "Close the gap" appears. Click **Move** | "Now some ambulances are busy, and that leaves a gap. The system suggests one move, only if it shortens the average drive by at least 15 seconds. The dispatcher decides." |
+| 1:10 | Point at an ambulance with a patient and the lights ahead of it | "Lights turn green ahead of it, but always through yellow and all-red. An ambulance that only changes its waiting spot gets no green lights." |
+| 1:25 | Home page, four bars | "Same 400 patients, four times. Green lights save 23 seconds, waiting spots 57, both 76. These patients were not used to choose the spots." |
+| 1:40 | Scroll to "10 seconds of warning" and "How this differs" | "Bengaluru's system switches the signals. We are the layer that tests where to wait and which settings to use. Next step: watch a real GPS feed and only make suggestions." |
+
+With 1 more minute, use **Play the story**: a cardiac call, a traffic jam, a reroute and two ambulances at one junction.
 
 **If something goes wrong**
 
-- Offline: the server reconnects by itself. Refresh if it takes over 10 seconds.
-- No time saved in the race: say so. Some trips meet no red lights, and that is an honest result.
-- No map background: the tiles need internet, but the simulation does not.
+- No internet: the map background is missing, but a demo that is already loaded keeps running.
+- No "Close the gap": add another emergency. It appears only when moving an ambulance is worth it.
+- The demo looks stuck: press **Reset**.
+
+## Hard questions
+
+**1. Bengaluru already has ambulance signal priority. Why build this?**
+Yes, B-ATCS with ePath. We do not compete with it. It switches signals. We test where ambulances should wait and how
+early a light should turn green. The published case study we read does not describe either of those, but the city may do more.
+
+**2. Is any of this real data?**
+Roads, one-way rules, signal locations and hospital names are real, from OpenStreetMap. Traffic, calls, ambulances,
+signal timings and beds are simulated. So we claim a result about the simulation, not about Bengaluru.
+
+**3. Real ambulances do not wait at red. Is your baseline unfair?**
+We tested that too. Against a crew that slows down and passes red carefully, green lights save only 7 seconds, not 25.
+Waiting spots still save 55. The corridor's other benefit is safety: those crews pass 1.2 red lights per trip, and with
+the corridor none.
+
+**4. Were your starting spots just bad?**
+Partly, yes. They were random, and worse than average. Against the average of 20 random layouts, planned spots alone save
+42 seconds instead of 57, and both together 61 instead of 76. Parking at the hospitals gives the same 42.
+
+**5. Who loses?**
+With both together, 117 of 400 patients had a slower trip, because an ambulance moved away from them. The average and the slowest
+10% improve: 9 of 10 trips now take under 529 seconds instead of 707. A city must decide if that trade is fair.
+
+**6. Moving ambulances around is a known idea. What is new?**
+True, there is a lot of research on it. We compare it with green lights for the same patients on the same roads, include
+the cost to other drivers, and let anyone try it in a browser.
+
+**7. What do green lights cost everyone else?**
+With 10 seconds of warning, all other drivers together wait about 18 seconds longer per ambulance trip. With 30 seconds it is 89.
+The queues use assumed traffic. With 10% more traffic the recommendation stays 10 seconds.
+
+**8. What happens if GPS fails, or two ambulances want the same junction?**
+Two ambulances already work: higher severity goes first, then a patient on board, then earlier arrival, and the reason is
+logged. GPS failure is only a plan, because the simulation has no GPS. The request would end, the signal would return to
+its normal cycle, and police could always take over by hand.

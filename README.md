@@ -2,39 +2,28 @@
 
 [![Tests](https://github.com/Kalash098676/Golden_Hours/actions/workflows/tests.yml/badge.svg)](https://github.com/Kalash098676/Golden_Hours/actions/workflows/tests.yml)
 
-An ambulance green corridor **simulator** for Indiranagar, Bengaluru. Drop an
-emergency on the map: the system picks an ambulance and a hospital, finds the
-fastest route, turns signals green ahead of the ambulance, and compares the
-trip with and without the corridor.
+**Everyone builds green corridors. We measured what actually saves time: where ambulances wait matters more
+than green lights, and the two work best together.**
+
+GoldenHour simulates ambulances on the real roads of Indiranagar, Bengaluru. It finds better waiting spots,
+turns signals green ahead of an ambulance, and measures what each of them saves and costs.
+
+| 400 simulated patients | Average trip | Saved |
+|---|---|---|
+| Starting spots, normal signals | 492 s | |
+| Green lights only | 470 s | 23 s |
+| Better waiting spots only | 435 s | 57 s |
+| **Both together** | **416 s** | **76 s** |
+
+The starting spots were random and worse than average. Compared with an average random layout, both together
+save 61 s. [All results and their limits](#result-better-waiting-spots-help-more-than-green-lights) are below.
 
 **This is a simulation.** Roads, one-way rules, signal locations and hospital
 names come from OpenStreetMap. Ambulances, emergencies, traffic, signal
 timings, beds and hospital specialties are made up. Nothing here is evidence of
 real-world time savings.
 
-![Home page: a recorded race with normal signals and the green corridor on one map](docs/images/home.jpg)
-
-## Result: 100 simulated races
-
-![Chart: 33 of 100 races saved no time, and the rest saved between 1 and 112 seconds](docs/experiment.svg)
-
-| 100 paired races, same conditions on both sides | |
-|---|---|
-| Average time saved | 24.9 s, or 4.7% of the trip |
-| 95% confidence interval for that average | 19.6 to 30.1 s |
-| Median | 17.7 s |
-| Races where the corridor was faster | 67 |
-| Races with no difference | 33 |
-| Races where it was slower | 0 |
-
-Each race has a random patient location, emergency type, hour, day type and signal
-state. In all 33 races with no difference, the trip met no red light even with
-normal signals, so there was nothing to save. The normal side waits at every red light, which may overstate the
-saving, and the extra waiting for other drivers is not counted.
-
-`npm run experiment` in `backend` repeats exactly these races without a database. It also
-saves the race closest to the average, which the home page replays.
-The data for each race is in [docs/experiment.json](docs/experiment.json).
+![Home page: the main result, and a recorded trip with normal signals and with green lights](docs/images/home.png)
 
 ## Result: better waiting spots help more than green lights
 
@@ -110,6 +99,50 @@ With 10% more traffic the recommendation stays 10 s. With half the traffic, 5 s 
 at red. Those two checks use 100 patients each. The live map, the races and the other two experiments do not include queues.
 
 `npm run experiment:cost` in `backend` repeats it in about 3 minutes. All numbers are in [docs/cost.json](docs/cost.json).
+
+## Result: green lights alone, in 100 races
+
+![Chart: 33 of 100 races saved no time, and the rest saved between 1 and 112 seconds](docs/experiment.svg)
+
+| 100 paired races, same conditions on both sides | |
+|---|---|
+| Average time saved | 24.9 s, or 4.7% of the trip |
+| 95% confidence interval for that average | 19.6 to 30.1 s |
+| Median | 17.7 s |
+| Races where the corridor was faster | 67 |
+| Races with no difference | 33 |
+| Races where it was slower | 0 |
+
+Each race has a random patient location, emergency type, hour, day type and signal
+state. In all 33 races with no difference, the trip met no red light even with
+normal signals, so there was nothing to save. The normal side waits at every red light, which may overstate the
+saving, and the extra waiting for other drivers is not counted.
+
+`npm run experiment` in `backend` repeats exactly these races without a database. It also
+saves the race closest to the average, which the home page replays.
+The data for each race is in [docs/experiment.json](docs/experiment.json).
+
+## How this differs from existing systems
+
+Bengaluru already has signal priority for ambulances. Its adaptive signals (B-ATCS) are linked to ePath, a part of
+the traffic police platform ASTraM ([Deccan Herald](https://www.deccanherald.com/amp/story/opinion/how-bengaluru-rewired-its-traffic-signals-to-beat-gridlock-3832080),
+[case study, April 2026](https://indianinfrastructure.com/2026/04/06/smart-mobility-a-case-study-of-the-bengaluru-adaptive-traffic-control-system/)).
+GoldenHour does not replace that. It is the planning and testing layer: it shows where ambulances should wait and
+which settings to use, before a city changes real signals.
+
+Moving ambulances to better waiting spots is not a new idea either. There is
+[research on it](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10729233/). What GoldenHour adds is a fair comparison of
+waiting spots and green lights, with the same patients, on one city's roads.
+
+## Path to a real pilot
+
+None of this exists yet. Steps 4 and 5 must work before the first real signal changes.
+
+1. **Watch first:** read a live GPS feed and only make suggestions. Compare them with what really happened.
+2. **Use real data:** past call times and places, vehicle counts, real signal timings, and spots where ambulances may legally park.
+3. **Connect through the city:** send requests to the existing signal controllers, which keep their own yellow, all-red and minimum green.
+4. **Fail safely:** if a GPS position is old or jumps, the request ends and the signal returns to its normal cycle.
+5. **Police decide:** traffic police can cancel any request by hand, and every request is logged with its reason.
 
 ## Screenshots
 
@@ -215,7 +248,7 @@ Run `npm test` in either folder. GitHub Actions runs every test on each push. `n
 the roads again, but you do not need it: `graph.json` is already saved. If you
 do run it, run `npm run seed` afterwards so all locations match the new roads.
 
-There is a [2-minute demo script](docs/DEMO.md).
+There is a [30-second pitch, a 2-minute demo script and answers to hard questions](docs/DEMO.md).
 
 ## Put it online
 
@@ -228,6 +261,7 @@ The frontend can run on Vercel and the backend on Render. The browser then talks
 | Render | `ALLOWED_ORIGINS` | The Vercel address, such as `https://example.vercel.app` |
 | Vercel | Root directory | `frontend` |
 | Vercel | `VITE_BACKEND_URL` | The Render address, such as `https://example.onrender.com` |
+| Vercel (optional) | `SITE_URL` | Your own domain, for link previews. Without it, the project's Vercel address is used |
 
 Vercel reads `VITE_BACKEND_URL` while building, so deploy again after changing it. MongoDB Atlas must
 allow connections from Render under **Network Access**.
@@ -297,3 +331,7 @@ Password hashing uses `scrypt`, which is built into Node.
 
 Map data © OpenStreetMap contributors, available under the
 [ODbL](https://www.openstreetmap.org/copyright).
+
+## License
+
+The code is under the [MIT License](LICENSE). The road data in `backend/data` comes from OpenStreetMap and stays under the ODbL.

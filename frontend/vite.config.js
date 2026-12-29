@@ -3,8 +3,14 @@ import { defineConfig } from 'vite';
 
 const backend = process.env.BACKEND_URL ?? 'http://127.0.0.1:4000';
 
+// Link previews need full addresses. Vercel gives the address while building;
+// SITE_URL can replace it, for example for your own domain.
+const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+const site = process.env.SITE_URL ?? (vercel ? `https://${vercel}` : 'http://localhost:5173');
+const siteAddress = { name: 'site-address', transformIndexHtml: (html) => html.replaceAll('%SITE_URL%', site.replace(/\/+$/, '')) };
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), siteAddress],
   server: {
     // The public demo shares the engine and the road data. Only these folders
     // can be read, so backend/.env stays out of reach.
