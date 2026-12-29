@@ -11,7 +11,7 @@ export function useReveal(page) {
         target.classList.add('seen');
         observer.unobserve(target);
       }
-    }, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
+    }, { rootMargin: '0px 0px 40px 0px' });
     page.current.querySelectorAll('[data-reveal]').forEach((element) => observer.observe(element));
     return () => observer.disconnect();
   }, [page]);

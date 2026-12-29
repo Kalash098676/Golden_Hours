@@ -49,6 +49,7 @@ export default function HomePage({ user, section }) {
           {account}
           <a className="cta" href="#/demo">Live simulation</a>
         </nav>
+        <div className="scroll-road" aria-hidden="true"><i /><span><b className="mini-ambulance" /></span></div>
       </header>
 
       <main>
@@ -235,6 +236,7 @@ export default function HomePage({ user, section }) {
         </section>
 
         <section className="closing">
+          <div className="closing-road" aria-hidden="true"><b className="mini-ambulance" /></div>
           <h2>Move the ambulances yourself</h2>
           <p>Watch a one-minute story, or add your own emergencies and traffic jams. It runs in your browser, without a login.</p>
           <a className="cta cta-light" href="#/demo">Experience Live Simulation</a>

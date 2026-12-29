@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { lightAt, phaseAt, projector, trackPosition } from '../src/map/replay.js';
+import { greenSince, lightAt, phaseAt, projector, trackPosition } from '../src/map/replay.js';
 
 test('positions slide between seconds and stop at both ends', () => {
   const track = [[0, 0], [0, 10], [0, 20]];
@@ -22,4 +22,11 @@ test('the drawing fits its box, with north at the top', () => {
   const [east, north] = project([1, 1]);
   assert.deepEqual([Math.round(west), Math.round(east)], [10, 110]);
   assert.ok(north < south && north >= 20 && south <= 220);
+});
+
+test('a ripple starts only when a signal changes to green', () => {
+  const changes = [[0, 'green'], [10, 'yellow'], [13, 'red'], [40, 'green']];
+  assert.equal(greenSince(changes, 5), null); // green from the start
+  assert.equal(greenSince(changes, 20), null);
+  assert.equal(greenSince(changes, 43), 3);
 });

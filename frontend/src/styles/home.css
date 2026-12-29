@@ -271,10 +271,52 @@
 @keyframes ring { from { opacity: 1; transform: scale(0.4); } to { opacity: 0; transform: scale(1.7); } }
 @keyframes dash { to { stroke-dashoffset: -24; } }
 
-[data-reveal] { opacity: 0; transform: translateY(34px); transition: opacity 0.7s, transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1); transition-delay: calc(var(--turn, 0) * 90ms); }
+/* First screen: the map opens from the ambulance outwards, and the promise in
+   the headline changes like a signal, from red over yellow to green. */
+@property --open { syntax: '<percentage>'; inherits: false; initial-value: 100%; }
+.hero-map canvas { animation: open 1.8s both cubic-bezier(0.3, 0, 0.2, 1); mask-image: radial-gradient(circle at 66% 62%, #000 var(--open), transparent calc(var(--open) + 14%)); }
+@keyframes open { from { --open: -14%; } to { --open: 100%; } }
+.hero h1 span { animation: signal 1.9s both; }
+@keyframes signal { 0%, 48% { color: var(--red); } 56%, 76% { color: #ffc43d; } 84% { color: var(--key); text-shadow: 0 0 44px var(--key); } 100% { color: var(--key); text-shadow: 0 0 0 transparent; } }
+.hero-live { animation: rise 0.7s 0.7s both cubic-bezier(0.2, 0.7, 0.2, 1); }
+
+/* The ambulance under the menu drives along as the page is scrolled. */
+.mini-ambulance { display: block; width: 26px; height: 18px; border: 2px solid var(--navy); border-radius: 5px; background: linear-gradient(var(--red), var(--red)) center / 10px 3px no-repeat, linear-gradient(var(--red), var(--red)) center / 3px 10px no-repeat, #fff; }
+.scroll-road { display: none; position: absolute; right: 0; bottom: -2px; left: 0; height: 3px; pointer-events: none; }
+.scroll-road i { position: absolute; inset: 0; background: var(--key); transform-origin: left; }
+.scroll-road span { position: absolute; top: -8px; left: 0; width: calc(100% - 26px); }
+@supports (animation-timeline: scroll()) {
+  .scroll-road { display: block; }
+  .scroll-road i { animation: road linear both; animation-timeline: scroll(root); }
+  .scroll-road span { animation: along linear both; animation-timeline: scroll(root); }
+}
+@keyframes road { from { transform: scaleX(0); } }
+@keyframes along { from { transform: none; } to { transform: translateX(100%); } }
+
+/* Photos and app pictures open like a shutter. */
+.problem-photo, .gallery figure > div { clip-path: inset(0 0 70% 0); transition: clip-path 0.6s calc(var(--turn, 0) * 100ms) cubic-bezier(0.6, 0, 0.2, 1); }
+.seen > .problem-photo, .gallery .seen > div { clip-path: inset(0); }
+.seen .icon-tile { animation: pop 0.6s calc(var(--turn, 0) * 100ms + 250ms) both cubic-bezier(0.3, 1.7, 0.5, 1); }
+@keyframes pop { from { transform: scale(0); } }
+
+/* The seven steps light up one after the other. */
+.flow .seen .step-number { animation: step-on 9.8s calc(var(--turn) * 1.4s + 1s) infinite; }
+@keyframes step-on { 0%, 18%, 100% { transform: none; box-shadow: 0 0 0 0 rgb(56 242 165 / 0); } 4%, 12% { transform: scale(1.28); box-shadow: 0 0 0 9px rgb(56 242 165 / 0.25); } }
+
+.home details[open] > :not(summary) { animation: answer 0.35s both; }
+@keyframes answer { from { opacity: 0; transform: translateY(-8px); } }
+.closing { position: relative; overflow: hidden; }
+.closing-road { position: absolute; right: 0; bottom: 14px; left: 0; height: 18px; background: linear-gradient(90deg, #05070d80 50%, transparent 0) 0 50% / 36px 3px repeat-x; }
+.closing-road .mini-ambulance { position: absolute; left: 0; animation: cross 11s linear infinite; }
+@keyframes cross { from { left: -30px; } to { left: 100%; } }
+
+[data-reveal] { opacity: 0; transform: translateY(34px); transition: opacity 0.4s, transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1); transition-delay: calc(var(--turn, 0) * 70ms); }
 [data-reveal].seen { opacity: 1; transform: none; }
-.seen .result-bar i { animation: grow 1.2s cubic-bezier(0.2, 0.7, 0.2, 1); }
-.problem, .technology li, .uses li { transition: opacity 0.7s, transform 0.4s, box-shadow 0.3s; }
+.seen .result-bar i { animation: grow 1.2s both cubic-bezier(0.2, 0.7, 0.2, 1); }
+.result-row:nth-of-type(2) i { animation-delay: 0.2s; }
+.result-row:nth-of-type(3) i { animation-delay: 0.4s; }
+.result-row:nth-of-type(4) i { animation-delay: 0.6s; }
+.problem, .technology li, .uses li { transition: opacity 0.4s, transform 0.4s, box-shadow 0.3s; }
 .problem.seen:hover, .technology li.seen:hover, .uses li.seen:hover { transform: translateY(-6px); box-shadow: 0 18px 44px rgb(0 0 0 / 0.16); }
 
 .float { animation: float 3s infinite ease-in-out; }
@@ -482,11 +524,14 @@
 @media (prefers-reduced-motion: reduce) {
   .home *, .home *::before, .home *::after { animation: none !important; transition: none !important; }
   [data-reveal] { opacity: 1; transform: none; }
+  .problem-photo, .gallery figure > div { clip-path: none; }
+  .scroll-road { display: none; }
+  .closing-road .mini-ambulance { left: 50%; }
   .glow-always, .glow-junction { opacity: 0.6; }
   .junction-normal .junction-ambulance { transform: translate(var(--stopx), var(--stopy)); }
 }
 
-@media print { [data-reveal] { opacity: 1; transform: none; } }
+@media print { [data-reveal] { opacity: 1; transform: none; } .problem-photo, .gallery figure > div { clip-path: none; } }
 
 /* Invitation for hospitals */
 .join { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 20px 48px; }

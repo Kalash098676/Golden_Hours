@@ -15,6 +15,12 @@ export const phaseAt = (phases, seconds) => phases.find(({ to }) => seconds < to
 /** The colour a signal shows. Changes are in order, so the last one that has happened counts. */
 export const lightAt = (changes, seconds) => (changes.findLast(([time]) => time <= seconds) ?? changes[0])[1];
 
+/** Seconds since a signal turned green, or null while it is not green or has been green from the start. */
+export function greenSince(changes, seconds) {
+  const last = changes.findLastIndex(([time]) => time <= seconds);
+  return last > 0 && changes[last][1] === 'green' ? seconds - changes[last][0] : null;
+}
+
 /** Flat map coordinates that keep shapes right for a small area. */
 export function projector(positions, { x, y, width, height }) {
   const lats = positions.map(([lat]) => lat);
