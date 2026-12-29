@@ -42,6 +42,8 @@ const COVERAGE_STYLES = [
 const SEVERITY_MARKS = { 1: 'C', 2: 'S', 3: 'M' }; // letters, so colour is not the only sign
 
 /** @param {() => void} [options.onFollowEnd]  called when the user drags the map away from a followed ambulance */
+const METERS_PER_DEGREE = 111_320; // of latitude
+
 export function createCityMap(container, { onClick, onFollowEnd = () => {}, zoom = 15, wheelZoom = true }) {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const map = L.map(container, { center: CENTER, zoom, minZoom: 13, maxZoom: 19, scrollWheelZoom: wheelZoom });
@@ -263,7 +265,8 @@ export function createCityMap(container, { onClick, onFollowEnd = () => {}, zoom
       congestionLayer.clearLayers();
       for (const { position, radiusMeters, multiplier } of areas) {
         L.circle(position, { radius: radiusMeters, className: 'congestion-area', interactive: false }).addTo(congestionLayer);
-        L.marker(position, {
+        // On the upper edge, because the middle is often a junction with lights.
+        L.marker([position[0] + radiusMeters / METERS_PER_DEGREE, position[1]], {
           icon: labelIcon('congestion-label', `${multiplier}x slower`, [80, 20]), alt: 'Congestion', interactive: false, keyboard: false,
         }).addTo(congestionLayer);
       }

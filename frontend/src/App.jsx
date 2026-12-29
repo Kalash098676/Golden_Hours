@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { getRegistrations } from './api/rest.js';
 import { endSession, getSession, saveSession, whenSessionEnds } from './api/session.js';
 import Logo from './components/Logo.jsx';
 import StatusBadge from './components/StatusBadge.jsx';
@@ -19,6 +20,8 @@ const PAGES = [
   { path: 'job', label: 'My job', roles: ['driver'], Page: lazy(() => import('./pages/DriverPage.jsx')) },
 ];
 
+const REQUEST_CHECK_MS = 60_000;
+
 const readPath = () => window.location.hash.replace(/^#\/?/, '');
 const Loading = () => <main className="centre-page"><p className="muted" role="status">Loading…</p></main>;
 
@@ -27,6 +30,7 @@ export default function App() {
   const [message, setMessage] = useState('');
   const [path, setPath] = useState(readPath);
   const [connection, setConnection] = useState(null); // null: this page has no live data
+  const [requests, setRequests] = useState(0); // hospitals that wait for an admin
 
   useEffect(() => {
     const update = () => setPath(readPath());
@@ -37,6 +41,16 @@ export default function App() {
     });
     return () => window.removeEventListener('hashchange', update);
   }, []);
+
+  const isAdmin = user?.role === 'admin';
+  useEffect(() => {
+    if (!isAdmin) return undefined;
+    // Only a hint, so a failed check is tried again later without a message.
+    const check = () => getRegistrations().then((list) => setRequests(list.length), () => {});
+    check();
+    const timer = setInterval(check, REQUEST_CHECK_MS);
+    return () => clearInterval(timer);
+  }, [isAdmin]);
 
   const pages = PAGES.filter(({ roles }) => roles.includes(user?.role));
   const page = pages.find((candidate) => candidate.path === path) ?? pages[0];
@@ -88,7 +102,10 @@ export default function App() {
         <Logo />
         <nav aria-label="Pages">
           {pages.map(({ path: target, label }) => (
-            <a key={target} href={`#/${target}`} aria-current={target === page.path ? 'page' : undefined}>{label}</a>
+            <a key={target} href={`#/${target}`} aria-current={target === page.path ? 'page' : undefined}>
+              {label}
+              {target === 'manage' && requests > 0 && <span className="count" aria-label={`${requests} waiting for approval`}>{requests}</span>}
+            </a>
           ))}
         </nav>
         <div className="account">
@@ -98,7 +115,7 @@ export default function App() {
         </div>
       </header>
       <Suspense fallback={<Loading />}>
-        <page.Page user={user} onConnection={setConnection} />
+        <page.Page user={user} onConnection={setConnection} onRequests={setRequests} />
       </Suspense>
     </div>
   );

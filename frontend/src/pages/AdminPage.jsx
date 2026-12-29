@@ -8,7 +8,7 @@ import RemoveButton from '../components/RemoveButton.jsx';
 import Tabs from '../components/Tabs.jsx';
 import { useAttempt } from '../hooks/useAttempt.js';
 
-export default function AdminPage() {
+export default function AdminPage({ onRequests }) {
   const [data, setData] = useState(null);
   const [done, setDone] = useState('');
   const { error, attempt } = useAttempt();
@@ -18,7 +18,8 @@ export default function AdminPage() {
       getAmbulances(), getHospitals(), getSignals(), getNetwork(), getRegistrations(),
     ]);
     setData({ requests, ambulances, hospitals, signals, junctions: network.junctions });
-  }, []);
+    onRequests(requests.length);
+  }, [onRequests]);
   useEffect(() => { attempt(load); }, [attempt, load]);
 
   /** Sends a change, then loads the lists again so they show what was saved. */
