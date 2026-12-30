@@ -71,13 +71,19 @@ export function createHub({ server, allowedOrigins, verifyToken, getSnapshot, ge
   function logIn(socket, message) {
     const user = message?.type === 'auth' ? verifyToken(message.payload?.token) : null;
     if (!user) {
-      socket.close(NOT_LOGGED_IN, 'Invalid or expired login');
+      endLogin(socket, 'Invalid or expired login');
       return;
     }
-    const expiry = setTimeout(() => socket.close(NOT_LOGGED_IN, 'Login expired'), user.expiresAt - Date.now());
+    const expiry = setTimeout(() => endLogin(socket, 'Login expired'), user.expiresAt - Date.now());
     clients.set(socket, { user, raceId: null, expiry });
     send(socket, JSON.stringify({ type: 'auth.ok', payload: { role: user.role } }));
     sendVisible(socket, user, getSnapshot());
+  }
+
+  // Some hosts, such as Render, lose the close code on the way. So a normal message says it first.
+  function endLogin(socket, reason) {
+    if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'auth.ended', payload: {} }));
+    socket.close(NOT_LOGGED_IN, reason);
   }
 
   function parse(data) {
@@ -125,7 +131,7 @@ export function createHub({ server, allowedOrigins, verifyToken, getSnapshot, ge
     count: () => clients.size,
     /** After a user was disabled or got a new password. */
     endSession(userId) {
-      for (const [socket, { user }] of clients) if (user.id === userId) socket.close(NOT_LOGGED_IN, 'Login ended');
+      for (const [socket, { user }] of clients) if (user.id === userId) endLogin(socket, 'Login ended');
     },
     close() {
       clearInterval(heartbeat);

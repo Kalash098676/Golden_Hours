@@ -38,6 +38,11 @@ export function openSocket({ onMessage, onStatus }) {
       lastMessage = Date.now();
       try {
         const message = JSON.parse(event.data);
+        if (message.type === 'auth.ended') { // the close code can get lost on the way
+          lose({ code: NOT_LOGGED_IN });
+          current.close();
+          return;
+        }
         if (message.type === 'auth.ok') {
           retryDelay = FIRST_RETRY_MS;
           onStatus('live');

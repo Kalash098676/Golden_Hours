@@ -163,8 +163,9 @@ test('sockets are closed without a valid login', async () => {
   ];
   for (const { closed, messages } of attempts) {
     assert.equal(await closed, NOT_LOGGED_IN);
-    assert.equal(messages.length, 0);
+    assert.ok(messages.every(({ type }) => type === 'auth.ended'), 'nothing else is sent');
   }
+  assert.deepEqual(attempts.map(({ messages }) => messages.length), [0, 1, 1, 1]);
   assert.equal(await connect(auth(tokenFor('admin')), 'http://evil.example').closed, 1006); // wrong website
 });
 
@@ -205,6 +206,7 @@ test('ending a session closes the open connection of that user only', async () =
   await until(() => [driver, other].every((client) => types(client).has('snapshot')));
   hub.endSession('driver');
   assert.equal(await driver.closed, NOT_LOGGED_IN);
+  assert.equal(driver.messages.at(-1).type, 'auth.ended', 'hosts can lose the close code, so a message says it too');
   assert.equal(other.socket.readyState, WebSocket.OPEN);
   other.socket.close();
 });

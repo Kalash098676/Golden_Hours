@@ -164,6 +164,7 @@ connection with code 4401. The token is never part of the address, because addre
 | Message from the server | Content |
 |---|---|
 | `auth.ok` | The login worked |
+| `auth.ended` | The login is wrong, has expired or was ended. The connection closes right after it |
 | `snapshot` | Everything at once: after the login and when the fleet changes |
 | `state` | Places of ambulances and signals, 5 times per second |
 | `emergency.updated` | One emergency has a new step, ambulance or severity |

@@ -40,3 +40,29 @@ test('a silent connection counts as lost, and late messages of it are ignored', 
   mock.timers.tick(20_000);
   assert.deepEqual([sockets.length, log.at(-1)], [2, 'live']);
 });
+
+test('an ended login is noticed by its message, also when the close code gets lost', async (t) => {
+  mock.timers.enable({ apis: ['setInterval', 'setTimeout', 'Date'] });
+  t.after(() => mock.timers.reset());
+  const sockets = [];
+  globalThis.window = { location: { origin: 'http://localhost' } };
+  globalThis.WebSocket = class {
+    static OPEN = 1;
+    readyState = 1;
+    constructor() { sockets.push(this); }
+    send() {}
+    close() { this.closed = true; }
+    say(type) { this.onmessage({ data: JSON.stringify({ type }) }); }
+  };
+  const { whenSessionEnds } = await import('../src/api/session.js');
+  const { openSocket } = await import('../src/api/socket.js');
+  const [log, reasons] = [[], []];
+  whenSessionEnds((reason) => reasons.push(reason));
+  openSocket({ onStatus: (status) => log.push(status), onMessage() {} });
+  sockets[0].say('auth.ok');
+  sockets[0].say('auth.ended');
+  sockets[0].onclose({ code: 1006 });
+  mock.timers.tick(20_000);
+  assert.deepEqual(reasons, ['Your login has expired. Please log in again.']);
+  assert.deepEqual([sockets.length, sockets[0].closed, log.at(-1)], [1, true, 'live'], 'it does not try again');
+});
