@@ -8,6 +8,7 @@ import {
 } from '../report/tripReport.js';
 import BarChart from './charts/BarChart.jsx';
 import TrendChart from './charts/TrendChart.jsx';
+import EmptyState from './EmptyState.jsx';
 
 const SERIES = [{ key: 'median', name: 'Median', className: 'series-corridor' }, { key: 'p90', name: 'Slowest 10%', className: 'series-slowest' }];
 const START = { range: 'month', from: '', to: '', type: '', severity: '', area: '' };
@@ -60,7 +61,7 @@ export default function TripReport() {
 
   return (
     <section aria-label="Saved trips">
-      <h3>Saved trips <span className="data-kind">Live simulation, saved</span></h3>
+      <h2>Saved trips <span className="data-kind">Live simulation, saved</span></h2>
       <div className="filters">
         <Choice label="Time" value={filters.range} options={RANGES} onChange={set('range')} />
         {filters.range === 'custom' && ['from', 'to'].map((key) => (
@@ -84,7 +85,7 @@ export default function TripReport() {
 
 function Numbers({ report, filters, waiting }) {
   const { trend, hotspots, workload, perHospital, limited } = report;
-  if (report.calls === 0) return <p className="muted" role="status">No trips for: {describeFilters(filters)}. Add an emergency on the live map, or choose a longer time.</p>;
+  if (report.calls === 0) return <div role="status"><EmptyState icon="chart" title="No trips to show">No trips for: {describeFilters(filters)}. Add an emergency on the live map, or choose a longer time.</EmptyState></div>;
   const largest = Math.max(...trend.points.map(({ p90 }) => p90 ?? 0), 1);
   return (
     <div aria-busy={waiting} className={waiting ? 'waiting' : undefined}>
@@ -95,18 +96,20 @@ function Numbers({ report, filters, waiting }) {
       </dl>
       {limited && <p className="muted">Only the newest {limited.toLocaleString('en')} trips are counted.</p>}
 
-      <h4>Response time by {trend.by}</h4>
-      <TrendChart
-        title={`Response time by ${trend.by}`} series={SERIES} rowHeading={trend.by === 'hour' ? 'Hour' : 'Day'}
-        ticks={timeTicks(largest)} format={formatDuration}
-        points={trend.points.map(({ key, calls, median, p90 }) => ({
-          time: keyTime(key), label: formatKey(key, trend.by), values: { median, p90 }, note: `${calls} ${calls === 1 ? 'call' : 'calls'}`,
-        }))}
-      />
+      <h3>Response time by {trend.by}</h3>
+      {!trend.points.some(({ median }) => median != null) ? <EmptyState icon="chart" title="No finished response yet">The chart starts when an ambulance has reached a patient.</EmptyState> : (
+        <TrendChart
+          title={`Response time by ${trend.by}`} series={SERIES} rowHeading={trend.by === 'hour' ? 'Hour' : 'Day'}
+          ticks={timeTicks(largest)} format={formatDuration}
+          points={trend.points.map(({ key, calls, median, p90 }) => ({
+            time: keyTime(key), label: formatKey(key, trend.by), values: { median, p90 }, note: `${calls} ${calls === 1 ? 'call' : 'calls'}`,
+          }))}
+        />
+      )}
 
       <div className="page-columns">
         <div>
-          <h4>Places with the most calls</h4>
+          <h3>Places with the most calls</h3>
           {hotspots.length === 0 ? <p className="muted">No two calls were close together.</p> : (
             <table>
               <thead><tr><th scope="col">Near</th><th scope="col">Calls</th><th scope="col">Average response</th></tr></thead>
@@ -115,7 +118,7 @@ function Numbers({ report, filters, waiting }) {
           )}
         </div>
         <div>
-          <h4>How busy each ambulance was</h4>
+          <h3>How busy each ambulance was</h3>
           <table>
             <thead><tr><th scope="col">Ambulance</th><th scope="col">Completed trips</th><th scope="col">Busy</th></tr></thead>
             <tbody>{workload.perAmbulance.map(({ id, code, trips, share }) => <tr key={id}><th scope="row">{code}</th><td>{trips}</td><td>{percent(share)}</td></tr>)}</tbody>
@@ -125,7 +128,7 @@ function Numbers({ report, filters, waiting }) {
 
       {perHospital.length > 0 && (
         <>
-          <h4>Completed trips per hospital</h4>
+          <h3>Completed trips per hospital</h3>
           <BarChart
             title="Completed trips per hospital" rowHeading="Hospital" series={[{ name: 'Trips', className: 'series-corridor' }]}
             rows={perHospital.map(({ hospital, trips }) => ({ key: hospital, label: hospital, values: [trips] }))} format={(value) => value.toLocaleString('en')}

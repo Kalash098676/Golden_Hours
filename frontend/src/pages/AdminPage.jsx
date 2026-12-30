@@ -6,17 +6,24 @@ import {
 import AdminOverview from '../components/AdminOverview.jsx';
 import AuditLog from '../components/AuditLog.jsx';
 import { NumberField, PlaceField, SpecialtyFields } from '../components/HospitalFields.jsx';
+import EmptyState from '../components/EmptyState.jsx';
 import NewPassword from '../components/NewPassword.jsx';
+import PageHead from '../components/PageHead.jsx';
 import RemoveButton from '../components/RemoveButton.jsx';
 import Tabs from '../components/Tabs.jsx';
 import UserList from '../components/UserList.jsx';
 import { useAttempt } from '../hooks/useAttempt.js';
+import { useSearch } from '../hooks/useSearch.jsx';
+
+const DUTIES = { SIMULATED: ['Simulated', 'badge-blue'], ON: ['On duty', 'badge-green'], OFF: ['Off duty', ''], NEW: ['Waiting for its driver', 'badge-amber'] };
 
 export default function AdminPage({ onRequests }) {
   const [data, setData] = useState(null);
   const [done, setDone] = useState('');
   const [login, setLogin] = useState(null); // a password that was just made
   const { error, attempt } = useAttempt();
+  const [hospitalSearch, isHospital] = useSearch('Search hospitals');
+  const [signalSearch, isSignal] = useSearch('Search junctions');
 
   const load = useCallback(async () => {
     const [ambulances, hospitals, signals, network, requests] = await Promise.all([
@@ -60,9 +67,9 @@ export default function AdminPage({ onRequests }) {
   const ambulanceForms = (
     <section>
       <ul className="rows">
-        {ambulances.map(({ id, code }) => (
+        {ambulances.map(({ id, code, duty }) => (
           <li key={id}>
-            <strong>{code}</strong>
+            <span className="row-name"><strong>{code}</strong>{DUTIES[duty] && <span className={`badge ${DUTIES[duty][1]}`}>{DUTIES[duty][0]}</span>}</span>
             <form onSubmit={onSubmit(`${code} moved.`, (values) => moveAmbulance(id, placeOf(values)))}>
               <PlaceField junctions={junctions} label={`Move ${code} to`} />
               <button type="submit">Move</button>
@@ -85,8 +92,9 @@ export default function AdminPage({ onRequests }) {
   const hospitalForms = (
     <section>
       <p className="muted">Specialties and bed counts are made up for this simulation.</p>
+      {hospitalSearch}
       <ul className="rows">
-        {hospitals.map(({ id, name, specialties, totalBeds, freeBeds, plan }) => (
+        {hospitals.filter(({ name, specialties }) => isHospital(name, ...specialties)).map(({ id, name, specialties, totalBeds, freeBeds, plan }) => (
           <li key={id}>
             <span><strong>{name}</strong><br /><span className="muted">{specialties.join(', ')}</span></span>
             <form
@@ -126,7 +134,7 @@ export default function AdminPage({ onRequests }) {
   const requestList = (
     <section>
       <p className="muted">Hospitals that filled in the public registration page. Approving adds the hospital, its ambulances and a login for the hospital, which then adds its own drivers.</p>
-      {requests.length === 0 ? <p>No requests are waiting. Share the address of the <a href="#/register">registration page</a> with a hospital.</p> : (
+      {requests.length === 0 ? <EmptyState icon="check" title="No requests are waiting">Share the address of the <a href="#/register">registration page</a> with a hospital.</EmptyState> : (
         <ul className="rows">
           {requests.map(({ id, hospital: { name, specialties, totalBeds }, ambulances: asked }) => (
             <li key={id}>
@@ -146,8 +154,9 @@ export default function AdminPage({ onRequests }) {
   const signalForms = (
     <section>
       <p className="muted">Seconds per phase. The main road is phase 1 and the crossing road is phase 2.</p>
+      {signalSearch}
       <ul className="rows">
-        {signals.map(({ junctionId, name, timings: { green, yellow, allRed } }) => (
+        {signals.filter(({ name }) => isSignal(name)).map(({ junctionId, name, timings: { green, yellow, allRed } }) => (
           <li key={junctionId}>
             <strong>{name}</strong>
             <form
@@ -170,8 +179,7 @@ export default function AdminPage({ onRequests }) {
 
   return (
     <main className="page">
-      <h2>Manage</h2>
-      <p className="muted">Changes apply to the live simulation at once and are saved.</p>
+      <PageHead title="Manage">Ambulances, hospitals, signals and logins. Changes apply to the live simulation at once and are saved.</PageHead>
       {error && <p className="error" role="alert">{error}</p>}
       <p className="saved" role="status">{done}</p>
 

@@ -1,8 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { getRegistrations } from './api/rest.js';
 import { endSession, getSession, onStorageChange, saveSession, whenSessionEnds } from './api/session.js';
-import Logo from './components/Logo.jsx';
-import StatusBadge from './components/StatusBadge.jsx';
+import Sidebar, { readNarrow } from './components/Sidebar.jsx';
 import { isKnown, PUBLIC_PAGES, readPath } from './publicPages.js';
 
 // Each page is a separate download, so the home page does not load the map library.
@@ -14,12 +13,12 @@ const LoginPage = lazy(() => import('./pages/LoginPage.jsx'));
 
 // Hiding a page is only for convenience. The server checks every request.
 const PAGES = [
-  { path: 'live', label: 'Live map', roles: ['admin', 'dispatcher'], Page: lazy(() => import('./pages/LivePage.jsx')) },
-  { path: 'race', label: 'Race', roles: ['admin', 'dispatcher'], Page: lazy(() => import('./pages/RacePage.jsx')) },
-  { path: 'analytics', label: 'Analytics', roles: ['admin', 'dispatcher'], Page: lazy(() => import('./pages/AnalyticsPage.jsx')) },
-  { path: 'manage', label: 'Manage', roles: ['admin'], Page: lazy(() => import('./pages/AdminPage.jsx')) },
-  { path: 'hospital', label: 'Our hospital', roles: ['hospital'], Page: lazy(() => import('./pages/HospitalPage.jsx')) },
-  { path: 'job', label: 'My job', roles: ['driver'], Page: lazy(() => import('./pages/DriverPage.jsx')) },
+  { path: 'live', label: 'Live map', icon: 'map', roles: ['admin', 'dispatcher'], Page: lazy(() => import('./pages/LivePage.jsx')) },
+  { path: 'race', label: 'Race', icon: 'race', roles: ['admin', 'dispatcher'], Page: lazy(() => import('./pages/RacePage.jsx')) },
+  { path: 'analytics', label: 'Analytics', icon: 'chart', roles: ['admin', 'dispatcher'], Page: lazy(() => import('./pages/AnalyticsPage.jsx')) },
+  { path: 'manage', label: 'Manage', icon: 'settings', roles: ['admin'], Page: lazy(() => import('./pages/AdminPage.jsx')) },
+  { path: 'hospital', label: 'Our hospital', icon: 'hospital', roles: ['hospital'], Page: lazy(() => import('./pages/HospitalPage.jsx')) },
+  { path: 'job', label: 'My job', icon: 'job', roles: ['driver'], Page: lazy(() => import('./pages/DriverPage.jsx')) },
 ];
 
 const PUBLIC = {
@@ -39,6 +38,7 @@ export default function App() {
   const [message, setMessage] = useState('');
   const [path, setPath] = useState(readPath);
   const [connection, setConnection] = useState(null); // null: this page has no live data
+  const [narrow, setNarrow] = useState(readNarrow); // the menu shows only icons
   const [requests, setRequests] = useState(0); // hospitals that wait for an admin
 
   useEffect(() => {
@@ -114,23 +114,8 @@ export default function App() {
   }
 
   return (
-    <div className="shell">
-      <header className="topbar">
-        <Logo />
-        <nav aria-label="Pages">
-          {pages.map(({ path: target, label }) => (
-            <a key={target} href={`#/${target}`} aria-current={target === page.path ? 'page' : undefined}>
-              {label}
-              {target === 'manage' && requests > 0 && <span className="count" aria-label={`${requests} waiting for approval`}>{requests}</span>}
-            </a>
-          ))}
-        </nav>
-        <div className="account">
-          {connection && <StatusBadge connection={connection} />}
-          <span className="muted account-name">{user.username}</span>
-          <button type="button" onClick={logOut}>Log out</button>
-        </div>
-      </header>
+    <div className={`shell${narrow ? ' narrow' : ''}${pages.length === 1 ? ' single' : ''}`}>
+      <Sidebar pages={pages} current={page.path} user={user} requests={requests} connection={connection} onNarrow={setNarrow} onLogOut={logOut} />
       <Suspense fallback={<Loading />}>
         <page.Page user={user} onConnection={setConnection} onRequests={setRequests} />
       </Suspense>

@@ -52,7 +52,7 @@ export default function CallActions({ calls, emergency: { id, ambulanceId, statu
     <div className="call-actions">
       <div className="buttons">
         {status !== 'TO_HOSPITAL' && (
-          <button type="button" disabled={disabled} aria-expanded={open === 'assign'} onClick={() => show('assign')}>
+          <button type="button" className={ambulanceId ? undefined : 'primary'} disabled={disabled} aria-expanded={open === 'assign'} onClick={() => show('assign')}>
             {ambulanceId ? 'Change ambulance' : 'Choose ambulance'}
           </button>
         )}

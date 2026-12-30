@@ -1,15 +1,15 @@
 /* The public demo */
 .map-error { position: absolute; z-index: 1000; top: 64px; left: 50%; width: max-content; max-width: calc(100% - 24px); margin: 0; transform: translateX(-50%); background: var(--surface); }
-.demo .account a { color: var(--text); font-size: 0.9375rem; }
+.demo .account a { color: #fff; font-size: 0.9375rem; }
 .demo-actions .toggle { margin: 0 0 6px; }
 
-.demo-card { position: absolute; z-index: 1000; top: 50%; left: 50%; display: grid; gap: 14px; width: min(520px, calc(100% - 24px)); max-height: calc(100% - 24px); padding: 26px; overflow-y: auto; transform: translate(-50%, -50%); border: 1px solid var(--line); border-radius: 12px; background: var(--surface); line-height: 1.5; }
+.demo-card { position: absolute; z-index: 1000; top: 50%; left: 50%; display: grid; gap: 14px; width: min(520px, calc(100% - 24px)); max-height: calc(100% - 24px); padding: 26px; overflow-y: auto; transform: translate(-50%, -50%); border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: var(--float); line-height: 1.5; }
 .demo-card h1 { font: 600 1.9rem/1.1 var(--condensed); text-wrap: balance; }
 .story-result th:first-child { padding-right: 8px; }
 .story-result caption { padding-bottom: 4px; text-align: left; font-weight: 600; }
 .story-result .best td, .story-result .best th { color: var(--accent); font-weight: 600; }
 
-.story-caption { position: absolute; z-index: 1000; bottom: 28px; left: 50%; display: grid; gap: 10px; width: min(620px, calc(100% - 24px)); padding: 14px 18px 16px; transform: translateX(-50%); border: 1px solid var(--line); border-radius: 12px; background: rgb(13 25 54 / 0.97); }
+.story-caption { position: absolute; z-index: 1000; bottom: 28px; left: 50%; display: grid; gap: 10px; width: min(620px, calc(100% - 24px)); padding: 14px 18px 16px; transform: translateX(-50%); border: 1px solid var(--line); border-radius: 12px; background: var(--veil); }
 .story-progress { display: flex; gap: 4px; }
 .story-progress span { flex: 1; height: 3px; border-radius: 2px; background: var(--line); }
 .story-progress .done { background: var(--accent); }
@@ -20,6 +20,11 @@
 .beats { display: grid; gap: 14px; padding-left: 20px; font-size: 0.9375rem; }
 .beats .muted { display: block; margin-top: 2px; line-height: 1.45; }
 
+/* On a tablet, too, the map fills the screen until the visitor explores. */
+@media (min-width: 761px) and (max-width: 1000px) {
+  .demo:not(.demo-explore) .layout:not(.driver) { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+  .demo:not(.demo-explore) .panel { display: none; }
+}
 @media (max-width: 760px) {
   .demo-note { order: 3; width: 100%; }
   /* The map fills the screen until the visitor explores; then the controls come below it. */

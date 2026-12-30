@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CONDITIONS, MEASURES, showDifference } from '../dayStudy.js';
+import { bestOf, CONDITIONS, MEASURES, showDifference } from '../dayStudy.js';
 
 /**
  * A saved experiment with whole days: choose a condition and a measure, and compare the methods.
@@ -14,6 +14,7 @@ export default function DayResult({ study, names, best }) {
   const { methods, comparisons } = conditions[condition];
   const measure = MEASURES[measureKey];
   const values = Object.keys(names).map((key) => ({ key, value: measure.of(methods[key]) }));
+  const winner = bestOf(study, names, condition, measureKey);
   const largest = Math.max(...values.map(({ value }) => value), 1);
 
   return (
@@ -38,7 +39,7 @@ export default function DayResult({ study, names, best }) {
       <ul className="days-bars" aria-label={`${measure.name}, ${CONDITIONS[condition].name}`}>
         {values.map(({ key, value }) => (
           <li key={key}>
-            <span>{names[key]}</span>
+            <span>{names[key]}{key === winner && <span className="badge badge-green best-mark">Best value</span>}</span>
             <span className="days-bar" aria-hidden="true"><i className={key === best ? 'best' : ''} style={{ width: `${(100 * value) / largest}%` }} /></span>
             <strong>{measure.show(value)}</strong>
           </li>

@@ -1,7 +1,7 @@
 import { PHOTOS, PROBLEMS } from '../components/home/content.js';
 import FlowChart from '../components/home/FlowChart.jsx';
 import HomeFrame, { PageHead } from '../components/home/HomeFrame.jsx';
-import Icon from '../components/home/Icon.jsx';
+import Icon from '../components/Icon.jsx';
 import Journey from '../components/home/Journey.jsx';
 import PositionMap from '../components/home/PositionMap.jsx';
 import { Junction } from '../components/home/Scenes.jsx';

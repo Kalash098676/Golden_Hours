@@ -15,13 +15,34 @@ export const REASONS = [
   ['map', 'Planning ahead closes gaps', 'Calls follow patterns by place and time. Waiting where the next call is likely shortens the drive.'],
 ];
 
-/** The five steps on the home page. */
+/** The four steps on the home page. */
 export const STEPS = [
-  ['city', 'Predict emergency demand', 'A model estimates how many calls to expect in each area and part of the day.'],
-  ['emergency', 'Identify high-demand locations', 'The map shows where the next calls are most likely.'],
-  ['identify', 'Optimize ambulance waiting positions', 'A planner picks the spots with the shortest expected drive and no large gaps.'],
-  ['choose', 'Generate emergency routes', 'The ambulance that can arrive first is sent, and its route adapts to traffic.'],
-  ['corridor', 'Coordinate ambulance and traffic priority', 'Simulated signals turn green early for critical patients.'],
+  ['city', 'Expect the next call', 'Calls follow patterns. The system estimates where help is likely to be needed at this time of day.'],
+  ['identify', 'Wait in the right place', 'Free ambulances wait close to those places, instead of all at one base.'],
+  ['choose', 'Send the closest one', 'The ambulance that can arrive first is sent, and its route avoids traffic jams.'],
+  ['corridor', 'Clear the way', 'Simulated traffic lights turn green early when a patient is critical.'],
+];
+
+/** What GoldenHour decides. The third one also shows SIGNAL_HELP. */
+export const IDEAS = [
+  ['pin', 'Where to wait', 'Six ambulances can cover an area well or badly. A planner compares possible waiting places and picks the ones with the shortest expected drive.'],
+  ['route', 'Which way to drive', 'The shortest road is not always the fastest. Routes use the expected traffic at that hour, and change when a jam appears.'],
+  ['signal', 'Who goes first', 'If patients have to wait, the most urgent one gets the next ambulance. Traffic lights help in the same order:'],
+];
+
+/** What each person gets. Everything here is a part of the app, or a measured result of the simulation. */
+export const ROLES = [
+  ['people', 'Patients', 'In the simulation, the average patient is reached sooner. Some wait longer, and the results show that too.'],
+  ['screen', 'Dispatchers', 'All calls, ambulances and arrival times on one map, with a recommended ambulance and routes to compare.'],
+  ['job', 'Ambulance drivers', 'Only their own job on a phone, with route and signals, in English, Hindi or Kannada.'],
+  ['hospital', 'Hospitals', 'Who is on the way, how urgent it is and when they arrive.'],
+];
+
+/** The same three groups as in the README. */
+export const STAGES = [
+  ['Works today', 'badge-green', ['Choosing waiting places, sending ambulances and changing routes', 'Live map, and pages for admins, dispatchers, hospitals and drivers', 'A phone that moves an ambulance on the map by GPS', 'Reports, activity log, accounts and permissions']],
+  ['Simulated', 'badge-blue', ['Patients, and ambulances without a phone', 'Traffic, and the predictions learned from it', 'The traffic lights', 'Hospital beds and specialties']],
+  ['Planned, needs partners', 'badge-amber', ['Live positions of real ambulances', 'Real call records and traffic data', 'Signal controllers of the city, with its approval', 'A connection to hospital systems']],
 ];
 
 /** The zigzag on the solution page. */
@@ -74,7 +95,7 @@ export const FEATURES = [
   ['coverage', 1180, 720, 'Coverage map', 'Colours every road by the drive from the closest free ambulance, and shows better waiting spots.', 'Coverage map: roads coloured by the drive from the closest ambulance, with six planned waiting spots'],
   ['driver', 390, 780, 'Driver page', 'Only the driver’s own job and route, in English, Hindi or Kannada.', 'Driver page in Kannada on a phone, with the current job, the help from signals and the condition of the patient'],
   ['signals', 808, 677, 'Two ambulances, one junction', 'The more urgent patient goes first, and the reason is shown on the map.', 'Two ambulances approach the same junction, and the caption explains which one goes first'],
-  ['race', 1562, 585, 'Race the same trip twice', 'Normal signals on one side and a green corridor on the other. Everything else is equal.', 'Two maps side by side: with normal signals the ambulance has waited at red, with the green corridor it has not'],
+  ['race', 1389, 644, 'Race the same trip twice', 'Normal signals on one side and a green corridor on the other. Everything else is equal.', 'Two maps side by side: with normal signals the ambulance has waited at red, with the green corridor it has not'],
 ];
 
 export const TECHNOLOGY = [

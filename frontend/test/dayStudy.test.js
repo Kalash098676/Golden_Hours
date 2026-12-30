@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { CONDITIONS, MEASURES, METHODS, PLANNERS, showDifference } from '../src/dayStudy.js';
+import { CONDITIONS, MEASURES, METHODS, PLANNERS, bestOf, showDifference } from '../src/dayStudy.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 const study = JSON.parse(read('src/data/days.json'));
@@ -63,4 +63,10 @@ test('the planner study is the same everywhere, and its texts say what it found'
   assert.equal(Math.round(dynamicEager.movingMinutesPerAmbulance / demandBusy.movingMinutesPerAmbulance), 2);
   const { results } = JSON.parse(read('../backend/data/demand.json'));
   for (const { choose, test: score } of results) assert.ok(readme.includes(`| ${choose.toFixed(3)} | ${score.toFixed(3)} |`));
+});
+
+test('the best method follows the direction of the measure, and a tie has no winner', () => {
+  const study = { conditions: { normal: { methods: { a: { meanResponse: 90, coverage: 40, utilization: 9, medianResponse: 5 }, b: { meanResponse: 80, coverage: 30, utilization: 8, medianResponse: 5 } } } } };
+  const best = (measure) => bestOf(study, { a: 'A', b: 'B' }, 'normal', measure);
+  assert.deepEqual(['meanResponse', 'coverage', 'utilization', 'medianResponse'].map(best), ['b', 'a', null, null]);
 });

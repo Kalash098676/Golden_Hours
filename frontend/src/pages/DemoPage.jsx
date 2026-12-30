@@ -4,6 +4,7 @@ import CoveragePanel from '../components/CoveragePanel.jsx';
 import EmergencyList from '../components/EmergencyList.jsx';
 import FleetList from '../components/FleetList.jsx';
 import Logo from '../components/Logo.jsx';
+import LiveNumbers from '../components/LiveNumbers.jsx';
 import MapForm from '../components/MapForm.jsx';
 import MapLegend from '../components/MapLegend.jsx';
 import RouteCard from '../components/RouteCard.jsx';
@@ -271,6 +272,7 @@ export default function DemoPage() {
           {exploring ? (
             <>
               <SimControls canAdmin sim={live.sim} disabled={disabled} onChange={change} />
+              <LiveNumbers ambulances={live.ambulances} emergencies={live.emergencies} />
               <section className="demo-actions">
                 <label className="toggle">
                   <input

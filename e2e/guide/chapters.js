@@ -27,7 +27,7 @@ async function visitor({ page, camera }) {
   step('Open the live simulation', 'Anyone can do this without a login. "Play the story" explains one emergency. "Explore on my own" gives you the controls.');
   await wait(3500);
   await click(button(page, 'Explore on my own'));
-  step('Look at the map', 'Blue boxes are ambulances, H is a hospital, and the small lights are traffic signals. Bright roads take longer to reach.');
+  step('Look at the map', 'Green boxes are free ambulances, H is a hospital, and the small lights are traffic signals. Dark roads take longer to reach.');
   await wait(4500);
   step('Click where the patient is', 'A click on the map opens a small form at that place.');
   await clickAt(600, 455);
@@ -58,7 +58,7 @@ async function dispatcher({ page, camera, admin }) {
   await type(page.getByLabel('Password', { exact: true }), admin.password);
   await click(button(page, 'Log in'));
   await page.getByText('Random emergency').waitFor();
-  step('The live map', 'Every dispatcher sees the same ambulances at the same time. "Live" at the top means that the connection works.');
+  step('The live map', 'Every dispatcher sees the same ambulances at the same time. "Live" in the menu means that the connection works.');
   await wait(4500);
   step('Add an emergency', 'Click the map at the place of the patient, or use "Random emergency" for a quick try.');
   await clickAt(480, 300);

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { addDispatcher, getUsers, resetDispatcherPassword, setDispatcherDisabled } from '../api/rest.js';
 import { useAttempt } from '../hooks/useAttempt.js';
+import { useSearch } from '../hooks/useSearch.jsx';
 import NewPassword from './NewPassword.jsx';
 import RemoveButton from './RemoveButton.jsx';
 
@@ -11,6 +12,7 @@ export default function UserList() {
   const [users, setUsers] = useState(null);
   const [login, setLogin] = useState(null); // a password that was just made
   const { error, attempt } = useAttempt();
+  const [search, matches] = useSearch('Search users');
   const load = useCallback(async () => setUsers(await getUsers()), []);
   useEffect(() => { attempt(load); }, [attempt, load]);
 
@@ -29,16 +31,17 @@ export default function UserList() {
     <section>
       <p className="muted">You can add and change dispatchers here. Hospitals add their own drivers, and a hospital gets its login when you approve its request.</p>
       {error && <p className="error" role="alert">{error}</p>}
+      {search}
       {Object.entries(ROLES).map(([role, name]) => {
-        const list = users.filter((user) => user.role === role);
+        const list = users.filter((user) => user.role === role && matches(user.username));
         return (
           <div key={role}>
-            <h3>{name} <span className="muted">{list.length}</span></h3>
+            <h2>{name} <span className="muted">{list.length}</span></h2>
             <ul className="rows">
               {list.map(({ id, username, disabled }) => (
                 <li key={id}>
                   <strong>{username}</strong>
-                  <span className="muted">{disabled ? 'Cannot log in' : 'Can log in'}</span>
+                  <span className={`badge ${disabled ? '' : 'badge-green'}`}>{disabled ? 'Cannot log in' : 'Can log in'}</span>
                   {role === 'dispatcher' && (
                     <span className="buttons">
                       {disabled

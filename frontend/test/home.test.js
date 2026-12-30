@@ -85,9 +85,9 @@ test('an unknown address is not found, and never shows the login', () => {
   for (const path of ['nothing', 'demo/x', 'live/x', 'phone', 'phone/', 'constructor', 'Home', '/']) assert.equal(isKnown(path), false, path);
 });
 
-test('home explains five steps, ends with About, and the zigzag has eight steps with one branch', () => {
-  for (const id of ['why', 'how', 'try', 'proof', 'system', 'more', 'about']) assert.ok(pageSource('home').includes(`id="${id}"`), id);
-  assert.deepEqual([STEPS.length, REASONS.length], [5, 4]);
+test('home explains four steps, ends with About, and the zigzag has eight steps with one branch', () => {
+  for (const id of ['why', 'how', 'ideas', 'roles', 'stage', 'try', 'proof', 'system', 'more', 'about']) assert.ok(pageSource('home').includes(`id="${id}"`), id);
+  assert.deepEqual([STEPS.length, REASONS.length], [4, 4]);
   assert.match(read('src/pages/HomePage.jsx').toString(), /<About \/>\s*<\/HomeFrame>/);
   assert.equal(JOURNEY.length, 8);
   assert.deepEqual(JOURNEY.filter(({ branch }) => branch).map(({ title }) => title), ['Signals react']);

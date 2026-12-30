@@ -29,7 +29,7 @@ export default function AdminOverview() {
     <>
       {error && <p className="error" role="alert">{error} The numbers below are the last known ones.</p>}
       <section>
-        <h3>Right now</h3>
+        <h2>Right now</h2>
         <dl className="tiles">
           <Tile name="Open emergencies" value={emergencies.open}>{emergencies.critical} critical, {emergencies.waiting} waiting for an ambulance</Tile>
           <Tile name="Free ambulances" value={`${ambulances.free} of ${ambulances.total}`}>{ambulances.onTrip} on a trip{ambulances.total > 0 && ` (${Math.round((ambulances.onTrip / ambulances.total) * 100)}% in use)`}</Tile>
@@ -38,7 +38,7 @@ export default function AdminOverview() {
         </dl>
       </section>
       <section>
-        <h3>All saved emergencies</h3>
+        <h2>All saved emergencies</h2>
         <dl className="tiles">
           <Tile name="Total" value={saved.total.toLocaleString()}>since the database was set up</Tile>
           <Tile name="Completed" value={saved.completed.toLocaleString()}>patient reached a hospital</Tile>
@@ -47,7 +47,7 @@ export default function AdminOverview() {
         </dl>
       </section>
       <section>
-        <h3>System</h3>
+        <h2>System</h2>
         <dl className="tiles">
           <Tile name="Database" value={system.databaseMs === null ? 'No answer' : `${system.databaseMs} ms`}>time for one answer</Tile>
           <Tile name="Live connections" value={system.clients}>open pages with a login</Tile>

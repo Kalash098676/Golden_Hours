@@ -2,10 +2,18 @@ import { useEffect, useRef, useState } from 'react';
 import { getNetwork, startRace } from '../api/rest.js';
 import { openSocket } from '../api/socket.js';
 import BarChart from '../components/charts/BarChart.jsx';
+import DayResult from '../components/DayResult.jsx';
+import PageHead from '../components/PageHead.jsx';
 import RaceMap from '../components/RaceMap.jsx';
 import { useAttempt } from '../hooks/useAttempt.js';
 import { formatDuration, formatSeconds, RACE_SERIES, SEVERITIES, TYPES } from '../labels.js';
 
+import planner from '../data/planner.json';
+import { bestOf, PLANNERS } from '../dayStudy.js';
+
+const fastest = bestOf(planner, PLANNERS, 'normal', 'meanResponse');
+// Is the fastest one really faster than the one in use, or could it be luck?
+const isClear = planner.conditions.normal.comparisons.find(({ from, to }) => from === planner.chosen && to === fastest)?.meanResponse.significant;
 const randomPlace = ({ junctions }) => junctions[Math.floor(Math.random() * junctions.length)].position;
 
 export default function RacePage({ onConnection }) {
@@ -80,10 +88,8 @@ export default function RacePage({ onConnection }) {
 
   return (
     <main className="page race-page">
-      <div>
-        <h2>Race</h2>
-        <p className="muted">The same emergency twice: once with normal signals, once with the green corridor. Critical patients get the full corridor, serious ones only a longer green, and normal ones no help.</p>
-      </div>
+      <PageHead title="Race">The same emergency twice: once with normal signals, once with the green corridor. Critical patients get the full corridor, serious ones only a longer green, and normal ones no help.</PageHead>
+      <section>
       <form className="race-form" onSubmit={submit}>
         <label>Type
           <select name="type" disabled={running}>{Object.entries(TYPES).map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select>
@@ -104,6 +110,7 @@ export default function RacePage({ onConnection }) {
           {race && ` This race uses seed ${race.seed}.`}
         </p>
       </form>
+      </section>
       {error && <p className="error" role="alert">{error}</p>}
 
       {result && (
@@ -131,12 +138,19 @@ export default function RacePage({ onConnection }) {
       </div>
 
       <section>
-        <h3>What this comparison assumes</h3>
+        <h2>What this comparison assumes</h2>
         <p className="muted">
           Both sides use the same ambulance, hospital, roads, traffic, start time and seed. Only the signals behave
           differently. On the normal side the ambulance waits at every red light. Real ambulances often pass red lights
           carefully, so this may overstate the time saved. This is a simulation, not evidence of real savings.
         </p>
+      </section>
+
+      <section>
+        <h2>Which way of waiting is fastest?</h2>
+        <p className="muted">A race measures the signals. This saved experiment measures where free ambulances wait between calls, with green lights in every case.</p>
+        <p className="verdict"><strong>{PLANNERS[fastest]}</strong> had the shortest average response on a normal day. GoldenHour uses “{PLANNERS[planner.chosen]}”{fastest !== planner.chosen && `: ${isClear ? '' : 'the difference could be luck, and '}it needs much less driving without a patient`}. Look at both under “Show”.</p>
+        <DayResult study={planner} names={PLANNERS} best={planner.chosen} />
       </section>
     </main>
   );

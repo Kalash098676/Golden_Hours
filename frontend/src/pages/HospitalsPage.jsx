@@ -1,7 +1,7 @@
 import { HOSPITAL_POINTS } from '../components/home/content.js';
 import FlowChart from '../components/home/FlowChart.jsx';
 import HomeFrame, { PageHead } from '../components/home/HomeFrame.jsx';
-import Icon from '../components/home/Icon.jsx';
+import Icon from '../components/Icon.jsx';
 
 /** For hospitals with their own ambulances. */
 export default function HospitalsPage({ user, section }) {

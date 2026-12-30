@@ -57,7 +57,7 @@ export default function RaceMap({ title, side, raceId, network, place, onPick })
   return (
     <section className={`race-side ${result ? 'arrived' : ''}`}>
       <div className="race-heading">
-        <h3>{title}</h3>
+        <h2>{title}</h2>
         <span className="clock">{formatDuration(result?.totalSeconds ?? side?.simTime ?? 0)}</span>
         <span>{status}</span>
         <span className="muted">Waited at red: {formatDuration(atRed)}</span>

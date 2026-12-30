@@ -7,7 +7,7 @@ import { greenSince, lightAt, phaseAt, projector, trackPosition } from '../../ma
 import { useCanvas, wantsLessMotion } from './hooks.js';
 
 const { cases: { current, both: trip }, spots, patient } = scenarios;
-const ROUTE = '#4cc9f0';
+const ROUTE = '#7db0ff';
 const SPEED = 14;
 const ON_SCENE_SPEED = 120; // nothing moves while the crew treats the patient
 const REST_SECONDS = 45; // of the recording, shown at the hospital before the trip starts again

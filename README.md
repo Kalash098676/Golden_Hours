@@ -314,7 +314,9 @@ None of this exists yet. Steps 4 and 5 must work before the first real signal ch
 - Coverage map, planned waiting spots, and a suggested move when ambulances are busy
 - Signals that always pass through yellow and all-red, with ranked conflicts
 - Predicted traffic, congestion added by an admin, and rerouting
-- Race view: the same trip with normal signals and with the corridor
+- Race view: the same trip with normal signals and with the corridor, and a comparison of four ways to let ambulances wait, with the best value marked
+- One design for all roles: a menu that folds on a computer and moves to the bottom edge of a phone, states with a word and a colour,
+  search in long lists, and texts that say what is missing when a list is empty
 - Analytics of all saved trips: average, median and slowest 10% of the response times, dispatch and travel times, how busy each ambulance was,
   places with the most calls, and a trend by day or hour, compared with the period before
 - Filters by time, type, severity and area, and downloads as CSV and PDF (made in the browser, without another service)

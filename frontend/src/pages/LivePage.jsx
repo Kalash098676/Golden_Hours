@@ -8,6 +8,7 @@ import CorridorPanel from '../components/CorridorPanel.jsx';
 import CoveragePanel from '../components/CoveragePanel.jsx';
 import EmergencyList from '../components/EmergencyList.jsx';
 import FleetList from '../components/FleetList.jsx';
+import LiveNumbers from '../components/LiveNumbers.jsx';
 import MapForm from '../components/MapForm.jsx';
 import MapLegend from '../components/MapLegend.jsx';
 import RouteCard from '../components/RouteCard.jsx';
@@ -240,6 +241,7 @@ export default function LivePage({ user, onConnection }) {
       <aside className="panel">
         {error && <p className="error" role="alert">{error}</p>}
         <SimControls canAdmin={canAdmin} sim={live.sim} disabled={offline} onChange={change} />
+        <LiveNumbers ambulances={live.ambulances} emergencies={live.emergencies} />
         <Tabs
           label="Simulation details"
           tabs={[

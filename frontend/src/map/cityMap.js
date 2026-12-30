@@ -31,22 +31,22 @@ function popupText(title, lines) {
   return element;
 }
 
-// White, because red, yellow and green are only for signals and severity.
+// Brown, because red, yellow and green are for signals, severity and free ambulances.
 const TRAFFIC_STYLES = [
   { from: 1.25, weight: 1.5, opacity: 0.45 },
   { from: 1.6, weight: 3, opacity: 0.65 },
   { from: 2.2, weight: 5, opacity: 0.9 },
 ];
-// One colour from dark to light, so the places with the longest drive stand out.
+// One colour from light to dark, so the places with the longest drive stand out.
 const COVERAGE_STYLES = [
-  { color: '#5b4bb0', weight: 2 },
-  { color: '#9a8bea', weight: 3 },
-  { color: '#ded6ff', weight: 4 },
+  { color: '#a99bea', weight: 2 },
+  { color: '#7a5fd6', weight: 3 },
+  { color: '#42208f', weight: 4 },
 ];
 // The drawn map: line widths grow with the zoom level, from 13 to 19.
 const STREET_STYLES = [
-  { main: false, color: '#1f2a4c', weights: [0.8, 1.1, 1.8, 3, 5, 8, 13] },
-  { main: true, color: '#3b4f86', weights: [2, 3, 4.5, 7, 10, 15, 22] },
+  { main: false, color: '#d3dbe8', weights: [0.8, 1.1, 1.8, 3, 5, 8, 13] },
+  { main: true, color: '#aebdd4', weights: [2, 3, 4.5, 7, 10, 15, 22] },
 ];
 const FIRST_NAMES = 6; // longest roads, named earlier than the others
 const FIRST_NAMES_ZOOM = 14;
@@ -215,7 +215,7 @@ export function createCityMap(container, { onClick, onAmbulance, overview = fals
     }
   }
 
-  /** Solid: free. Outlined: busy, with the minutes until it arrives. Grey: cannot get a call. */
+  /** Green: free. Outlined: busy, with the minutes until it arrives. Grey: cannot get a call. */
   function showAvailability(ambulance, { status, free, etaSeconds, emergencyId, location }) {
     ambulance.busy = status !== undefined && status !== 'AVAILABLE';
     const state = ambulance.busy ? 'busy' : free === false ? 'off' : '';
@@ -343,7 +343,7 @@ export function createCityMap(container, { onClick, onAmbulance, overview = fals
       junctions.clear();
       roadShapes = roads;
       if (drawn) drawStreets(roads, streets);
-      L.polyline(roads, { renderer: canvas, pane: 'roads', color: '#5b8296', weight: 1.5, interactive: false }).addTo(roadLayer);
+      L.polyline(roads, { renderer: canvas, pane: 'roads', color: '#6d87a8', weight: 1.5, interactive: false }).addTo(roadLayer);
       for (const { id, name, position, approaches } of list) {
         const ring = L.circleMarker(position, { radius: 20, className: 'corridor-ring', interactive: false }).addTo(signalLayer);
         const lights = approaches.map((approach) => {
@@ -438,7 +438,7 @@ export function createCityMap(container, { onClick, onAmbulance, overview = fals
       TRAFFIC_STYLES.forEach(({ from, weight, opacity }, i) => {
         const to = TRAFFIC_STYLES[i + 1]?.from ?? Infinity;
         const roads = roadShapes.filter((_, road) => levels[road] >= from && levels[road] < to);
-        L.polyline(roads, { renderer: canvas, pane: 'roads', color: '#ffffff', weight, opacity, interactive: false }).addTo(trafficLayer);
+        L.polyline(roads, { renderer: canvas, pane: 'roads', color: '#b4530a', weight, opacity, interactive: false }).addTo(trafficLayer);
       });
     },
 
@@ -537,7 +537,7 @@ export function createCityMap(container, { onClick, onAmbulance, overview = fals
       expected.areas.forEach(({ position, callsPerHour }, i) => {
         L.circle(position, {
           renderer: heatCanvas, pane: 'heat', radius: expected.radiusMeters * 1.2, stroke: false, interactive: false,
-          fillColor: '#ff7ac6', fillOpacity: 0.04 + 0.66 * Math.min(1, callsPerHour / MANY_CALLS),
+          fillColor: '#c42c8c', fillOpacity: 0.04 + 0.66 * Math.min(1, callsPerHour / MANY_CALLS),
         }).addTo(expectedLayer);
         if (i >= 3) return;
         L.marker(position, {

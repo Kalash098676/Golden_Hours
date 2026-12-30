@@ -1,11 +1,11 @@
 import { COMPARISON, FAQ, FEATURES, FUTURE, PILOT, USES } from './content.js';
-import Icon from './Icon.jsx';
+import Icon from '../Icon.jsx';
 import Scene from './Scenes.jsx';
 
 /** The last part of the home page: questions first, and the details for those who open them. */
 export default function About() {
   return (
-    <section className="band band-white about" id="about">
+    <section className="band band-light about" id="about">
       <header className="band-head">
         <h2>About GoldenHour</h2>
         <p>A computer simulation of ambulances in Indiranagar, Bengaluru. It does not control real traffic signals or send real ambulances.</p>

@@ -2,12 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   addDriver, addOwnAmbulance, choosePlan, getHospitalAccount, getOwnHospital, getPlaces, resetDriverPassword, setDriverDisabled,
 } from '../api/rest.js';
+import AmbulanceBadge from '../components/AmbulanceBadge.jsx';
+import EmptyState from '../components/EmptyState.jsx';
 import { PlaceField } from '../components/HospitalFields.jsx';
 import NewPassword from '../components/NewPassword.jsx';
+import PageHead from '../components/PageHead.jsx';
 import RemoveButton from '../components/RemoveButton.jsx';
 import { createChime, criticalIds, updateAlerts } from '../criticalAlert.js';
 import { useAttempt } from '../hooks/useAttempt.js';
-import { describeAmbulance, describeChange, describeCritical, formatDuration, SEVERITIES, STATUSES, TYPES } from '../labels.js';
+import { describeChange, describeCritical, formatDuration, SEVERITIES, STATUSES, TYPES } from '../labels.js';
 
 const LIVE_EVERY_MS = 3000;
 const ACCOUNT_EVERY_MS = 20_000; // the severity log
@@ -20,7 +23,7 @@ function Plan({ plan, plans, count, onChoose }) {
   const { name, ambulances } = plans[plan.key];
   return (
     <section>
-      <h3>Plan <span className="tag">demo, no payment</span></h3>
+      <h2>Plan <span className="tag">demo, no payment</span></h2>
       <p>
         <strong>{name}</strong>: {count} of {ambulances} ambulances. {plan.expired ? `Expired on ${day(plan.endsAt)}.` : `Runs until ${day(plan.endsAt)}.`}
       </p>
@@ -123,8 +126,7 @@ export default function HospitalPage() {
 
   return (
     <main className="page">
-      <h2>{name}</h2>
-      <p className="muted">This is a simulation. No real patients, beds or signals are involved.</p>
+      <PageHead title={name}>Patients on their way, your ambulances and your drivers. This is a simulation. No real patients, beds or signals are involved.</PageHead>
       {(error || liveError) && <p className="error" role="alert">{error || liveError}</p>}
       <p className="saved" role="status">{done}</p>
 
@@ -147,13 +149,13 @@ export default function HospitalPage() {
       </dl>
 
       <section>
-        <h3>Incoming patients</h3>
+        <h2>Incoming patients</h2>
         {globalThis.AudioContext && (
           <label className="toggle">
             <input type="checkbox" checked={sound} onChange={toggleSound} />Play a sound for a new critical patient (until you close or reload this page)
           </label>
         )}
-        {incoming.length === 0 ? <p className="muted">Nobody is on the way. New patients appear here by themselves.</p> : (
+        {incoming.length === 0 ? <EmptyState icon="hospital" title="Nobody is on the way.">New patients appear here by themselves.</EmptyState> : (
           <div className="table-scroll">
             <table className="text-table">
               <thead><tr><th scope="col">Type</th><th scope="col">Severity</th><th scope="col">Now</th><th scope="col">Ambulance</th><th scope="col">Arrives in about</th></tr></thead>
@@ -176,12 +178,12 @@ export default function HospitalPage() {
 
       <div className="page-columns">
         <section>
-          <h3>Ambulances</h3>
+          <h2>Ambulances</h2>
           <ul className="rows two">
             {ambulances.map((ambulance) => (
               <li key={ambulance.id}>
                 <span><strong>{ambulance.code}</strong><br /><span className="muted">{ambulance.duty === 'ON' ? 'On duty' : 'Off duty'}</span></span>
-                <span>{describeAmbulance(ambulance)}</span>
+                <AmbulanceBadge ambulance={ambulance} />
               </li>
             ))}
           </ul>
@@ -201,7 +203,7 @@ export default function HospitalPage() {
         </section>
 
         <section>
-          <h3>Drivers</h3>
+          <h2>Drivers</h2>
           {login && <NewPassword {...login} receiver="the driver" onClose={() => setLogin(null)} />}
           {drivers.length === 0 && <p>Add a driver for each ambulance. Without one, an ambulance gets no calls.</p>}
           <ul className="rows two">
@@ -240,7 +242,7 @@ export default function HospitalPage() {
       </div>
 
       <section>
-        <h3>Arrived patients</h3>
+        <h2>Arrived patients</h2>
         {arrived.length === 0 ? <p className="muted">When an ambulance has brought a patient to you, it appears here.</p> : (
           <div className="table-scroll">
             <table className="text-table">
@@ -262,7 +264,7 @@ export default function HospitalPage() {
       </section>
 
       <section>
-        <h3>Severity log</h3>
+        <h2>Severity log</h2>
         {severityLog.length === 0 ? <p className="muted">When a driver confirms or changes how urgent a patient is, it appears here.</p> : (
           <div className="table-scroll">
             <table className="text-table">

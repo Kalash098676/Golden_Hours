@@ -1,5 +1,5 @@
 import { TECHNOLOGY } from './content.js';
-import Icon from './Icon.jsx';
+import Icon from '../Icon.jsx';
 
 const PARTS = [
   ['Your browser', 'Map, dashboards and the driver page', 'React, Leaflet'],
