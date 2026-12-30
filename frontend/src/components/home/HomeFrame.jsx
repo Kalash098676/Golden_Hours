@@ -33,7 +33,7 @@ export default function HomeFrame({ user, area, section, children }) {
   const [homeLink, ...pageLinks] = Object.entries(PUBLIC_PAGES).map(([key, { name }]) => (
     <a key={key} href={`#/${key}`} aria-current={key === area ? 'page' : undefined} onClick={() => { if (key === area) window.scrollTo({ top: 0, ...glide() }); }}>{name}</a>
   ));
-  const links = <>{homeLink}<a {...linkToPart(area, 'how')}>How it works</a>{pageLinks}<a {...linkToPart(area, 'about')}>About</a></>;
+  const links = <>{homeLink}<a {...linkToPart(area, 'how')}>How it works</a>{pageLinks}</>;
   const account = <a href={user ? '#/' : '#/login'}>{user ? 'Open the simulator' : 'Log in'}</a>;
 
   return (
@@ -56,7 +56,7 @@ export default function HomeFrame({ user, area, section, children }) {
           <Logo />
           <p>A simulation, not an emergency service. In a real emergency in India, call 112 or 108.</p>
         </div>
-        <nav aria-label="Pages">{links}<a href="#/demo">Live simulation</a><a href="#/register">Register a hospital</a>{account}<a href="https://github.com/Kalash098676/Golden_Hours">Source code</a></nav>
+        <nav aria-label="Pages">{links}<a {...linkToPart(area, 'about')}>About</a><a href="#/demo">Live simulation</a><a href="#/register">Register a hospital</a>{account}<a href="https://github.com/Kalash098676/Golden_Hours">Source code</a></nav>
         <p className="foot-end">Roads, signals and hospital names © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, ODbL. © 2026 GoldenHour.</p>
       </footer>
     </div>
