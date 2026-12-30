@@ -457,3 +457,27 @@ button.link:hover { text-decoration: underline; }
   .page .facts { gap: 8px; }
   .facts > div { padding: 10px; }
 }
+
+/* Experiment with whole days. On the public pages too. */
+.days { display: grid; gap: 16px; text-align: left; }
+.days-choices { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 20px; }
+.days-choices .segments { flex-wrap: wrap; }
+.days-choices .segments button { min-height: 44px; padding: 0 14px; }
+.days-choices .segments button[aria-pressed='true'] { border-color: var(--accent); background: var(--raised); color: var(--text); font-weight: 600; }
+.days-choices label { flex: 0 1 280px; }
+.days-choices select { width: 100%; min-height: 44px; }
+.days-bars { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.days-bars li { display: grid; grid-template-columns: minmax(0, 230px) minmax(0, 1fr) 76px; align-items: center; gap: 14px; }
+.days-bars strong { font-variant-numeric: tabular-nums; text-align: right; }
+.days-bar { height: 16px; border-radius: 4px; background: var(--raised); }
+.days-bar i { display: block; height: 100%; border-radius: 4px; background: #5f7bb8; transition: width 0.35s ease; }
+.days-bar i.best { background: var(--accent); }
+.days td, .days th { vertical-align: top; }
+.days td { min-width: 120px; white-space: nowrap; }
+.days tbody th { min-width: 150px; }
+.days-choices .segments button { white-space: nowrap; }
+@media (max-width: 640px) {
+  .days-bars li { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
+  .days-bar { grid-column: 1 / -1; grid-row: 2; }
+}
+@media (prefers-reduced-motion: reduce) { .days-bar i { transition: none; } }

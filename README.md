@@ -74,7 +74,7 @@ simulated patients:
   20 random layouts, planned spots save 41.7 s instead of 57.0 s. Parking at the hospitals gives the same 41.7 s.
 - Better spots do not help everyone. About 3 in 10 patients waited longer, because an ambulance moved away from them.
 - Every place is equally likely to need help. That is an assumption, because we have no real call data.
-- Each patient is the only call at that moment, so all six ambulances are free.
+- Each patient is the only call at that moment, so all six ambulances are free. The [next experiment](#result-planned-spots-also-help-on-whole-busy-days) changes that.
 
 **How the spots are chosen:** one backwards Dijkstra search per possible patient gives the drive from
 everywhere. The planner then adds the spot that lowers the average drive most, six times, and swaps single
@@ -87,6 +87,38 @@ spots while that helps. This finds a good answer, but does not prove that it is 
 **On the map**, the Coverage tab colours each road by the drive from the closest free ambulance, now and
 with planned spots. When some ambulances are busy, the page suggests moving a free one if that shortens
 the average drive by at least 15 seconds. A moving ambulance gets no green lights, and a new call can still take it.
+
+## Result: planned spots also help on whole, busy days
+
+The experiment above gives each patient six free ambulances. Here an ambulance can be busy when the next patient calls. The real
+engine runs 30 whole days for each of six methods and four kinds of day: 720 simulated days. The table shows the average
+response time, from the call until an ambulance is with the patient:
+
+| Kind of day | Current spots | + green lights | Planned spots | Planned + green lights | Planned spots save, against current spots | Against parking at the hospitals |
+|---|---|---|---|---|---|---|
+| Normal day | 182.4 s | 177.1 s | 119.1 s | 116.9 s | 63.2 s (60.3 to 66.1) | 56.9 s (53.9 to 59.8) |
+| Sudden surge: 4 times the calls for 2 hours | 550.6 s | 525.1 s | 505.7 s | 478.8 s | 44.6 s (29.0 to 60.3) | 48.9 s (29.6 to 68.2) |
+| Heavy traffic | 280.0 s | 274.7 s | 198.2 s | 194.1 s | 81.7 s (76.5 to 86.9) | 83.4 s (77.9 to 89.0) |
+| 2 of 6 ambulances missing for 12 hours | 214.9 s | 209.5 s | 174.3 s | 169.8 s | 40.5 s (34.9 to 46.2) | 47.2 s (40.0 to 54.3) |
+
+The brackets are 95% intervals. On a normal day 91.7% of patients are reached within 4 minutes instead of 69.5%.
+The [Results page](https://golden-hours-tawny.vercel.app/#/results/days) also shows the median, P90, critical patients, utilization, map coverage, random spots and more.
+
+**Read this with care:**
+
+- **In a surge, better spots do not solve the problem.** The average improves, but the slowest 10% do not clearly change, and about as many
+  patients are not reached within 30 minutes (375 of 5110, 368 with the current spots). About one in three patients finds no free ambulance at first.
+- **Green lights alone shorten the response by only about 5 seconds** on the other three kinds of day. They help more on the way to the hospital, which this number does not include.
+- The calls are made up: about 120 a day, more in the morning and evening, equally likely everywhere. With real calls the numbers would differ.
+- Every method includes that ambulances drive back to their spot after a trip. On the live map they stay at the hospital until someone moves them.
+- The planned spots do not change during the day, and nobody moves an ambulance to close a gap.
+
+**Why the comparison is fair:** every method gets the same calls, traffic jams and missing ambulances. Random spots are new every day. Calls
+come only from places that were not used to choose the planned spots. A patient who is never reached would count with 3 hours. One day is one value in
+the statistics, because patients of the same day affect each other. The test flips the signs of the daily differences at random 10,000 times, and
+Holm's method corrects for all 72 comparisons. Days, methods and tests were fixed before the first full run.
+
+`npm run experiment:days` in `backend` repeats it in about 35 minutes. All numbers and assumptions are in [docs/days.json](docs/days.json).
 
 ## Result: a short lead time costs other drivers little
 

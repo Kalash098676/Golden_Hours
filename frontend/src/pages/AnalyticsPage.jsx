@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { getModel, getRaces, getSummary } from '../api/rest.js';
 import BarChart from '../components/charts/BarChart.jsx';
 import CostResult from '../components/CostResult.jsx';
+import DayResult from '../components/DayResult.jsx';
 import ExperimentResult from '../components/ExperimentResult.jsx';
 import PlacementResult from '../components/PlacementResult.jsx';
 import { useAttempt } from '../hooks/useAttempt.js';
@@ -49,6 +50,11 @@ export default function AnalyticsPage() {
       <section>
         <h3>Experiment: waiting spots against green lights</h3>
         <PlacementResult />
+      </section>
+
+      <section>
+        <h3>Experiment: whole days with many patients</h3>
+        <DayResult />
       </section>
 
       <section>
