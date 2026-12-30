@@ -1,6 +1,7 @@
 // What the coverage map shows. Pure like cityView.js, so the server and the
 // public demo share it.
 
+import { blockOf, createDemand, hoursOf } from '../core/demand.js';
 import { canDispatch } from '../core/duty.js';
 import {
   averageDrive, chooseSpots, COVERAGE_LIMITS, coverageShares, demandAt, driveTimes, suggestMove, waitingSpot,
@@ -11,13 +12,21 @@ import { hourOfDay, travelTimesNow } from '../core/traffic/travelTimes.js';
 
 const EVERY = 20; // one possible patient per 20 road nodes keeps this fast
 
+/** Possible patients, weighted by the calls we expect in this part of the day. Without a prediction, all places are equal. */
+function patientsFor(graph, demand, clock) {
+  if (!demand) return demandAt(graph, { clock, every: EVERY });
+  const hours = hoursOf(blockOf(clock.startSeconds / 3600));
+  return demand.patients({ dayType: clock.dayType, hours, every: EVERY }).map((patient) => ({ ...patient, clock }));
+}
+
 /**
  * Returns a function: world -> coverage now, coverage with planned spots for
  * the same number of ambulances, and a suggested move. The drive times are
  * remembered until the hour, the day type or the congestion changes.
  */
-export function createCoverage(graph, roads) {
+export function createCoverage(graph, roads, demandData) {
   const candidates = mainRoadNodes(graph);
+  const demand = demandData && createDemand(graph, demandData);
   let remembered = {};
 
   function prepare(world) {
@@ -25,7 +34,7 @@ export function createCoverage(graph, roads) {
     const key = `${hourOfDay(world)} ${dayType} ${world.congestion.map(({ id }) => id)}`;
     if (remembered.key !== key) {
       const clock = { dayType, startSeconds: hourOfDay(world) * 3600 };
-      remembered = { key, planned: new Map(), rows: driveTimes(graph, demandAt(graph, { clock, every: EVERY }), world.congestion) };
+      remembered = { key, planned: new Map(), rows: driveTimes(graph, patientsFor(graph, demand, clock), world.congestion) };
     }
     return remembered;
   }

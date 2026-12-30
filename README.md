@@ -110,7 +110,7 @@ The [Results page](https://golden-hours-tawny.vercel.app/#/results/days) also sh
   patients are not reached within 30 minutes (375 of 5110, 368 with the current spots). About one in three patients finds no free ambulance at first.
 - **Green lights alone shorten the response by only about 5 seconds** on the other three kinds of day. They help more on the way to the hospital, which this number does not include.
 - The calls are made up: about 120 a day, more in the morning and evening, equally likely everywhere. With real calls the numbers would differ.
-- Every method includes that ambulances drive back to their spot after a trip. On the live map they stay at the hospital until someone moves them.
+- Every method includes that ambulances drive back to their spot after a trip. On the live map they do this only when it is turned on.
 - The planned spots do not change during the day, and nobody moves an ambulance to close a gap.
 
 **Why the comparison is fair:** every method gets the same calls, traffic jams and missing ambulances. Random spots are new every day. Calls
@@ -119,6 +119,51 @@ the statistics, because patients of the same day affect each other. The test fli
 Holm's method corrects for all 72 comparisons. Days, methods and tests were fixed before the first full run.
 
 `npm run experiment:days` in `backend` repeats it in about 35 minutes. All numbers and assumptions are in [docs/days.json](docs/days.json).
+
+## Result: knowing where calls come from helps too
+
+Until now the planner treated every place alike. Here, calls come more often from some areas, and the areas change with the time of day. The planner
+learns this from earlier calls. **All these calls are simulated**, because we have no real call records.
+
+**1. Predicting the calls.** Six methods learn from weeks 1-20, weeks 21-24 pick the winner, and weeks 25-28 give the scores. Lower is better:
+
+| Method | Weeks 21-24 | Weeks 25-28 |
+|---|---|---|
+| The same everywhere (used until now) | 1.780 | 1.848 |
+| Plain average | 1.367 | 1.365 |
+| Smoothed average | 1.043 | 1.054 |
+| k-means | 1.159 | 1.173 |
+| DBSCAN | 1.095 | 1.108 |
+| **Random forest (used)** | 1.039 | 1.059 |
+
+The random forest won on the weeks that decide. On the last weeks the much simpler smoothed average is slightly better, so these two are a tie.
+
+**2. Choosing the spots.** The search starts with one good spot after the other and then swaps spots until nothing improves. Simulated annealing and a genetic
+algorithm found plans that were on average only 0.1 seconds better, and needed about three times as long. So they are not used.
+
+**3. Seven planners** ran on weeks 21-24. The rule was fixed before: of all planners within 3 seconds of the fastest, take the one with the least driving. It chose
+new spots every 4 hours, from the expected calls and from how often ambulances are busy. Extra rules for gaps and for badly served areas did not make it faster.
+
+**4. The final test** on weeks 25-28, with green lights for everyone. Average response time:
+
+| Kind of day | Parked at hospitals | All places equal | **Expected calls (used)** | Always moving | Expected calls save, against all places equal |
+|---|---|---|---|---|---|
+| Normal day | 159.2 s | 125.8 s | 105.4 s | 102.6 s | 20.5 s (17.2 to 23.8) |
+| Sudden surge | 471.3 s | 445.2 s | 424.5 s | 406.1 s | 22.1 s (4.7 to 39.6), could be luck |
+| Heavy traffic | 254.7 s | 204.1 s | 171.6 s | 166.6 s | 32.1 s (26.6 to 37.6) |
+| 2 of 6 ambulances missing | 198.7 s | 168.4 s | 147.4 s | 133.5 s | 20.7 s (15.9 to 25.4) |
+
+**Read this with care:**
+
+- On a normal day 94.4% of patients are reached within 4 minutes, 91.4% when all places count the same.
+- **In a surge the gain is not certain**, and the slowest 10% do not clearly improve.
+- **Always moving is faster still**, most of all when ambulances are missing. But each ambulance then drives 143 minutes a day without a patient instead of 69. That
+  costs fuel and rest, so it is not used. Whether that is the right choice is for an ambulance service to decide.
+- The areas are fixed by rules that we made up. Real demand can be harder to predict, and then the gain is smaller.
+
+On the map, **Coverage > Move ambulances to planned spots by themselves** uses these spots. It never moves an ambulance with a real driver.
+`npm run experiment:planner -- choose` and `npm run experiment:planner` in `backend` repeat steps 3 and 4 in about an hour. All numbers are in
+[docs/planner-choice.json](docs/planner-choice.json) and [docs/planner.json](docs/planner.json).
 
 ## Result: a short lead time costs other drivers little
 
@@ -476,10 +521,11 @@ python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 .venv\Scripts\python generate_data.py
 .venv\Scripts\python train.py
+.venv\Scripts\python train_demand.py
 .venv\Scripts\python -m unittest discover tests
 ```
 
-Then run `npm run load:predictions` in `backend` and restart the server.
+`train_demand.py` learns where calls are expected. Then run `npm run load:predictions` and `npm run plan:spots` in `backend` and restart the server.
 
 ## Libraries
 

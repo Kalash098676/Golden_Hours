@@ -7,6 +7,9 @@ import ExperimentResult from '../components/ExperimentResult.jsx';
 import PlacementResult from '../components/PlacementResult.jsx';
 import { useAttempt } from '../hooks/useAttempt.js';
 import { formatDuration, MODELS, RACE_SERIES, TYPES } from '../labels.js';
+import days from '../data/days.json';
+import planner from '../data/planner.json';
+import { METHODS, PLANNERS } from '../dayStudy.js';
 
 const RACES_SHOWN = 8;
 const orDash = (seconds) => (seconds == null ? <span className="no-data">Nothing yet</span> : formatDuration(seconds));
@@ -54,7 +57,12 @@ export default function AnalyticsPage() {
 
       <section>
         <h3>Experiment: whole days with many patients</h3>
-        <DayResult />
+        <DayResult study={days} names={METHODS} best="both" />
+      </section>
+
+      <section>
+        <h3>Experiment: planning with expected calls</h3>
+        <DayResult study={planner} names={PLANNERS} best={planner.chosen} />
       </section>
 
       <section>

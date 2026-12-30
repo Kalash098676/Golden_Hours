@@ -9,6 +9,8 @@ const data = {
   graphData: read('backend/data/graph.json'),
   predictions: read('ml/output/predictions.json'),
   hospitals: read('backend/data/hospitals.json').hospitals,
+  demand: read('backend/data/demand.json'),
+  waitingSpots: read('backend/data/waitingSpots.json'),
   story: read('backend/data/story.json'),
 };
 

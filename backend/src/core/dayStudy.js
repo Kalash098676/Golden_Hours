@@ -6,10 +6,13 @@ import { SPECIALTY_FOR_TYPE } from './dispatch.js';
 import { canDispatch } from './duty.js';
 import { addCongestion, createEmergency, createWorld, DEFAULT_CORRIDOR, repositionAmbulance, tick } from './engine.js';
 import { average, quantile, round } from './experiment.js';
+import { blockOf } from './demand.js';
+import { waitingSpot } from './placement.js';
+import { assign, planMoves } from './redeploy.js';
 import { createRng } from './rng.js';
 import { secondsFrom } from './routing/search.js';
 import { comparePairs } from './statistics.js';
-import { travelTimesNow } from './traffic/travelTimes.js';
+import { hourOfDay, travelTimesNow } from './traffic/travelTimes.js';
 
 const HOUR = 3600;
 export const DAY_SECONDS = 24 * HOUR;
@@ -30,13 +33,15 @@ export const CONDITIONS = ['normal', 'surge', 'heavyTraffic', 'fewerAmbulances']
 export const UNSERVED_SECONDS = 1800;
 export const TARGETS = [240, 480];
 const COVERAGE_EVERY = 900;
+const AMBULANCES = 6;
 const WIND_DOWN = 3 * HOUR; // no new calls, but the last trips may end
 
 /**
  * The calls, jams and missing ambulances of one day. The same seed and condition always give the same day.
  * @param {string[]} [places]  where calls can come from
+ * @param {object[]} [calls]   the calls themselves, if they are already known: { at, nodeId, type, severity }
  */
-export function planDay(graph, { seed, condition, ambulances, places = [...graph.nodes.keys()] }) {
+export function planDay(graph, { seed, condition, ambulances, places = [...graph.nodes.keys()], calls: known, dayType = 'weekday' }) {
   if (!CONDITIONS.includes(condition)) throw new Error(`Unknown condition ${condition}`);
   // Separate dice, so that a condition changes only what it is about.
   const [calls, extra, traffic, outage] = [1, 2, 3, 4].map((part) => createRng(seed * 10 + part));
@@ -49,7 +54,7 @@ export function planDay(graph, { seed, condition, ambulances, places = [...graph
     type: rng.pick(types),
     severity: pickSeverity(rng.next()),
   }));
-  const planned = HOUR_WEIGHTS.flatMap((weight, hour) => {
+  const planned = known ?? HOUR_WEIGHTS.flatMap((weight, hour) => {
     const usual = callsIn(calls, hour, weight * perWeight);
     const inSurge = condition === 'surge' && hour >= SURGE.fromHour && hour < SURGE.fromHour + SURGE.hours;
     return inSurge ? [...usual, ...callsIn(extra, hour, weight * perWeight * (SURGE.factor - 1))] : usual;
@@ -70,7 +75,7 @@ export function planDay(graph, { seed, condition, ambulances, places = [...graph
     if (!missing.includes(index)) missing.push(index);
   }
   return {
-    seed, condition, missing, endsAt: DAY_SECONDS,
+    seed, condition, dayType, missing, endsAt: DAY_SECONDS,
     calls: planned.sort((a, b) => a.at - b.at).map((call, i) => ({ ...call, id: `call${String(i).padStart(4, '0')}` })),
     jams: jams.sort((a, b) => a.at - b.at),
     slowdown: condition === 'heavyTraffic' ? HEAVY.multiplier : 1,
@@ -91,15 +96,21 @@ export function poisson(rng, expected) {
  * Runs one planned day on the real engine.
  * @param {object} method  { spots: string[], corridor: boolean }
  *   Every ambulance drives back to its own spot after a trip, in every method.
+ *   With { planner } instead, redeploy.js decides after every change where free ambulances wait:
+ *   { spots, planner, dynamic: false } only at the start of each part of the day, or
+ *   { spots, planner, dynamic: true } also whenever an ambulance becomes busy or free.
  */
-export function runDay(graph, { ambulances, hospitals, signals }, plan, { spots, corridor }) {
+export function runDay(graph, { ambulances, hospitals, signals }, plan, { spots, corridor, planner = null, dynamic = false, rule }) {
   let world = createWorld(graph, {
     ambulances: ambulances.map((ambulance, i) => ({ ...ambulance, nodeId: spots[i] })),
     hospitals, signals,
     corridor: { ...DEFAULT_CORRIDOR, enabled: corridor },
   });
-  world = { ...world, clock: { dayType: 'weekday', startSeconds: 0 } };
+  world = { ...world, clock: { dayType: plan.dayType ?? 'weekday', startSeconds: 0 } };
   const home = new Map(world.ambulances.map(({ id }, i) => [id, spots[i]]));
+  let situation = '';
+  let moves = 0;
+  let movedSeconds = 0;
   const missingIds = new Set(plan.missing.map((i) => ambulances[i].id));
   if (plan.slowdown > 1) world = slowEverything(graph, world, plan.slowdown);
 
@@ -117,29 +128,64 @@ export function runDay(graph, { ambulances, hospitals, signals }, plan, { spots,
     for (; plan.jams[nextJam]?.at <= world.simTime; nextJam++) {
       world = addCongestion(graph, world, { id: `jam${nextJam}`, ...plan.jams[nextJam] }).world;
     }
-    if (world.tick % 10 === 0) world = manageFleet(graph, world, home, missingIds);
+    if (world.tick % 10 === 0) {
+      world = changeDuty(world, missingIds);
+      if (planner) situation = updateHomes(graph, world, home, { planner, dynamic, rule, situation });
+      world = driveHome(graph, world, home, () => { moves += 1; });
+      movedSeconds += world.ambulances.filter(({ status, route }) => status === 'AVAILABLE' && route).length;
+    }
     if (world.simTime % COVERAGE_EVERY === 0 && world.simTime < plan.endsAt) coverage.push(coveredShare(graph, world));
     const result = tick(graph, world);
     world = result.world;
     for (const { type, emergency } of result.events) if (type === 'EMERGENCY_UPDATED') times.set(emergency.id, emergency.times);
   }
-  return summariseDay(plan, times, coverage, ambulances.length);
+  return { ...summariseDay(plan, times, coverage, ambulances.length), moves, movedSeconds };
 }
 
-/** Ambulances leave and rejoin the service when they have no patient, and drive back to their spot. */
-function manageFleet(graph, world, home, missingIds) {
+/** Ambulances leave and rejoin the service when they have no patient. */
+function changeDuty(world, missingIds) {
   const from = OUTAGE.fromHour * HOUR;
   const isOut = ({ id }) => missingIds.has(id) && world.simTime >= from && world.simTime < from + OUTAGE.hours * HOUR;
+  const wanted = (ambulance) => (isOut(ambulance) ? 'OFF' : 'SIMULATED');
+  if (world.ambulances.every((ambulance) => ambulance.status !== 'AVAILABLE' || ambulance.duty === wanted(ambulance))) return world;
+  return {
+    ...world,
+    ambulances: world.ambulances.map((ambulance) => (ambulance.status === 'AVAILABLE' ? { ...ambulance, duty: wanted(ambulance) } : ambulance)),
+  };
+}
+
+/** Asks the planner again when something changed. Returns what the situation is now. */
+function updateHomes(graph, world, home, { planner, dynamic, rule, situation }) {
+  const block = blockOf(hourOfDay(world));
+  const free = world.ambulances.filter(canDispatch);
+  if (!dynamic) {
+    // Everyone gets a spot at the start of each part of the day, also those who are busy now.
+    if (situation === `${block}`) return situation;
+    const spots = planner.spots(world.clock.dayType, block, world.ambulances.length);
+    const cost = travelTimesNow(graph, world);
+    const seconds = world.ambulances.map(({ id }) => {
+      const from = secondsFrom(graph, home.get(id), cost);
+      return spots.map((spot) => from.get(spot) ?? HOUR);
+    });
+    const { spots: chosen } = assign(seconds);
+    world.ambulances.forEach(({ id }, i) => home.set(id, spots[chosen[i]]));
+    return `${block}`;
+  }
+  const now = `${block} ${free.map(({ id }) => id)}`;
+  if (now === situation) return situation;
+  // Without a reason to move, an ambulance waits where it is.
+  for (const ambulance of free) home.set(ambulance.id, waitingSpot(graph, ambulance));
+  for (const { ambulanceId, nodeId } of planMoves(graph, world, planner, rule)) home.set(ambulanceId, nodeId);
+  return now;
+}
+
+function driveHome(graph, world, home, onMove) {
   let next = world;
-  for (const ambulance of world.ambulances) {
-    if (ambulance.status !== 'AVAILABLE') continue;
-    const duty = isOut(ambulance) ? 'OFF' : 'SIMULATED';
-    if (duty !== ambulance.duty) {
-      next = { ...next, ambulances: next.ambulances.map((item) => (item.id === ambulance.id ? { ...item, duty } : item)) };
-    }
-    if (duty === 'SIMULATED' && !ambulance.route && ambulance.nodeId !== home.get(ambulance.id)) {
-      next = repositionAmbulance(graph, next, ambulance.id, home.get(ambulance.id)).world;
-    }
+  for (const ambulance of world.ambulances.filter(canDispatch)) {
+    const goal = home.get(ambulance.id);
+    if (waitingSpot(graph, ambulance) === goal) continue;
+    next = repositionAmbulance(graph, next, ambulance.id, goal).world;
+    onMove();
   }
   return next;
 }
@@ -192,6 +238,8 @@ export function describeDays(days) {
     waitedForAmbulance: calls.filter(({ wait }) => wait === null || wait >= 1).length,
     utilization: round(100 * average(days.map(({ utilization }) => utilization))),
     coverage: round(100 * average(days.map(({ coverage }) => coverage))),
+    movesPerDay: round(average(days.map(({ moves = 0 }) => moves))),
+    movingMinutesPerAmbulance: round(average(days.map(({ movedSeconds = 0 }) => movedSeconds)) / 60 / AMBULANCES),
   };
 }
 

@@ -1,9 +1,11 @@
 // Runs the simulation outside the page's own thread, so the map stays smooth.
 // The road data is loaded only here, when someone opens the demo.
 
+import demandUrl from '../../../backend/data/demand.json?url';
 import graphUrl from '../../../backend/data/graph.json?url';
 import hospitalsUrl from '../../../backend/data/hospitals.json?url';
 import storyUrl from '../../../backend/data/story.json?url';
+import waitingSpotsUrl from '../../../backend/data/waitingSpots.json?url';
 import predictionsUrl from '../../../ml/output/predictions.json?url';
 import { createLocalSim } from './localSim.js';
 
@@ -15,9 +17,9 @@ async function load(url) {
   return response.json();
 }
 
-const ready = Promise.all([graphUrl, predictionsUrl, hospitalsUrl, storyUrl].map(load))
-  .then(([graphData, predictions, { hospitals }, story]) => {
-    const sim = createLocalSim({ graphData, predictions, hospitals, story, send: (message) => postMessage(message) });
+const ready = Promise.all([graphUrl, predictionsUrl, hospitalsUrl, storyUrl, demandUrl, waitingSpotsUrl].map(load))
+  .then(([graphData, predictions, { hospitals }, story, demand, waitingSpots]) => {
+    const sim = createLocalSim({ graphData, predictions, hospitals, story, demand, waitingSpots, send: (message) => postMessage(message) });
     sim.start();
     let last = performance.now();
     const timer = setInterval(() => {

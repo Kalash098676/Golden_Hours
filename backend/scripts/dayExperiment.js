@@ -72,7 +72,7 @@ async function main() {
   const days = Number(process.argv[2] ?? DAYS);
   if (!Number.isInteger(days) || days < 2 || days > 200) throw new Error('Choose between 2 and 200 days');
   const started = Date.now();
-  const results = await runOnAllCores(import.meta.url, { days });
+  const results = await runOnAllCores(import.meta.url, { days }, { total: runsOf({ days }).length });
   const runs = runsOf({ days });
   const daysOf = (condition, method) => results.filter((_, i) => runs[i].condition === condition && runs[i].method === method);
 

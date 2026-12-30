@@ -5,12 +5,12 @@ import { describe } from '../audit.js';
 import { allow } from '../auth.js';
 import { invalidInput, requireObject, requireWholeNumber } from '../validate.js';
 
-const FIELDS = ['paused', 'speed', 'corridorEnabled', 'corridorThreshold', 'hour', 'dayType'];
+const FIELDS = ['paused', 'speed', 'corridorEnabled', 'corridorThreshold', 'hour', 'dayType', 'autoMove'];
 // Below 10 s there is no time for minimum green (5) + yellow (3) + all-red (2).
 const THRESHOLD_SECONDS = { min: 10, max: 120 };
 
 export function parseSettings(body) {
-  const { paused, speed, corridorEnabled, corridorThreshold, hour, dayType } = requireObject(body, FIELDS);
+  const { paused, speed, corridorEnabled, corridorThreshold, hour, dayType, autoMove } = requireObject(body, FIELDS);
   if (Object.keys(body).length === 0) throw invalidInput(`Send at least one of ${FIELDS.join(', ')}`);
   if (paused !== undefined && typeof paused !== 'boolean') throw invalidInput('paused must be true or false');
   if (speed !== undefined && !ALLOWED_SPEEDS.includes(speed)) {
@@ -19,6 +19,7 @@ export function parseSettings(body) {
   if (corridorEnabled !== undefined && typeof corridorEnabled !== 'boolean') {
     throw invalidInput('corridorEnabled must be true or false');
   }
+  if (autoMove !== undefined && typeof autoMove !== 'boolean') throw invalidInput('autoMove must be true or false');
   if (corridorThreshold !== undefined) {
     requireWholeNumber(corridorThreshold, 'corridorThreshold', THRESHOLD_SECONDS);
   }
@@ -26,7 +27,7 @@ export function parseSettings(body) {
   if (dayType !== undefined && !DAY_TYPES.includes(dayType)) {
     throw invalidInput(`dayType must be one of ${DAY_TYPES.join(', ')}`);
   }
-  return { paused, speed, corridorEnabled, corridorThreshold, hour, dayType };
+  return { paused, speed, corridorEnabled, corridorThreshold, hour, dayType, autoMove };
 }
 
 export function simulationRoutes(runner) {

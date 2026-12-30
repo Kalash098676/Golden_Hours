@@ -1,7 +1,7 @@
 const percent = (share) => `${Math.round(share * 100)}%`;
 
 /** How fast the free ambulances could reach a new patient, before and after planning. */
-export default function CoveragePanel({ data, view, disabled, onView }) {
+export default function CoveragePanel({ data, view, disabled, onView, autoMove = false, onAutoMove }) {
   const none = data?.free === 0;
   const off = disabled || !data || none;
   const planned = view === 'planned';
@@ -16,6 +16,12 @@ export default function CoveragePanel({ data, view, disabled, onView }) {
         <input type="checkbox" checked={view !== 'off'} disabled={off} onChange={(event) => onView(event.target.checked ? 'now' : 'off')} />
         Colour the roads
       </label>
+      {onAutoMove && (
+        <label className="toggle">
+          <input type="checkbox" checked={autoMove} disabled={disabled} onChange={(event) => onAutoMove(event.target.checked)} />
+          Move ambulances to planned spots by themselves
+        </label>
+      )}
       {none && <p className="muted">All ambulances are busy.</p>}
       {view !== 'off' && !none && (
         <ul className="legend coverage-legend">
@@ -35,8 +41,8 @@ export default function CoveragePanel({ data, view, disabled, onView }) {
         </table>
       )}
       <p className="muted">
-        Planned spots (P) are chosen for the current hour and traffic. We assume that every place is equally likely to
-        need help, because we have no real call data.
+        Planned spots (P) follow the traffic now and the places where calls are expected at this time of day. Those places were
+        learned from made-up calls, because we have no real call data. Ambulances with a real driver never move by themselves.
       </p>
     </section>
   );

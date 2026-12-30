@@ -276,7 +276,7 @@ export default function LivePage({ user, onConnection }) {
             {
               key: 'coverage',
               label: 'Coverage',
-              content: <CoveragePanel data={coverage.data} view={coverage.view} disabled={offline} onView={showCoverage} />,
+              content: <CoveragePanel data={coverage.data} view={coverage.view} disabled={offline} onView={showCoverage} autoMove={live.sim?.autoMove} onAutoMove={canAdmin ? (autoMove) => change({ autoMove }) : undefined} />,
             },
             {
               key: 'routes',

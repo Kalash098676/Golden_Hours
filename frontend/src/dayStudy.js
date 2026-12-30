@@ -1,5 +1,13 @@
 // The words and units for the experiment with whole days. All numbers come from data/days.json.
 
+/** The study of docs/planner.json: all four with green lights. */
+export const PLANNERS = {
+  hospitals: 'Parked at hospitals',
+  uniform: 'Planned as if all places were equal',
+  demandBusy: 'Planned from expected calls',
+  dynamicEager: 'Always moving to the best spots',
+};
+
 export const METHODS = {
   current: 'Current spots',
   random: 'Random spots',
@@ -28,6 +36,7 @@ export const MEASURES = {
   within8: { name: 'Reached within 8 minutes', of: (method) => method.withinTarget[1], show: percent, text: 'Share of all patients. Longer bars are better.' },
   unserved: { name: 'Not reached within 30 minutes', of: (method) => method.unserved, show: (value) => String(value), text: 'Number of patients in all days together. Fewer is better.' },
   waited: { name: 'Had to wait for a free ambulance', of: (method) => method.waitedForAmbulance, show: (value) => String(value), text: 'Number of patients for whom no ambulance was free at first. Fewer is better.' },
+  moving: { name: 'Driving without a patient', of: (method) => method.movingMinutesPerAmbulance, show: (value) => `${Math.round(value)} min`, text: 'Minutes per ambulance and day, back to a spot or to a better one. Shorter is better.' },
   utilization: { name: 'Ambulance utilization', of: (method) => method.utilization, show: percent, text: 'Share of the time in service with a patient’s call. Neither high nor low is better: high means little reserve.' },
   coverage: { name: 'Map covered', of: (method) => method.coverage, show: percent, text: 'Average share of all crossings that a free ambulance could reach within 4 minutes. Longer bars are better.' },
 };

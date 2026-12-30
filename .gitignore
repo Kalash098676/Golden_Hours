@@ -11,3 +11,6 @@ playwright-report/
 
 # Simulated measurements: large, and easy to create again
 ml/data/
+
+# Experiments that were interrupted
+backend/.unfinished/

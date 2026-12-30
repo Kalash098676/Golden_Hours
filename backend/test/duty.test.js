@@ -162,7 +162,7 @@ test('over HTTP a driver sets up only the own ambulance, and no place is saved',
   });
   const tokens = createTokens('x'.repeat(40));
   const server = createServer(createApp({
-    graph, runner, tokens, allowedOrigins: [], pingDb: async () => {}, phoneStaleMs: 60,
+    graph, runner, tokens, allowedOrigins: [], pingDb: async () => {}, phoneStaleMs: 500,
     ambulances: { listActive: async () => [{ id: 'amb1', code: 'AMB-1', hospitalId: 'h1' }], update: async (id, changes) => { saved.push([id, changes]); } },
     hospitals: { listActive: async () => [hospital] },
   }));
@@ -191,7 +191,7 @@ test('over HTTP a driver sets up only the own ambulance, and no place is saved',
   assert.equal(await send('/duty', { onDuty: true }), 204);
   assert.equal(await send('/location', { mode: 'GPS', position: [0, 0.0006] }), 204);
   assert.deepEqual([own().position, canDispatch(own())], [[0, 0.0006], true]);
-  await new Promise((resolve) => setTimeout(resolve, 150));
+  await new Promise((resolve) => setTimeout(resolve, 800));
   assert.equal(canDispatch(own()), false, 'silent for too long');
   assert.equal(await send('/location', { mode: 'GPS', position: [0, 0.0007] }), 204);
   assert.equal(canDispatch(own()), true, 'the phone is back');

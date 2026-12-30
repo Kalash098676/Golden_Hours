@@ -269,7 +269,7 @@ export default function DemoPage() {
                   {
                     key: 'coverage',
                     label: 'Coverage',
-                    content: <CoveragePanel data={coverage.data} view={coverage.view} disabled={disabled} onView={showCoverage} />,
+                    content: <CoveragePanel data={coverage.data} view={coverage.view} disabled={disabled} onView={showCoverage} autoMove={live.sim?.autoMove} onAutoMove={(autoMove) => change({ autoMove })} />,
                   },
                   {
                     key: 'dispatch',

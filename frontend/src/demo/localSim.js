@@ -4,6 +4,7 @@
 
 import { SPECIALTY_FOR_TYPE } from '../../../backend/src/core/dispatch.js';
 import { createWorld, repositionAmbulance } from '../../../backend/src/core/engine.js';
+import { createPlanner } from '../../../backend/src/core/redeploy.js';
 import { createGraph } from '../../../backend/src/core/routing/graph.js';
 import { buildSeedData } from '../../../backend/src/core/seedData.js';
 import { cityFromSeed, compareStory, FIRST, withSpots } from '../../../backend/src/core/story.js';
@@ -22,10 +23,11 @@ const START_SPEED = 5;
 const MAX_OPEN = 20;
 
 /** @param {(message: { type: string, payload: any }) => void} send */
-export function createLocalSim({ graphData, predictions, hospitals, story, send }) {
+export function createLocalSim({ graphData, predictions, hospitals, story, demand, waitingSpots, send }) {
   const graph = createGraph(graphData, predictionsByEdge(predictions));
   const roads = roadShapes(graph);
-  const coverage = createCoverage(graph, roads);
+  const coverage = createCoverage(graph, roads, demand);
+  const planner = createPlanner(graph, demand, { saved: waitingSpots });
   const city = cityFromSeed(buildSeedData(graph, hospitals, CITY_SEED));
   let runner;
   let player = null; // set while the story plays
@@ -41,6 +43,7 @@ export function createLocalSim({ graphData, predictions, hospitals, story, send 
       graph,
       world: createWorld(graph, city),
       speed: START_SPEED,
+      planner,
       onState: (world) => send(stateMessage(graph, world, runner.getSettings())),
       onEvents: sendEvents,
     });

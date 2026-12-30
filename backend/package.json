@@ -16,6 +16,8 @@
     "experiment:placement": "node scripts/placementExperiment.js",
     "experiment:cost": "node scripts/costExperiment.js",
     "experiment:days": "node scripts/dayExperiment.js",
+    "experiment:planner": "node scripts/plannerExperiment.js",
+    "plan:spots": "node scripts/planSpots.js",
     "record:scenarios": "node scripts/recordScenarios.js",
     "find:story": "node scripts/findStory.js",
     "import:osm": "node scripts/importOsm.js",

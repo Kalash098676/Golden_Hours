@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { CONDITIONS, MEASURES, METHODS, showDifference } from '../src/dayStudy.js';
+import { CONDITIONS, MEASURES, METHODS, PLANNERS, showDifference } from '../src/dayStudy.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 const study = JSON.parse(read('src/data/days.json'));
@@ -18,7 +18,7 @@ test('every condition, method and measure of the study has a name and a value', 
     // The same patients for every method, or the comparison would not be fair.
     assert.equal(new Set(Object.values(methods).map(({ calls }) => calls)).size, 1);
     for (const method of Object.values(methods)) {
-      for (const { of, show } of Object.values(MEASURES)) assert.ok(Number.isFinite(of(method)) && show(of(method)));
+      for (const [name, { of, show }] of Object.entries(MEASURES)) if (name !== 'moving') assert.ok(Number.isFinite(of(method)) && show(of(method)));
     }
     for (const { from, to } of comparisons) assert.ok(METHODS[from] && METHODS[to]);
   }
@@ -44,4 +44,23 @@ test('the texts about the results say what the study found', () => {
   assert.equal(find('surge', 'current', 'planned').p90Response.significant, false);
   const { current, planned } = study.conditions.surge.methods;
   assert.ok(readme.includes(`${planned.unserved} of ${planned.calls}, ${current.unserved} with the current spots`));
+});
+
+test('the planner study is the same everywhere, and its texts say what it found', () => {
+  const planner = JSON.parse(read('src/data/planner.json'));
+  assert.deepEqual(planner, JSON.parse(read('../docs/planner.json')));
+  const [readme, page] = [read('../README.md'), read('src/pages/ResultsPage.jsx')];
+  for (const [condition, { methods, comparisons }] of Object.entries(planner.conditions)) {
+    assert.deepEqual(Object.keys(methods), Object.keys(PLANNERS));
+    assert.equal(new Set(Object.values(methods).map(({ calls }) => calls)).size, 1);
+    for (const { of, show } of Object.values(MEASURES)) for (const method of Object.values(methods)) assert.ok(Number.isFinite(of(method)) && show(of(method)));
+    const gain = comparisons.find(({ from, to }) => from === 'uniform' && to === planner.chosen).meanResponse;
+    assert.equal(gain.significant, condition !== 'surge', condition);
+    assert.ok(readme.includes(`| ${Object.values(methods).map(({ meanResponse }) => `${meanResponse.toFixed(1)} s`).join(' | ')} | ${gain.mean.toFixed(1)} s (${gain.confidence95.map((value) => value.toFixed(1)).join(' to ')})`));
+  }
+  const { uniform, demandBusy, dynamicEager } = planner.conditions.normal.methods;
+  assert.ok(page.includes(`in ${demandBusy.meanResponse.toFixed(0)} seconds on a normal day, instead of ${uniform.meanResponse.toFixed(0)}.`));
+  assert.equal(Math.round(dynamicEager.movingMinutesPerAmbulance / demandBusy.movingMinutesPerAmbulance), 2);
+  const { results } = JSON.parse(read('../backend/data/demand.json'));
+  for (const { choose, test: score } of results) assert.ok(readme.includes(`| ${choose.toFixed(3)} | ${score.toFixed(3)} |`));
 });

@@ -1,0 +1,976 @@
+{
+ "note": "Made by \"npm run experiment:planner\" in backend, on simulated calls of weeks 25-28 that no method has seen. There are no real call records.",
+ "days": 28,
+ "tests": 48,
+ "chosen": "demandBusy",
+ "fastest": "dynamicEager",
+ "demandMethod": "random_forest",
+ "demandResults": [
+  {
+   "method": "equal_everywhere",
+   "setting": {},
+   "choose": 1.7805,
+   "test": 1.8484
+  },
+  {
+   "method": "plain_average",
+   "setting": {},
+   "choose": 1.367,
+   "test": 1.3645
+  },
+  {
+   "method": "smoothed_average",
+   "setting": {
+    "metres": 100,
+    "hours": 2.5
+   },
+   "choose": 1.0428,
+   "test": 1.0536
+  },
+  {
+   "method": "k_means",
+   "setting": {
+    "clusters": 160
+   },
+   "choose": 1.1587,
+   "test": 1.1734
+  },
+  {
+   "method": "dbscan",
+   "setting": {
+    "metres": 25,
+    "share": 0.001
+   },
+   "choose": 1.0952,
+   "test": 1.1079
+  },
+  {
+   "method": "random_forest",
+   "setting": {
+    "leaf": 6
+   },
+   "choose": 1.039,
+   "test": 1.0588
+  }
+ ],
+ "assumptions": {
+  "ambulances": 6,
+  "blockHours": 4,
+  "lastBlock": 5,
+  "busySeconds": 480,
+  "gapLimit": 240,
+  "objective": {
+   "gapSeconds": 60,
+   "fairShare": 0.1
+  },
+  "surge": {
+   "fromHour": 17,
+   "hours": 2,
+   "factor": 4
+  },
+  "heavyTraffic": {
+   "multiplier": 1.5,
+   "jams": 18
+  },
+  "fewerAmbulances": {
+   "ambulances": 2,
+   "fromHour": 8,
+   "hours": 12
+  },
+  "targets": [
+   240,
+   480
+  ],
+  "unservedSeconds": 1800
+ },
+ "conditions": {
+  "normal": {
+   "methods": {
+    "hospitals": {
+     "calls": 3459,
+     "meanResponse": 159.2,
+     "medianResponse": 132.8,
+     "p90Response": 299.2,
+     "criticalResponse": 147.8,
+     "withinTarget": [
+      82.1,
+      98.5
+     ],
+     "unserved": 0,
+     "waitedForAmbulance": 11,
+     "utilization": 12.3,
+     "coverage": 89.1,
+     "movesPerDay": 68.8,
+     "movingMinutesPerAmbulance": 40.6
+    },
+    "uniform": {
+     "calls": 3459,
+     "meanResponse": 125.8,
+     "medianResponse": 105.9,
+     "p90Response": 230.1,
+     "criticalResponse": 116.6,
+     "withinTarget": [
+      91.4,
+      99.4
+     ],
+     "unserved": 0,
+     "waitedForAmbulance": 7,
+     "utilization": 11.5,
+     "coverage": 95.7,
+     "movesPerDay": 122.8,
+     "movingMinutesPerAmbulance": 59
+    },
+    "demandBusy": {
+     "calls": 3459,
+     "meanResponse": 105.4,
+     "medianResponse": 88.8,
+     "p90Response": 200.1,
+     "criticalResponse": 100.4,
+     "withinTarget": [
+      94.4,
+      99.7
+     ],
+     "unserved": 0,
+     "waitedForAmbulance": 7,
+     "utilization": 11.1,
+     "coverage": 95.9,
+     "movesPerDay": 144.4,
+     "movingMinutesPerAmbulance": 69
+    },
+    "dynamicEager": {
+     "calls": 3459,
+     "meanResponse": 102.6,
+     "medianResponse": 89.5,
+     "p90Response": 186.7,
+     "criticalResponse": 98.7,
+     "withinTarget": [
+      95.6,
+      99.8
+     ],
+     "unserved": 0,
+     "waitedForAmbulance": 5,
+     "utilization": 11,
+     "coverage": 97,
+     "movesPerDay": 496.3,
+     "movingMinutesPerAmbulance": 143.2
+    }
+   },
+   "comparisons": [
+    {
+     "from": "uniform",
+     "to": "demandBusy",
+     "meanResponse": {
+      "mean": 20.5,
+      "confidence95": [
+       17.2,
+       23.8
+      ],
+      "p": 0.0048,
+      "better": 28,
+      "worse": 0,
+      "significant": true
+     },
+     "p90Response": {
+      "mean": 29.8,
+      "confidence95": [
+       20,
+       39.7
+      ],
+      "p": 0.0048,
+      "better": 25,
+      "worse": 3,
+      "significant": true
+     },
+     "withinTarget": {
+      "mean": 3.1,
+      "confidence95": [
+       2.1,
+       4
+      ],
+      "p": 0.0048,
+      "better": 25,
+      "worse": 2,
+      "significant": true
+     }
+    },
+    {
+     "from": "hospitals",
+     "to": "demandBusy",
+     "meanResponse": {
+      "mean": 53.3,
+      "confidence95": [
+       48.1,
+       58.4
+      ],
+      "p": 0.0048,
+      "better": 28,
+      "worse": 0,
+      "significant": true
+     },
+     "p90Response": {
+      "mean": 95,
+      "confidence95": [
+       81.4,
+       108.7
+      ],
+      "p": 0.0048,
+      "better": 28,
+      "worse": 0,
+      "significant": true
+     },
+     "withinTarget": {
+      "mean": 12.1,
+      "confidence95": [
+       10.3,
+       13.9
+      ],
+      "p": 0.0048,
+      "better": 28,
+      "worse": 0,
+      "significant": true
+     }
+    },
+    {
+     "from": "uniform",
+     "to": "dynamicEager",
+     "meanResponse": {
+      "mean": 23.2,
+      "confidence95": [
+       19.9,
+       26.6
+      ],
+      "p": 0.0048,
+      "better": 28,
+      "worse": 0,
+      "significant": true
+     },
+     "p90Response": {
+      "mean": 44.4,
+      "confidence95": [
+       35.6,
+       53.3
+      ],
+      "p": 0.0048,
+      "better": 28,
+      "worse": 0,
+      "significant": true
+     },
+     "withinTarget": {
+      "mean": 4.2,
+      "confidence95": [
+       3.2,
+       5.2
+      ],
+      "p": 0.0048,
+      "better": 27,
+      "worse": 1,
+      "significant": true
+     }
+    },
+    {
+     "from": "demandBusy",
+     "to": "dynamicEager",
+     "meanResponse": {
+      "mean": 2.7,
+      "confidence95": [
+       0.7,
+       4.7
+      ],
+      "p": 0.05,
+      "better": 20,
+      "worse": 8,
+      "significant": false
+     },
+     "p90Response": {
+      "mean": 14.6,
+      "confidence95": [
+       8.2,
+       21
+      ],
+      "p": 0.0048,
+      "better": 24,
+      "worse": 4,
+      "significant": true
+     },
+     "withinTarget": {
+      "mean": 1.1,
+      "confidence95": [
+       0.4,
+       1.9
+      ],
+      "p": 0.037,
+      "better": 20,
+      "worse": 6,
+      "significant": true
+     }
+    }
+   ]
+  },
+  "surge": {
+   "methods": {
+    "hospitals": {
+     "calls": 4722,
+     "meanResponse": 471.3,
+     "medianResponse": 171.4,
+     "p90Response": 901.4,
+     "criticalResponse": 218.7,
+     "withinTarget": [
+      62.3,
+      81
+     ],
+     "unserved": 281,
+     "waitedForAmbulance": 1129,
+     "utilization": 18.8,
+     "coverage": 83.9,
+     "movesPerDay": 75.1,
+     "movingMinutesPerAmbulance": 42.7
+    },
+    "uniform": {
+     "calls": 4722,
+     "meanResponse": 445.2,
+     "medianResponse": 140.4,
+     "p90Response": 867.6,
+     "criticalResponse": 207.1,
+     "withinTarget": [
+      68.7,
+      81.4
+     ],
+     "unserved": 271,
+     "waitedForAmbulance": 1092,
+     "utilization": 18.1,
+     "coverage": 89.2,
+     "movesPerDay": 129,
+     "movingMinutesPerAmbulance": 60.4
+    },
+    "demandBusy": {
+     "calls": 4722,
+     "meanResponse": 424.5,
+     "medianResponse": 120.3,
+     "p90Response": 878.3,
+     "criticalResponse": 189.2,
+     "withinTarget": [
+      71.3,
+      82.4
+     ],
+     "unserved": 257,
+     "waitedForAmbulance": 1077,
+     "utilization": 17.6,
+     "coverage": 89.7,
+     "movesPerDay": 150.6,
+     "movingMinutesPerAmbulance": 71.2
+    },
+    "dynamicEager": {
+     "calls": 4722,
+     "meanResponse": 406.1,
+     "medianResponse": 114.2,
+     "p90Response": 836.9,
+     "criticalResponse": 185.6,
+     "withinTarget": [
+      72.6,
+      82.7
+     ],
+     "unserved": 244,
+     "waitedForAmbulance": 1073,
+     "utilization": 17.5,
+     "coverage": 90.5,
+     "movesPerDay": 487.9,
+     "movingMinutesPerAmbulance": 135.5
+    }
+   },
+   "comparisons": [
+    {
+     "from": "uniform",
+     "to": "demandBusy",
+     "meanResponse": {
+      "mean": 22.1,
+      "confidence95": [
+       4.7,
+       39.6
+      ],
+      "p": 0.064,
+      "better": 26,
+      "worse": 2,
+      "significant": false
+     },
+     "p90Response": {
+      "mean": 26,
+      "confidence95": [
+       -59,
+       111.1
+      ],
+      "p": 1,
+      "better": 20,
+      "worse": 8,
+      "significant": false
+     },
+     "withinTarget": {
+      "mean": 2.7,
+      "confidence95": [
+       1.9,
+       3.5
+      ],
+      "p": 0.0048,
+      "better": 25,
+      "worse": 3,
+      "significant": true
+     }
+    },
+    {
+     "from": "hospitals",
+     "to": "demandBusy",
+     "meanResponse": {
+      "mean": 48.5,
+      "confidence95": [
+       30.5,
+       66.5
+      ],
+      "p": 0.0048,
+      "better": 25,
+      "worse": 3,
+      "significant": true
+     },
+     "p90Response": {
+      "mean": 14.3,
+      "confidence95": [
+       -82.8,
+       111.4
+      ],
+      "p": 1,
+      "better": 18,
+      "worse": 10,
+      "significant": false
+     },
+     "withinTarget": {
+      "mean": 9,
+      "confidence95": [
+       7.7,
+       10.4
+      ],
+      "p": 0.0048,
+      "better": 28,
+      "worse": 0,
+      "significant": true
+     }
+    },
+    {
+     "from": "uniform",
+     "to": "dynamicEager",
+     "meanResponse": {
+      "mean": 38.2,
+      "confidence95": [
+       25.4,
+       51
+      ],
+      "p": 0.0048,
+      "better": 26,
+      "worse": 2,
+      "significant": true
+     },
+     "p90Response": {
+      "mean": 100,
+      "confidence95": [
+       0,
+       200.1
+      ],
+      "p": 0.16,
+      "better": 21,
+      "worse": 7,
+      "significant": false
+     },
+     "withinTarget": {
+      "mean": 4.1,
+      "confidence95": [
+       3.1,
+       5
+      ],
+      "p": 0.0048,
+      "better": 27,
+      "worse": 1,
+      "significant": true
+     }
+    },
+    {
+     "from": "demandBusy",
+     "to": "dynamicEager",
+     "meanResponse": {
+      "mean": 16.1,
+      "confidence95": [
+       -1.7,
+       33.9
+      ],
+      "p": 0.2,
+      "better": 21,
+      "worse": 7,
+      "significant": false
+     },
+     "p90Response": {
+      "mean": 74,
+      "confidence95": [
+       -18.8,
+       166.7
+      ],
+      "p": 0.35,
+      "better": 19,
+      "worse": 9,
+      "significant": false
+     },
+     "withinTarget": {
+      "mean": 1.4,
+      "confidence95": [
+       0.4,
+       2.3
+      ],
+      "p": 0.064,
+      "better": 18,
+      "worse": 9,
+      "significant": false
+     }
+    }
+   ]
+  },
+  "heavyTraffic": {
+   "methods": {
+    "hospitals": {
+     "calls": 3459,
+     "meanResponse": 254.7,
+     "medianResponse": 206.8,
+     "p90Response": 492.1,
+     "criticalResponse": 239.2,
+     "withinTarget": [
+      59.9,
+      89.4
+     ],
+     "unserved": 0,
+     "waitedForAmbulance": 29,
+     "utilization": 16.7,
+     "coverage": 65.3,
+     "movesPerDay": 70.7,
+     "movingMinutesPerAmbulance": 59.1
+    },
+    "uniform": {
+     "calls": 3459,
+     "meanResponse": 204.1,
+     "medianResponse": 167.5,
+     "p90Response": 380.3,
+     "criticalResponse": 188.1,
+     "withinTarget": [
+      71.6,
+      94.7
+     ],
+     "unserved": 1,
+     "waitedForAmbulance": 25,
+     "utilization": 15.5,
+     "coverage": 82.6,
+     "movesPerDay": 122.1,
+     "movingMinutesPerAmbulance": 83.9
+    },
+    "demandBusy": {
+     "calls": 3459,
+     "meanResponse": 171.6,
+     "medianResponse": 140.9,
+     "p90Response": 330.2,
+     "criticalResponse": 160.2,
+     "withinTarget": [
+      78.9,
+      96.7
+     ],
+     "unserved": 0,
+     "waitedForAmbulance": 15,
+     "utilization": 14.7,
+     "coverage": 81.7,
+     "movesPerDay": 143.6,
+     "movingMinutesPerAmbulance": 97.4
+    },
+    "dynamicEager": {
+     "calls": 3459,
+     "meanResponse": 166.6,
+     "medianResponse": 141.5,
+     "p90Response": 307.9,
+     "criticalResponse": 160.8,
+     "withinTarget": [
+      81.7,
+      97.6
+     ],
+     "unserved": 1,
+     "waitedForAmbulance": 16,
+     "utilization": 14.6,
+     "coverage": 83.9,
+     "movesPerDay": 456.3,
+     "movingMinutesPerAmbulance": 182.9
+    }
+   },
+   "comparisons": [
+    {
+     "from": "uniform",
+     "to": "demandBusy",
+     "meanResponse": {
+      "mean": 32.1,
+      "confidence95": [
+       26.6,
+       37.6
+      ],
+      "p": 0.0048,
+      "better": 28,
+      "worse": 0,
+      "significant": true
+     },
+     "p90Response": {
+      "mean": 38.9,
+      "confidence95": [
+       22.6,
+       55.2
+      ],
+      "p": 0.0048,
+      "better": 25,
+      "worse": 3,
+      "significant": true
+     },
+     "withinTarget": {
+      "mean": 7.4,
+      "confidence95": [
+       5.4,
+       9.4
+      ],
+      "p": 0.0048,
+      "better": 25,
+      "worse": 2,
+      "significant": true
+     }
+    },
+    {
+     "from": "hospitals",
+     "to": "demandBusy",
+     "meanResponse": {
+      "mean": 82.2,
+      "confidence95": [
+       73.9,
+       90.5
+      ],
+      "p": 0.0048,
+      "better": 28,
+      "worse": 0,
+      "significant": true
+     },
+     "p90Response": {
+      "mean": 145.7,
+      "confidence95": [
+       128.1,
+       163.3
+      ],
+      "p": 0.0048,
+      "better": 28,
+      "worse": 0,
+      "significant": true
+     },
+     "withinTarget": {
+      "mean": 19,
+      "confidence95": [
+       16.9,
+       21.1
+      ],
+      "p": 0.0048,
+      "better": 28,
+      "worse": 0,
+      "significant": true
+     }
+    },
+    {
+     "from": "uniform",
+     "to": "dynamicEager",
+     "meanResponse": {
+      "mean": 37.2,
+      "confidence95": [
+       30.4,
+       44.1
+      ],
+      "p": 0.0048,
+      "better": 28,
+      "worse": 0,
+      "significant": true
+     },
+     "p90Response": {
+      "mean": 68,
+      "confidence95": [
+       49.1,
+       86.9
+      ],
+      "p": 0.0048,
+      "better": 28,
+      "worse": 0,
+      "significant": true
+     },
+     "withinTarget": {
+      "mean": 10.2,
+      "confidence95": [
+       8,
+       12.3
+      ],
+      "p": 0.0048,
+      "better": 28,
+      "worse": 0,
+      "significant": true
+     }
+    },
+    {
+     "from": "demandBusy",
+     "to": "dynamicEager",
+     "meanResponse": {
+      "mean": 5.1,
+      "confidence95": [
+       2.1,
+       8.1
+      ],
+      "p": 0.019,
+      "better": 23,
+      "worse": 5,
+      "significant": true
+     },
+     "p90Response": {
+      "mean": 29.1,
+      "confidence95": [
+       19.1,
+       39.1
+      ],
+      "p": 0.0048,
+      "better": 26,
+      "worse": 2,
+      "significant": true
+     },
+     "withinTarget": {
+      "mean": 2.7,
+      "confidence95": [
+       1.5,
+       4
+      ],
+      "p": 0.0048,
+      "better": 20,
+      "worse": 5,
+      "significant": true
+     }
+    }
+   ]
+  },
+  "fewerAmbulances": {
+   "methods": {
+    "hospitals": {
+     "calls": 3459,
+     "meanResponse": 198.7,
+     "medianResponse": 158.1,
+     "p90Response": 381.3,
+     "criticalResponse": 182,
+     "withinTarget": [
+      70.7,
+      95.5
+     ],
+     "unserved": 1,
+     "waitedForAmbulance": 124,
+     "utilization": 15.7,
+     "coverage": 79.8,
+     "movesPerDay": 73.5,
+     "movingMinutesPerAmbulance": 42.9
+    },
+    "uniform": {
+     "calls": 3459,
+     "meanResponse": 168.4,
+     "medianResponse": 128.8,
+     "p90Response": 342.8,
+     "criticalResponse": 155.7,
+     "withinTarget": [
+      79.7,
+      96.6
+     ],
+     "unserved": 1,
+     "waitedForAmbulance": 106,
+     "utilization": 14.9,
+     "coverage": 86.9,
+     "movesPerDay": 119.4,
+     "movingMinutesPerAmbulance": 58.2
+    },
+    "demandBusy": {
+     "calls": 3459,
+     "meanResponse": 147.4,
+     "medianResponse": 107.5,
+     "p90Response": 299.2,
+     "criticalResponse": 137.4,
+     "withinTarget": [
+      83,
+      97.5
+     ],
+     "unserved": 1,
+     "waitedForAmbulance": 87,
+     "utilization": 14.4,
+     "coverage": 87.4,
+     "movesPerDay": 137.5,
+     "movingMinutesPerAmbulance": 66.5
+    },
+    "dynamicEager": {
+     "calls": 3459,
+     "meanResponse": 133.5,
+     "medianResponse": 103.5,
+     "p90Response": 258.2,
+     "criticalResponse": 123,
+     "withinTarget": [
+      87.7,
+      98.5
+     ],
+     "unserved": 0,
+     "waitedForAmbulance": 69,
+     "utilization": 14,
+     "coverage": 91.2,
+     "movesPerDay": 450.7,
+     "movingMinutesPerAmbulance": 132.6
+    }
+   },
+   "comparisons": [
+    {
+     "from": "uniform",
+     "to": "demandBusy",
+     "meanResponse": {
+      "mean": 20.7,
+      "confidence95": [
+       15.9,
+       25.4
+      ],
+      "p": 0.0048,
+      "better": 26,
+      "worse": 2,
+      "significant": true
+     },
+     "p90Response": {
+      "mean": 32.1,
+      "confidence95": [
+       20.3,
+       44
+      ],
+      "p": 0.0048,
+      "better": 24,
+      "worse": 4,
+      "significant": true
+     },
+     "withinTarget": {
+      "mean": 3.3,
+      "confidence95": [
+       1.6,
+       5.1
+      ],
+      "p": 0.0048,
+      "better": 19,
+      "worse": 5,
+      "significant": true
+     }
+    },
+    {
+     "from": "hospitals",
+     "to": "demandBusy",
+     "meanResponse": {
+      "mean": 51.3,
+      "confidence95": [
+       43.5,
+       59.1
+      ],
+      "p": 0.0048,
+      "better": 28,
+      "worse": 0,
+      "significant": true
+     },
+     "p90Response": {
+      "mean": 82.6,
+      "confidence95": [
+       64.4,
+       100.9
+      ],
+      "p": 0.0048,
+      "better": 27,
+      "worse": 1,
+      "significant": true
+     },
+     "withinTarget": {
+      "mean": 12.4,
+      "confidence95": [
+       10.1,
+       14.7
+      ],
+      "p": 0.0048,
+      "better": 27,
+      "worse": 0,
+      "significant": true
+     }
+    },
+    {
+     "from": "uniform",
+     "to": "dynamicEager",
+     "meanResponse": {
+      "mean": 34.2,
+      "confidence95": [
+       29,
+       39.3
+      ],
+      "p": 0.0048,
+      "better": 28,
+      "worse": 0,
+      "significant": true
+     },
+     "p90Response": {
+      "mean": 70.2,
+      "confidence95": [
+       53.8,
+       86.6
+      ],
+      "p": 0.0048,
+      "better": 28,
+      "worse": 0,
+      "significant": true
+     },
+     "withinTarget": {
+      "mean": 7.9,
+      "confidence95": [
+       6.2,
+       9.7
+      ],
+      "p": 0.0048,
+      "better": 27,
+      "worse": 0,
+      "significant": true
+     }
+    },
+    {
+     "from": "demandBusy",
+     "to": "dynamicEager",
+     "meanResponse": {
+      "mean": 13.5,
+      "confidence95": [
+       8.7,
+       18.3
+      ],
+      "p": 0.0048,
+      "better": 26,
+      "worse": 2,
+      "significant": true
+     },
+     "p90Response": {
+      "mean": 38.1,
+      "confidence95": [
+       22.6,
+       53.6
+      ],
+      "p": 0.0048,
+      "better": 25,
+      "worse": 3,
+      "significant": true
+     },
+     "withinTarget": {
+      "mean": 4.6,
+      "confidence95": [
+       3,
+       6.2
+      ],
+      "p": 0.0048,
+      "better": 24,
+      "worse": 2,
+      "significant": true
+     }
+    }
+   ]
+  }
+ }
+}

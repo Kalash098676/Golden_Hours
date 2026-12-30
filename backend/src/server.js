@@ -6,6 +6,7 @@ import { createSessions } from './auth/sessions.js';
 import { createTokens } from './auth/tokens.js';
 import { readConfig } from './config.js';
 import { createWorld } from './core/engine.js';
+import { createPlanner } from './core/redeploy.js';
 import { connectDb, ensureIndexes } from './db/connect.js';
 import { createAuditRepository } from './db/repositories/audit.js';
 import { createEmergencyRepository } from './db/repositories/emergencies.js';
@@ -16,7 +17,7 @@ import { createDecisionRepository, createSignalRepository } from './db/repositor
 import { createCongestionRepository, createPredictionRepository } from './db/repositories/traffic.js';
 import { createUserRepository } from './db/repositories/users.js';
 import { createApp } from './http/app.js';
-import { loadGraph } from './loadGraph.js';
+import { loadGraph, readDataFile } from './loadGraph.js';
 import { createPhones } from './sim/phones.js';
 import { createRaceRunner } from './sim/raceRunner.js';
 import { createRecorder } from './sim/recorder.js';
@@ -36,6 +37,7 @@ async function main() {
     console.warn(`${missing} roads have no traffic prediction and use free-flow speed. Run "npm run load:predictions".`);
   }
 
+  const demand = await readDataFile('demand.json');
   const ambulances = createAmbulanceRepository(db);
   const hospitals = createHospitalRepository(db);
   const emergencies = createEmergencyRepository(db);
@@ -105,6 +107,7 @@ async function main() {
     graph,
     world,
     speed: config.simSpeed,
+    planner: createPlanner(graph, demand, { saved: await readDataFile('waitingSpots.json') }),
     onState: (current) => hub.broadcast(stateMessage(graph, current, runner.getSettings())),
     onEvents: (events) => {
       for (const event of events) {
@@ -130,6 +133,7 @@ async function main() {
   });
   const app = createApp({
     graph,
+    demand,
     sessions,
     behindProxy: config.behindProxy,
     audit: { record: (entry) => auditRecorder.record({ id: auditLog.newId(), at: new Date(), ...entry }), list: auditLog.list },

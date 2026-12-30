@@ -6,6 +6,7 @@ import { hashPassword } from '../backend/src/auth/passwords.js';
 import { createSessions } from '../backend/src/auth/sessions.js';
 import { createTokens } from '../backend/src/auth/tokens.js';
 import { createWorld } from '../backend/src/core/engine.js';
+import { createPlanner } from '../backend/src/core/redeploy.js';
 import { buildSeedData } from '../backend/src/core/seedData.js';
 import { createApp } from '../backend/src/http/app.js';
 import { loadGraphWithPredictions, readDataFile } from '../backend/src/loadGraph.js';
@@ -19,6 +20,7 @@ import { memoryNamed, memoryUsers } from '../backend/test/helpers.js';
 const { PORT, ALLOWED_ORIGINS, E2E_ADMIN_PASSWORD, E2E_DRIVER_PASSWORD } = process.env;
 
 const graph = await loadGraphWithPredictions();
+const demand = await readDataFile('demand.json');
 const seed = buildSeedData(graph, (await readDataFile('hospitals.json')).hospitals, 42);
 const ambulances = memoryNamed('code', seed.ambulances.map((ambulance, i) => ({ ...ambulance, id: `a${i}`, duty: 'SIMULATED', mode: 'DEMO' })));
 const hospitals = memoryNamed('name', seed.hospitals.map((hospital, i) => ({ ...hospital, id: `h${i}` })));
@@ -57,6 +59,7 @@ const getSnapshot = () => snapshotMessage(graph, runner.getWorld(), runner.getSe
 const runner = createSimRunner({
   graph,
   speed: 1,
+  planner: createPlanner(graph, demand, { saved: await readDataFile('waitingSpots.json') }),
   world: createWorld(graph, {
     ambulances: ambulances.list.map(({ homeNodeId, ...ambulance }) => ({ ...ambulance, nodeId: homeNodeId })),
     hospitals: hospitals.list,
@@ -99,7 +102,7 @@ const allowedOrigins = [ALLOWED_ORIGINS];
 const sessions = createSessions({ tokens: createTokens(randomBytes(32).toString('hex')), onEnd: (id) => hub.endSession(id) });
 const none = async () => [];
 const server = createServer(createApp({
-  graph, runner, sessions, users, registrations, ambulances, hospitals, emergencies, audit, allowedOrigins,
+  graph, demand, runner, sessions, users, registrations, ambulances, hospitals, emergencies, audit, allowedOrigins,
   pingDb: async () => {},
   recordCongestion() {},
   phones: createPhones({ onChange: (phones) => hub?.broadcast({ type: 'phones.updated', payload: { phones } }) }),

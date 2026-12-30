@@ -4,19 +4,22 @@
 import {
   addCongestion, createEmergency, removeCongestion, tick, updateClock, updateCorridor, updateSignalTimings,
 } from '../core/engine.js';
+import { createAutoMove } from '../core/autoMove.js';
 import { TICK_SECONDS } from '../core/time.js';
 
 const LOOP_MS = 50;
 const BROADCAST_MS = 200; // 5 updates per second
 const MAX_CATCH_UP_SECONDS = 0.5;
 
-export function createSimRunner({ graph, world, speed = 1, onState, onEvents, onError }) {
+/** @param {object} [planner]  from core/redeploy.js. Without it, ambulances cannot move by themselves. */
+export function createSimRunner({ graph, world, speed = 1, planner = null, onState, onEvents, onError }) {
   let currentWorld = world;
   let paused = false;
   let timer = null;
   let lastTime = 0;
   let unspentSeconds = 0; // simulated time owed but not yet run
   let sinceBroadcast = 0;
+  let autoMove = null;
 
   /** Runs whole ticks for the real time that passed. Exported for tests. */
   function step(elapsedMs) {
@@ -30,6 +33,7 @@ export function createSimRunner({ graph, world, speed = 1, onState, onEvents, on
         currentWorld = result.world;
         if (result.events.length > 0) onEvents(result.events);
         unspentSeconds -= TICK_SECONDS;
+        if (autoMove && currentWorld.tick % 10 === 0) apply(autoMove(currentWorld));
       }
     }
     sinceBroadcast += elapsedMs;
@@ -42,7 +46,7 @@ export function createSimRunner({ graph, world, speed = 1, onState, onEvents, on
   /** Commands run between ticks, so they never see a half-finished world. */
   function apply(result) {
     currentWorld = result.world;
-    onEvents(result.events);
+    if (result.events.length > 0) onEvents(result.events);
     return result;
   }
 
@@ -52,6 +56,7 @@ export function createSimRunner({ graph, world, speed = 1, onState, onEvents, on
     corridorEnabled: currentWorld.corridor.enabled,
     corridorThreshold: currentWorld.corridor.thresholdSeconds,
     dayType: currentWorld.clock.dayType,
+    autoMove: autoMove !== null,
   });
 
   function stop() {
@@ -90,6 +95,7 @@ export function createSimRunner({ graph, world, speed = 1, onState, onEvents, on
     updateSettings(changes) {
       paused = changes.paused ?? paused;
       speed = changes.speed ?? speed;
+      if (changes.autoMove !== undefined) autoMove = changes.autoMove && planner ? createAutoMove(graph, planner) : null;
       currentWorld = updateCorridor(currentWorld, {
         enabled: changes.corridorEnabled ?? currentWorld.corridor.enabled,
         thresholdSeconds: changes.corridorThreshold ?? currentWorld.corridor.thresholdSeconds,

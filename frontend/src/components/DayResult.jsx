@@ -1,16 +1,19 @@
 import { useState } from 'react';
-import study from '../data/days.json';
-import { CONDITIONS, MEASURES, METHODS, showDifference } from '../dayStudy.js';
+import { CONDITIONS, MEASURES, showDifference } from '../dayStudy.js';
 
-const { days, conditions, assumptions: { ambulances } } = study;
-
-/** The saved experiment with whole days: choose a condition and a measure, and compare the methods. */
-export default function DayResult() {
+/**
+ * A saved experiment with whole days: choose a condition and a measure, and compare the methods.
+ * @param {object} study    docs/days.json or docs/planner.json
+ * @param {object} names    method -> its name on the page
+ * @param {string} best     the method to highlight
+ */
+export default function DayResult({ study, names, best }) {
+  const { days, conditions, assumptions: { ambulances } } = study;
   const [condition, setCondition] = useState('normal');
   const [measureKey, setMeasure] = useState('meanResponse');
   const { methods, comparisons } = conditions[condition];
   const measure = MEASURES[measureKey];
-  const values = Object.keys(METHODS).map((key) => ({ key, value: measure.of(methods[key]) }));
+  const values = Object.keys(names).map((key) => ({ key, value: measure.of(methods[key]) }));
   const largest = Math.max(...values.map(({ value }) => value), 1);
 
   return (
@@ -23,20 +26,20 @@ export default function DayResult() {
         </div>
         <label>Show
           <select value={measureKey} onChange={(event) => setMeasure(event.target.value)}>
-            {Object.entries(MEASURES).map(([key, { name }]) => <option key={key} value={key}>{name}</option>)}
+            {Object.entries(MEASURES).filter(([, { of }]) => of(Object.values(methods)[0]) !== undefined).map(([key, { name }]) => <option key={key} value={key}>{name}</option>)}
           </select>
         </label>
       </div>
       <p className="muted">
-        {CONDITIONS[condition].text(study.assumptions)} {ambulances} ambulances, {days} simulated days with about {Math.round(methods.current.calls / days)} calls each,
-        {' '}{methods.current.calls.toLocaleString('en-IN')} patients in total.
+        {CONDITIONS[condition].text(study.assumptions)} {ambulances} ambulances, {days} simulated days with about {Math.round(Object.values(methods)[0].calls / days)} calls each,
+        {' '}{Object.values(methods)[0].calls.toLocaleString('en-IN')} patients in total.
       </p>
 
       <ul className="days-bars" aria-label={`${measure.name}, ${CONDITIONS[condition].name}`}>
         {values.map(({ key, value }) => (
           <li key={key}>
-            <span>{METHODS[key]}</span>
-            <span className="days-bar" aria-hidden="true"><i className={key === 'both' ? 'best' : ''} style={{ width: `${(100 * value) / largest}%` }} /></span>
+            <span>{names[key]}</span>
+            <span className="days-bar" aria-hidden="true"><i className={key === best ? 'best' : ''} style={{ width: `${(100 * value) / largest}%` }} /></span>
             <strong>{measure.show(value)}</strong>
           </li>
         ))}
@@ -54,7 +57,7 @@ export default function DayResult() {
           <tbody>
             {comparisons.map(({ from, to, ...item }) => (
               <tr key={`${from}-${to}`}>
-                <th scope="row">{METHODS[from]} → {METHODS[to]}</th>
+                <th scope="row">{names[from]} → {names[to]}</th>
                 {['meanResponse', 'p90Response', 'withinTarget'].map((name) => {
                   const { change, interval, verdict } = showDifference(item[name], name);
                   return <td key={name}><strong>{change}</strong><br /><span className="muted">{interval}<br />{verdict}</span></td>;
