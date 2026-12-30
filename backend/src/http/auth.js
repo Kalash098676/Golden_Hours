@@ -25,9 +25,14 @@ export function allow(...roles) {
 const publicUser = ({ username, role, ambulanceId = null }) => ({ username, role, ambulanceId });
 
 /** @param {boolean} deps.behindProxy  true when visitors arrive through the host's proxy */
-export function authRoutes({ users, tokens, sessions = createSessions({ tokens }), behindProxy = false }) {
+export function authRoutes({ users, tokens, sessions = createSessions({ tokens }), behindProxy = false, audit = { record() {} } }) {
   const router = Router();
-  const limiter = createLimiter({ max: 10, windowMs: 15 * 60 * 1000 });
+  const perUser = createLimiter({ max: 10, windowMs: 15 * 60 * 1000 });
+  // Stops someone who tries one password with many usernames. Higher, because a hospital can share one address.
+  const perVisitor = createLimiter({ max: 50, windowMs: 15 * 60 * 1000 });
+  const note = (user, action) => {
+    if (user && user.role !== 'driver') audit.record({ by: user.username, role: user.role, action, target: null, details: null });
+  };
   // Checked when the username does not exist, so both failures take equally long.
   const dummyHash = hashPassword('no such user');
 
@@ -39,17 +44,23 @@ export function authRoutes({ users, tokens, sessions = createSessions({ tokens }
     if (typeof keep !== 'boolean') throw invalidInput('keep must be true or false');
     const name = username.trim().toLowerCase();
     // The address is part of the key, so a stranger's failures never lock out the real user.
-    const key = `${clientAddress(req, behindProxy)} ${name}`;
-    if (limiter.isBlocked(key)) {
+    const visitor = clientAddress(req, behindProxy);
+    const key = `${visitor} ${name}`;
+    if (perUser.isBlocked(key) || perVisitor.isBlocked(visitor)) {
       throw new HttpError(429, 'TOO_MANY_ATTEMPTS', 'Too many failed logins. Try again in 15 minutes.');
     }
+    // Counted before the slow check, so that many guesses at the same moment cannot get past the limit.
+    perUser.add(key);
+    perVisitor.add(visitor);
     const user = await users.findByUsername(name);
     const correct = await verifyPassword(password, user?.passwordHash ?? (await dummyHash));
     if (!user || !correct || user.disabled) {
-      limiter.fail(key);
+      note(user, 'login.failed');
       throw new HttpError(401, 'WRONG_LOGIN', 'Wrong username or password'); // does not say which
     }
-    limiter.reset(key);
+    perUser.reset(key);
+    perVisitor.undo(visitor);
+    note(user, 'login');
     const kept = keep && user.role === 'driver'; // other accounts can do more harm on a lost phone
     res.json({ token: sessions.sign(user, { keep: kept }), user: publicUser(user), kept });
   });

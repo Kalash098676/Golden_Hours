@@ -8,6 +8,7 @@ import {
   addAmbulance, addHospital, moveAmbulance, removeAmbulance, removeHospital, updateHospital,
 } from '../../core/fleet.js';
 import { newPassword } from '../accounts.js';
+import { describe } from '../audit.js';
 import { allow } from '../auth.js';
 import { HttpError } from '../errors.js';
 import {
@@ -36,13 +37,15 @@ export function fleetRoutes({ graph, runner, ambulances, hospitals, users, sessi
     // A code that was used before still belongs to its hospital.
     if (!ambulance) throw new HttpError(409, 'CODE_TAKEN', `${code} is already in use`);
     runner.change((world) => addAmbulance(graph, world, { id: ambulance.id, code, nodeId: node.id, hospitalId: ambulance.hospitalId }));
+    describe(res, code);
     res.status(201).json(ambulance);
   });
 
   router.patch('/ambulances/:id', adminOnly, async (req, res) => {
     const { position } = requireObject(req.body, ['position']);
     const node = requireNodeNear(graph, position, 'position');
-    const { id } = requireLive('ambulances', req.params.id, 'ambulance');
+    const { id, code } = requireLive('ambulances', req.params.id, 'ambulance');
+    describe(res, code);
     runner.change((world) => moveAmbulance(graph, world, id, node.id)); // refuses if it is on a trip
     res.json(await ambulances.update(id, { homeNodeId: node.id }));
   });
@@ -51,13 +54,15 @@ export function fleetRoutes({ graph, runner, ambulances, hospitals, users, sessi
   router.post('/ambulances/:id/reposition', allow('admin', 'dispatcher'), (req, res) => {
     const { nodeId } = requireObject(req.body, ['nodeId']);
     if (typeof nodeId !== 'string' || !graph.nodes.has(nodeId)) throw invalidInput('nodeId must be a place on the map');
-    const { id } = requireLive('ambulances', req.params.id, 'ambulance');
+    const { id, code } = requireLive('ambulances', req.params.id, 'ambulance');
+    describe(res, code);
     runner.change((world) => repositionAmbulance(graph, world, id, nodeId));
     res.status(204).end();
   });
 
   router.delete('/ambulances/:id', adminOnly, async (req, res) => {
-    const { id } = requireLive('ambulances', req.params.id, 'ambulance');
+    const { id, code } = requireLive('ambulances', req.params.id, 'ambulance');
+    describe(res, code);
     runner.change((world) => removeAmbulance(world, id));
     await ambulances.update(id, { active: false }); // kept, because old trips refer to it
     res.status(204).end();
@@ -76,6 +81,7 @@ export function fleetRoutes({ graph, runner, ambulances, hospitals, users, sessi
     const hospital = await hospitals.create(details);
     if (!hospital) throw new HttpError(409, 'NAME_TAKEN', `${details.name} already exists`);
     runner.change((world) => addHospital(graph, world, { ...details, id: hospital.id }));
+    describe(res, details.name);
     res.status(201).json(hospital);
   });
 
@@ -87,7 +93,8 @@ export function fleetRoutes({ graph, runner, ambulances, hospitals, users, sessi
     for (const field of ['totalBeds', 'freeBeds']) {
       if (body[field] !== undefined) changes[field] = requireWholeNumber(body[field], field, BEDS);
     }
-    const { id } = requireLive('hospitals', req.params.id, 'hospital');
+    const { id, name } = requireLive('hospitals', req.params.id, 'hospital');
+    describe(res, name, changes);
     runner.change((world) => updateHospital(world, id, changes));
     res.json(await hospitals.update(id, changes));
   });
@@ -95,7 +102,8 @@ export function fleetRoutes({ graph, runner, ambulances, hospitals, users, sessi
   // For a hospital that forgot its password. Its open logins end at once.
   router.post('/hospitals/:id/password', adminOnly, async (req, res) => {
     requireObject(req.body, []);
-    const { id } = requireLive('hospitals', req.params.id, 'hospital');
+    const { id, name } = requireLive('hospitals', req.params.id, 'hospital');
+    describe(res, name);
     const password = newPassword();
     const account = await users.updateHospitalAccount(id, { passwordHash: await hashPassword(password) });
     if (!account) throw new HttpError(404, 'NOT_FOUND', 'This hospital has no login');
@@ -104,7 +112,8 @@ export function fleetRoutes({ graph, runner, ambulances, hospitals, users, sessi
   });
 
   router.delete('/hospitals/:id', adminOnly, async (req, res) => {
-    const { id } = requireLive('hospitals', req.params.id, 'hospital');
+    const { id, name } = requireLive('hospitals', req.params.id, 'hospital');
+    describe(res, name);
     runner.change((world) => removeHospital(world, id));
     await hospitals.update(id, { active: false });
     res.status(204).end();

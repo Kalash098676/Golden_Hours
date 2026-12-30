@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { describe } from '../audit.js';
 import { allow } from '../auth.js';
 import { HttpError } from '../errors.js';
 import { invalidInput, requireEmergencyDetails, requireNodeNear, requireObject, requireRoomForEmergency } from '../validate.js';
@@ -15,6 +16,7 @@ export function emergencyRoutes({ graph, runner, emergencies }) {
     const node = requireNodeNear(graph, body.position, 'position');
     requireRoomForEmergency(runner.getWorld());
     const emergency = runner.createEmergency({ id: emergencies.newId(), type, severity, nodeId: node.id });
+    describe(res, emergency.id, { type, severity });
     res.status(201).json(emergency);
   });
 

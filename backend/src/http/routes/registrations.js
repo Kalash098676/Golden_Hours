@@ -7,6 +7,7 @@ import { hashPassword } from '../../auth/passwords.js';
 import { addAmbulance, addHospital } from '../../core/fleet.js';
 import { startPlan } from '../../core/plans.js';
 import { createNextAmbulance, createNextUser } from '../accounts.js';
+import { describe } from '../audit.js';
 import { allow } from '../auth.js';
 import { HttpError } from '../errors.js';
 import { createLimiter } from '../rateLimit.js';
@@ -41,7 +42,7 @@ export function registrationRoutes({ graph, runner, registrations }) {
     }
 
     if (limiter.isBlocked('all')) throw new HttpError(429, 'TOO_MANY', 'Too many registrations at the moment. Try again in an hour.');
-    limiter.fail('all');
+    limiter.add('all');
     const pending = await registrations.listPending();
     if (pending.length >= MAX_PENDING) throw new HttpError(429, 'TOO_MANY', 'Too many requests are waiting. Try again later.');
     const names = [...runner.getWorld().hospitals, ...pending.map((item) => item.hospital)].map(({ name }) => name);
@@ -106,6 +107,7 @@ export function registrationAdminRoutes({ graph, runner, registrations, hospital
       ));
       live = true;
       await registrations.move(id, 'APPROVING', 'APPROVED', { username: account.username, passwordHash: null });
+      describe(res, request.hospital.name, { username: account.username });
       res.json({ username: account.username });
     } catch (error) {
       if (!live) {
@@ -117,7 +119,9 @@ export function registrationAdminRoutes({ graph, runner, registrations, hospital
   });
 
   router.post('/:id/reject', adminOnly, async (req, res) => {
-    if (!(await registrations.move(req.params.id, 'PENDING', 'REJECTED', { passwordHash: null }))) throw gone();
+    const request = await registrations.move(req.params.id, 'PENDING', 'REJECTED', { passwordHash: null });
+    if (!request) throw gone();
+    describe(res, request.hospital.name);
     res.status(204).end();
   });
   return router;

@@ -66,6 +66,8 @@ test('a hospital joins, and its driver changes how urgent a patient is', async (
     await expect(admin.getByRole('tab', { name: 'Requests' })).toHaveAttribute('aria-selected', 'true');
     await admin.getByRole('listitem').filter({ hasText: name }).getByRole('button', { name: 'Approve' }).click();
     await expect(admin.getByText(`${name} approved.`)).toBeVisible();
+    await admin.getByRole('tab', { name: 'Activity' }).click();
+    await expect(admin.getByRole('listitem').filter({ hasText: `Approved ${name}` })).toContainText('admin');
     await visitor.getByRole('button', { name: 'Check now' }).click();
     await expect(visitor.getByRole('heading', { name: `${name} is approved` })).toBeVisible();
     account = await visitor.locator('.big-name').innerText();

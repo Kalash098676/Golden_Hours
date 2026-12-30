@@ -3,6 +3,7 @@ import {
   addAmbulance, addHospital, approveRegistration, getAmbulances, getHospitals, getNetwork, getRegistrations, getSignals,
   moveAmbulance, rejectRegistration, removeAmbulance, removeHospital, resetHospitalPassword, updateHospital, updateSignal,
 } from '../api/rest.js';
+import AuditLog from '../components/AuditLog.jsx';
 import { NumberField, PlaceField, SpecialtyFields } from '../components/HospitalFields.jsx';
 import NewPassword from '../components/NewPassword.jsx';
 import RemoveButton from '../components/RemoveButton.jsx';
@@ -180,6 +181,7 @@ export default function AdminPage({ onRequests }) {
           { key: 'hospitals', label: 'Hospitals', count: hospitals.length, content: hospitalForms },
           { key: 'requests', label: 'Requests', count: requests.length, content: requestList },
           { key: 'signals', label: 'Signals', count: signals.length, content: signalForms },
+          { key: 'activity', label: 'Activity', content: <AuditLog /> },
         ]}
       />
     </main>

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import { publicCongestion } from '../../ws/messages.js';
+import { describe } from '../audit.js';
 import { allow } from '../auth.js';
 import { trafficLevels } from '../cityView.js';
 import { HttpError } from '../errors.js';
@@ -39,6 +40,7 @@ export function trafficRoutes({ graph, roads, runner, recordCongestion }) {
       throw new HttpError(400, 'NO_ROADS', 'There are no roads inside that circle');
     }
     recordCongestion(congestion);
+    describe(res, null, { multiplier, radiusMeters, durationMinutes });
     res.status(201).json(publicCongestion(congestion));
   });
 

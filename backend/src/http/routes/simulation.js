@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { ALLOWED_SPEEDS } from '../../config.js';
 import { DAY_TYPES } from '../../core/traffic/travelTimes.js';
+import { describe } from '../audit.js';
 import { allow } from '../auth.js';
 import { invalidInput, requireObject, requireWholeNumber } from '../validate.js';
 
@@ -31,7 +32,10 @@ export function parseSettings(body) {
 export function simulationRoutes(runner) {
   const router = Router();
   router.patch('/', allow('admin'), (req, res) => {
-    res.json(runner.updateSettings(parseSettings(req.body)));
+    const settings = parseSettings(req.body);
+    const answer = runner.updateSettings(settings);
+    describe(res, null, req.body); // only checked settings, nothing secret
+    res.json(answer);
   });
   return router;
 }

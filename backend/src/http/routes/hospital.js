@@ -7,6 +7,7 @@ import { releaseAmbulance } from '../../core/duty.js';
 import { addAmbulance } from '../../core/fleet.js';
 import { choosePlan, isExpired, PLANS, requirePlanRoom } from '../../core/plans.js';
 import { createNextAmbulance, createNextUser, newPassword } from '../accounts.js';
+import { describe } from '../audit.js';
 import { allow } from '../auth.js';
 import { HttpError } from '../errors.js';
 import { countAssessments, hospitalOverview, ownAmbulances, severityLogView } from '../hospitalView.js';
@@ -63,6 +64,7 @@ export function hospitalRoutes({ graph, runner, hospitals, ambulances, users, em
     if (typeof plan !== 'string' || !Object.hasOwn(PLANS, plan)) throw invalidInput(`plan must be one of ${Object.keys(PLANS).join(', ')}`);
     const { id } = await requireOwn(req);
     await hospitals.update(id, { plan: choosePlan(plan, Date.now()) });
+    describe(res, null, { plan });
     res.status(204).end();
   });
 
@@ -83,6 +85,7 @@ export function hospitalRoutes({ graph, runner, hospitals, ambulances, users, em
       await ambulances.update(id, { active: false });
       throw error;
     }
+    describe(res, code);
     res.status(201).json({ id, code });
   });
 
@@ -103,6 +106,7 @@ export function hospitalRoutes({ graph, runner, hospitals, ambulances, users, em
     const { username } = await createNextUser(users, (n) => `${ambulance.code.replace('-', '').toLowerCase()}-${n}`, {
       role: 'driver', hospitalId, ambulanceId, passwordHash: await hashPassword(password),
     });
+    describe(res, username);
     res.status(201).json({ username, password }); // shown once, because only the hash is saved
   });
 
@@ -117,7 +121,8 @@ export function hospitalRoutes({ graph, runner, hospitals, ambulances, users, em
   router.patch('/drivers/:id', async (req, res) => {
     const { disabled } = requireObject(req.body, ['disabled']);
     if (typeof disabled !== 'boolean') throw invalidInput('disabled must be true or false');
-    const { ambulanceId } = await changeDriver(req, { disabled });
+    const { ambulanceId, username } = await changeDriver(req, { disabled });
+    describe(res, username, { disabled });
     if (disabled && ownFleet(req).some(({ id }) => id === ambulanceId)) {
       // Nobody may be driving any more, so the next driver has to confirm the ambulance again.
       runner.change((world) => releaseAmbulance(world, ambulanceId));
@@ -131,6 +136,7 @@ export function hospitalRoutes({ graph, runner, hospitals, ambulances, users, em
     requireObject(req.body, []);
     const password = newPassword();
     const { username } = await changeDriver(req, { passwordHash: await hashPassword(password) });
+    describe(res, username);
     res.json({ username, password });
   });
 

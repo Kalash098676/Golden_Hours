@@ -1,0 +1,39 @@
+// The words for each action in the activity log. The backend sends only names.
+
+const TEXT = {
+  login: () => 'Logged in',
+  'login.failed': () => 'Wrong password at login',
+  'ambulance.add': (what) => `Added ambulance ${what}`,
+  'ambulance.move': (what) => `Moved ambulance ${what}`,
+  'ambulance.reposition': (what) => `Sent ${what} to another waiting spot`,
+  'ambulance.retire': (what) => `Retired ambulance ${what}`,
+  'hospital.add': (what) => `Added hospital ${what}`,
+  'hospital.update': (what) => `Changed ${what}`,
+  'hospital.password': (what) => `Reset the password of ${what}`,
+  'hospital.close': (what) => `Closed ${what}`,
+  'registration.approve': (what) => `Approved ${what}`,
+  'registration.reject': (what) => `Rejected ${what}`,
+  'signal.timings': (what) => `Changed the signal times at ${what}`,
+  'simulation.update': () => 'Changed the simulation',
+  'congestion.add': () => 'Added a traffic jam',
+  'congestion.remove': () => 'Removed a traffic jam',
+  'emergency.create': () => 'Created an emergency',
+  'phone.invite': () => 'Made a link for a phone',
+  'phone.stopAll': () => 'Stopped all phones',
+  'plan.choose': () => 'Chose a demo plan',
+  'driver.add': (what) => `Added driver ${what}`,
+  'driver.update': (what) => `Changed driver ${what}`,
+  'driver.password': (what) => `Reset the password of driver ${what}`,
+};
+
+/** A new action that has no words here yet is shown by its name. */
+export const auditText = ({ action, target }) => TEXT[action]?.(target ?? '').trim() ?? action;
+
+/** { totalBeds: 5 } becomes "total beds: 5". */
+export function auditDetails(details) {
+  return Object.entries(details ?? {})
+    .map(([name, value]) => `${name.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`)}: ${
+      Array.isArray(value) ? value.join(', ') : { true: 'yes', false: 'no' }[value] ?? value
+    }`)
+    .join(' · ');
+}

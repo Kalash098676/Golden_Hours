@@ -199,6 +199,7 @@ None of this exists yet. Steps 4 and 5 must work before the first real signal ch
 
 ## Features
 
+- Video guide: seven chapters filmed in the real app, with steps that follow the video
 - Live demo without a login: the same engine runs in the visitor's browser
 - Public home page that explains the idea and plays one recorded emergency in four scenarios, with no login or server needed
 - Live map over WebSockets, with the simulation running only on the server
@@ -218,6 +219,7 @@ None of this exists yet. Steps 4 and 5 must work before the first real signal ch
 - The driver confirms or changes the severity once with the patient. Critical needs a reason. Every change is saved with old and
   new value, reason, username and time, and never with a patient's name
 - A driver without a job can start a trip for a patient found on the way
+- Activity log for admins: who logged in or changed what, and when
 
 ## Architecture
 
@@ -460,6 +462,23 @@ Then run `npm run load:predictions` in `backend` and restart the server.
 
 Password hashing uses `scrypt`, which is built into Node.
 
+## Security
+
+| Protection | How it works |
+|---|---|
+| Passwords | Salted `scrypt` hashes. A new password is shown once and never logged |
+| Logins | Signed JWT for 8 hours. Disabling a driver or resetting a password ends open logins at once |
+| Roles | Checked on the server for every route and every WebSocket message. A test tries each route with each role |
+| Guessing passwords | 10 failures per visitor and username, and 50 per visitor, in 15 minutes |
+| Floods | 600 requests per visitor and minute, 50 open sockets per visitor, 60 messages per socket in 10 seconds, 20 kB per request |
+| Input | Only known fields with checked types and ranges, and places on the map |
+| Other websites | Only the addresses in `ALLOWED_ORIGINS` may use the API and the sockets |
+| Browser | A content security policy lets pages run only their own scripts. Pages cannot be shown inside another website |
+| Activity log | Logins and changes by admins, dispatchers and hospitals, under **Manage > Activity**. Kept for 180 days |
+
+The page policy is made in `frontend/vite.config.js` and the headers in `frontend/vercel.json` and
+`backend/src/http/securityHeaders.js`. A page that should load something from a new address needs that address in the policy.
+
 ## Known limits
 
 - The live state is in memory: a restart ends active trips, and only one server can run.
@@ -474,7 +493,7 @@ Password hashing uses `scrypt`, which is built into Node.
 - A token stays valid for up to 8 hours, or 7 days for a driver who chose "Keep me logged in on this phone". Logging out removes it
   from the phone, but does not cancel it on the server. Disabling a driver or resetting a password cancels it, but changing a role in the database does not.
 - A hospital that forgets its password has to ask an admin for a new one. No email is sent. The six drivers from `npm run seed` still share one password.
-- Failed logins are counted per visitor and username. On Render the visitor's address is read from `X-Forwarded-For`, from the right,
+- Limits are counted in memory, so a restart clears them. Failed logins are counted per visitor and username, and per visitor. On Render the visitor's address is read from `X-Forwarded-For`, from the right,
   and only past private and Cloudflare addresses, because the left part can be faked. An attacker with many addresses gets more tries.
 - Trips for patients found by a driver are left out of the average times, because nobody had to wait for the ambulance.
 - Analytics cover completed trips only, at any simulation speed.

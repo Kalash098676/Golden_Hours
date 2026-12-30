@@ -88,11 +88,18 @@ function getRaceMessages(id) {
   return entry ? [raceStateMessage(graph, entry)] : [];
 }
 
+// Like db/repositories/audit.js
+const log = [];
+const audit = {
+  record: (entry) => { log.unshift({ id: log.length.toString(16).padStart(24, '0'), at: new Date(), ...entry }); },
+  list: async ({ limit, before }) => log.slice(before ? log.findIndex(({ id }) => id === before) + 1 : 0).slice(0, limit),
+};
+
 const allowedOrigins = [ALLOWED_ORIGINS];
 const sessions = createSessions({ tokens: createTokens(randomBytes(32).toString('hex')), onEnd: (id) => hub.endSession(id) });
 const none = async () => [];
 const server = createServer(createApp({
-  graph, runner, sessions, users, registrations, ambulances, hospitals, emergencies, allowedOrigins,
+  graph, runner, sessions, users, registrations, ambulances, hospitals, emergencies, audit, allowedOrigins,
   pingDb: async () => {},
   recordCongestion() {},
   phones: createPhones({ onChange: (phones) => hub?.broadcast({ type: 'phones.updated', payload: { phones } }) }),

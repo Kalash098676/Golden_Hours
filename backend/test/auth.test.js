@@ -27,12 +27,12 @@ test('tokens: valid, changed, signed by someone else, unsigned and missing', () 
   assert.equal(tokens.verify(undefined), null);
 });
 
-test('the limiter blocks one key after too many failures, until time passes', () => {
+test('the limiter blocks one key after too many tries, until time passes', () => {
   let time = 0;
   const limiter = createLimiter({ max: 3, windowMs: 1000, now: () => time });
   for (let i = 0; i < 3; i++) {
     assert.equal(limiter.isBlocked('sam'), false);
-    limiter.fail('sam');
+    limiter.add('sam');
   }
   assert.equal(limiter.isBlocked('sam'), true);
   assert.equal(limiter.isBlocked('alex'), false);

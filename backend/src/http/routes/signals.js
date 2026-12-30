@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { PHASE_COUNT } from '../../core/signals/junctions.js';
+import { describe } from '../audit.js';
 import { allow } from '../auth.js';
 import { HttpError } from '../errors.js';
 import { invalidInput, requireObject, requireWholeNumber } from '../validate.js';
@@ -24,6 +25,7 @@ export function signalRoutes({ signals, decisions, runner }) {
     const updated = await signals.setTimings(req.params.junctionId, parseTimings(req.body));
     if (!updated) throw new HttpError(404, 'NOT_FOUND', 'No junction has that id');
     runner.updateSignalTimings(updated.junctionId, updated.timings);
+    describe(res, updated.name ?? updated.junctionId, updated.timings);
     res.json(updated);
   });
 

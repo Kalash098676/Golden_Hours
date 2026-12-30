@@ -1,15 +1,20 @@
 // Manages WebSocket connections: who is connected, and what each one receives.
 
 import { WebSocket, WebSocketServer } from 'ws';
+import { clientAddress } from '../http/clientAddress.js';
+import { createLimiter } from '../http/rateLimit.js';
 import { visibleTo } from './visibility.js';
 
 const HEARTBEAT_MS = 30_000;
 const RACE_ROLES = ['admin', 'dispatcher'];
 const MAX_BUFFERED_BYTES = 1_000_000;
 export const NOT_LOGGED_IN = 4401; // our own close code, like HTTP 401
+export const TOO_MANY = 4429; // like HTTP 429
+const MAX_MESSAGES = 60; // in 10 seconds. A page sends a few in its whole life
 
-export function createHub({ server, allowedOrigins, verifyToken, getSnapshot, getRaceMessages, authTimeoutMs = 5000 }) {
+export function createHub({ server, allowedOrigins, verifyToken, getSnapshot, getRaceMessages, authTimeoutMs = 5000, behindProxy = false, maxPerVisitor = 50 }) {
   const clients = new Map(); // logged-in socket -> { user, raceId, expiry }
+  const open = new Map(); // address -> number of open sockets
   const wss = new WebSocketServer({
     server,
     path: '/ws',
@@ -18,18 +23,34 @@ export function createHub({ server, allowedOrigins, verifyToken, getSnapshot, ge
     verifyClient: ({ origin }) => allowedOrigins.includes(origin),
   });
 
-  wss.on('connection', (socket) => {
+  wss.on('connection', (socket, request) => {
+    const address = clientAddress(request, behindProxy);
+    open.set(address, (open.get(address) ?? 0) + 1);
+    socket.on('close', () => {
+      if (open.get(address) > 1) open.set(address, open.get(address) - 1);
+      else open.delete(address);
+    });
+    socket.on('error', (error) => console.warn('WebSocket error:', error.message));
+    if (open.get(address) > maxPerVisitor) {
+      socket.close(TOO_MANY, 'Too many connections');
+      return;
+    }
+    const messages = createLimiter({ max: MAX_MESSAGES, windowMs: 10_000 });
     socket.isAlive = true;
     const authTimer = setTimeout(() => socket.close(NOT_LOGGED_IN, 'Log in first'), authTimeoutMs);
 
     socket.on('pong', () => { socket.isAlive = true; });
-    socket.on('error', (error) => console.warn('WebSocket error:', error.message));
     socket.on('close', () => {
       clearTimeout(authTimer);
       clearTimeout(clients.get(socket)?.expiry);
       clients.delete(socket);
     });
     socket.on('message', (data) => {
+      if (messages.isBlocked('all')) {
+        socket.close(TOO_MANY, 'Too many messages');
+        return;
+      }
+      messages.add('all');
       const message = parse(data);
       const client = clients.get(socket);
       if (!client) {

@@ -90,5 +90,7 @@ export const getRegistrationStatus = (code) => request('POST', '/registrations/s
 export const getRegistrations = () => get('/registrations');
 export const approveRegistration = (id) => request('POST', `/registrations/${id}/approve`, {});
 export const rejectRegistration = (id) => request('POST', `/registrations/${id}/reject`, {});
+/** Who changed what. before: the id of the oldest entry that is already shown. */
+export const getAudit = (limit, before) => get(`/audit?limit=${limit}${before ? `&before=${before}` : ''}`);
 export const getSignals = () => get('/signals');
 export const updateSignal = (id, timings) => request('PATCH', `/signals/${id}`, timings);

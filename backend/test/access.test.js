@@ -101,6 +101,7 @@ const ROUTES = [
   ['GET', '/hospital', ['hospital']], ['GET', '/hospital/account', ['hospital']], ['POST', '/hospital/plan', ['hospital']],
   ['POST', '/hospital/ambulances', ['hospital']], ['POST', '/hospital/drivers', ['hospital']],
   ['PATCH', `/hospital/drivers/${ID}`, ['hospital']], ['POST', `/hospital/drivers/${ID}/password`, ['hospital']],
+  ['GET', '/audit', ['admin']],
   ['GET', '/analytics/summary', STAFF], ['GET', '/analytics/model', STAFF],
 ];
 

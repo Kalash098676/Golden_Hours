@@ -1,4 +1,5 @@
 import { MongoClient } from 'mongodb';
+import { KEEP_DAYS } from './repositories/audit.js';
 
 /** Connects and checks that the database answers, or throws within 8 seconds. */
 export async function connectDb({ mongoUri, mongoDb }) {
@@ -21,6 +22,7 @@ export async function connectDb({ mongoUri, mongoDb }) {
 export async function ensureIndexes(db) {
   await Promise.all([
     db.collection('users').createIndex({ username: 1 }, { unique: true }),
+    db.collection('auditLog').createIndex({ at: 1 }, { expireAfterSeconds: KEEP_DAYS * 24 * 3600 }),
     db.collection('registrations').createIndex({ codeHash: 1 }, { unique: true }),
     db.collection('registrations').createIndex({ status: 1, createdAt: 1 }),
     db.collection('races').createIndex({ createdAt: -1 }),

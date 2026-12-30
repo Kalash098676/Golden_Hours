@@ -7,6 +7,7 @@ import { createTokens } from './auth/tokens.js';
 import { readConfig } from './config.js';
 import { createWorld } from './core/engine.js';
 import { connectDb, ensureIndexes } from './db/connect.js';
+import { createAuditRepository } from './db/repositories/audit.js';
 import { createEmergencyRepository } from './db/repositories/emergencies.js';
 import { createAmbulanceRepository, createHospitalRepository } from './db/repositories/named.js';
 import { createAnalyticsRepository, createRaceRepository } from './db/repositories/races.js';
@@ -65,6 +66,8 @@ async function main() {
     signals: signalList,
   });
 
+  const auditLog = createAuditRepository(db);
+  const auditRecorder = createRecorder({ save: (entry) => auditLog.save(entry) });
   const races = createRaceRepository(db);
   const raceRecorder = createRecorder({ save: (race) => races.save(race) });
   const finishedRace = ({ id, info, race: { results } }) => ({
@@ -129,6 +132,7 @@ async function main() {
     graph,
     sessions,
     behindProxy: config.behindProxy,
+    audit: { record: (entry) => auditRecorder.record({ id: auditLog.newId(), at: new Date(), ...entry }), list: auditLog.list },
     users,
     registrations,
     races,
@@ -156,7 +160,7 @@ async function main() {
     phones.removeAll();
     hub?.close();
     server.close();
-    await Promise.all([recorder, decisionRecorder, congestionRecorder, raceRecorder].map((each) => each.stop()));
+    await Promise.all([recorder, decisionRecorder, congestionRecorder, raceRecorder, auditRecorder].map((each) => each.stop()));
     await client.close();
     process.exit(exitCode);
   }
@@ -176,6 +180,7 @@ async function main() {
       server,
       allowedOrigins: config.allowedOrigins,
       verifyToken: sessions.verify,
+      behindProxy: config.behindProxy,
       getSnapshot,
       getRaceMessages,
     });
