@@ -2,11 +2,12 @@
 
 [![Tests](https://github.com/Kalash098676/Golden_Hours/actions/workflows/tests.yml/badge.svg)](https://github.com/Kalash098676/Golden_Hours/actions/workflows/tests.yml)
 
-**Everyone builds green corridors. We measured what actually saves time: where ambulances wait matters more
-than green lights, and the two work best together.**
+**For private hospitals with their own ambulances: where they should wait, which patient is coming, and how much priority each patient
+needs.**
 
 GoldenHour simulates ambulances on the real roads of Indiranagar, Bengaluru. It finds better waiting spots,
-turns signals green ahead of an ambulance, and measures what each of them saves and costs.
+turns signals green ahead of an ambulance, and measures what each of them saves and costs. In the simulation, where ambulances
+wait matters more than green lights, and the two work best together.
 
 | 400 simulated patients | Average trip | Saved |
 |---|---|---|
@@ -24,6 +25,35 @@ timings, beds and hospital specialties are made up. Nothing here is evidence of
 real-world time savings.
 
 ![Home page: an ambulance crosses a dark map of Indiranagar while the lights ahead turn green](docs/images/home.png)
+
+## Pitch and demo
+
+**30 seconds:**
+
+"GoldenHour simulates ambulances for private hospitals that run their own. It shows where ambulances should wait, which
+patient is coming and how urgent it is. The crew sets the patient's condition with one tap, and each patient gets only as
+much signal priority as they need. For 400 simulated patients on the real roads of Indiranagar, better waiting spots saved
+57 seconds per trip, green lights 23, and both together 76. We start with hospitals. City traffic police are a later partner."
+
+**2 minutes:** the [full script with times and words](docs/DEMO.md#2-minute-demo) has these steps.
+
+1. **Live simulation:** show the coverage of six ambulances, then the planned waiting spots.
+2. **Driver's phone:** start a trip for a patient, and choose Critical with a reason. The driver gets a full green corridor.
+3. **Hospital page:** the patient appears with type, severity and arrival time.
+4. **Driver's phone:** change the patient to Normal. The signals and the hospital page follow.
+5. **Home page:** what each severity saves, and what it costs other drivers.
+
+**If the server or the internet is slow:** the [live simulation](#the-public-demo) needs no server and keeps running without internet once it is
+open. The script has a [backup plan](docs/DEMO.md#if-the-server-or-the-internet-is-slow) with a demo that uses only this.
+
+| Question | Short answer |
+|---|---|
+| What if a driver always chooses Critical? | The app does not block it. Raising a patient to Critical needs a reason, every choice is logged, and the hospital sees how often each driver chose it. That is not proof of misuse. |
+| Bengaluru already has signal priority, so why this? | The city switches real signals, and we do not replace that. We help a hospital decide where ambulances wait, and show it who is coming. |
+| Is the data real? | Roads, signal locations and hospital names are. Traffic, calls, ambulances, signal timings and beds are made up. |
+| Who waits longer because of this? | 117 of 400 simulated patients, because an ambulance had moved away from them. And all other drivers together, by about 18 seconds for a critical trip. |
+
+[Longer answers and more questions](docs/DEMO.md#hard-questions)
 
 ## Result: better waiting spots help more than green lights
 
@@ -355,8 +385,6 @@ database on the same computer, because the test deletes the database `goldenhour
 `npm run import:osm` (in backend) downloads
 the roads again, but you do not need it: `graph.json` is already saved. If you
 do run it, run `npm run seed` afterwards so all locations match the new roads.
-
-There is a [30-second pitch, a 2-minute demo script and answers to hard questions](docs/DEMO.md).
 
 ## Put it online
 
