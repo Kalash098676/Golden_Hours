@@ -1,13 +1,12 @@
 import About from '../components/home/About.jsx';
-import { NEXT_PAGES } from '../components/home/content.js';
+import Architecture from '../components/home/Architecture.jsx';
+import { NEXT_PAGES, REASONS, STEPS } from '../components/home/content.js';
+import DayNumbers from '../components/home/DayNumbers.jsx';
 import HeroMap from '../components/home/HeroMap.jsx';
 import HomeFrame, { linkToPart } from '../components/home/HomeFrame.jsx';
 import Icon from '../components/home/Icon.jsx';
-import Journey from '../components/home/Journey.jsx';
-import Severity from '../components/home/Severity.jsx';
-import placement from '../data/placement.json';
-
-const saved = (name) => Math.round(placement.savedComparedWithCurrent[name].total.meanSaved);
+import Scene from '../components/home/Scenes.jsx';
+import Trial from '../components/home/Trial.jsx';
 
 /** @param {string} [section]  part to show first, such as "about" for #/home/about */
 export default function HomePage({ user, section }) {
@@ -16,26 +15,57 @@ export default function HomePage({ user, section }) {
       <section className="hero">
         <HeroMap />
         <div className="hero-text">
-          <h1><span>Where ambulances wait</span> matters more than green lights.</h1>
-          <p className="hero-lead">GoldenHour simulates ambulances on real Bengaluru roads: better waiting spots saved {saved('placementOnly')} seconds per trip, green lights {saved('corridorOnly')}, and both together {saved('both')}.</p>
+          <h1>Every Second Matters. <span>Every Location Counts.</span></h1>
+          <p className="hero-lead">An intelligent ambulance positioning and emergency response optimization platform designed to reduce response delays through predictive positioning, optimized routing and coordinated emergency management.</p>
           <p className="hero-actions">
-            <a className="cta" href="#/demo">Start the simulation</a>
-            <a className="cta cta-glass" {...linkToPart('home', 'how')}>See how it works</a>
+            <a className="cta cta-main" href="#/demo">Explore Live Simulation</a>
+            <a className="cta cta-glass" {...linkToPart('home', 'how')}>Understand How It Works</a>
           </p>
+          <p className="hero-note">A simulation on the real roads of Indiranagar, Bengaluru. It is not connected to real ambulances or signals.</p>
         </div>
       </section>
 
-      <section className="band band-white" id="how">
-        <header className="band-head"><h2>How it works</h2></header>
-        <Journey />
+      <section className="band band-white" id="why">
+        <header className="band-head" data-reveal>
+          <h2>Why help can arrive late</h2>
+          <p>Much of the delay is decided before the first siren.</p>
+        </header>
+        <ul className="reasons">
+          {REASONS.map(([icon, title, text], i) => <li key={title} data-reveal style={{ '--turn': i }}><Icon name={icon} /><h3>{title}</h3><p>{text}</p></li>)}
+        </ul>
       </section>
 
-      <section className="band band-light" id="severity">
-        <header className="band-head"><h2>Each patient gets only as much priority as they need.</h2></header>
-        <Severity />
+      <section className="band band-light" id="how">
+        <header className="band-head" data-reveal><h2>How it works</h2></header>
+        <ol className="five">
+          {STEPS.map(([scene, title, text], i) => (
+            <li key={title} data-reveal style={{ '--turn': i }}><Scene name={scene} /><h3><span aria-hidden="true">{i + 1}</span>{title}</h3><p>{text}</p></li>
+          ))}
+        </ol>
       </section>
 
-      <section className="band band-white" id="more">
+      <section className="band band-white" id="try">
+        <header className="band-head" data-reveal>
+          <h2>Try it with your own emergency</h2>
+          <p>Place a patient, choose the traffic, and watch two ways of helping race each other. No login needed.</p>
+        </header>
+        <Trial />
+      </section>
+
+      <section className="band band-light" id="proof">
+        <header className="band-head" data-reveal>
+          <h2>What the simulation measured</h2>
+          <p>Whole days with many patients at once, compared with simpler ways of working.</p>
+        </header>
+        <DayNumbers />
+      </section>
+
+      <section className="band band-white" id="system">
+        <header className="band-head" data-reveal><h2>What is inside</h2></header>
+        <Architecture />
+      </section>
+
+      <section className="band band-light" id="more">
         <ul className="next-pages">
           {NEXT_PAGES.map(([page, icon, title, text], i) => (
             <li key={page} data-reveal style={{ '--turn': i }}>
@@ -47,8 +77,8 @@ export default function HomePage({ user, section }) {
 
       <section className="closing">
         <div className="closing-road" aria-hidden="true"><b className="mini-ambulance" /></div>
-        <h2>Move the ambulances yourself</h2>
-        <a className="cta cta-light" href="#/demo">Open the live simulation</a>
+        <h2>Run the whole city yourself</h2>
+        <a className="cta cta-main" href="#/demo">Explore Live Simulation</a>
       </section>
 
       <About />

@@ -4,8 +4,8 @@ import placement from '../../data/placement.json';
 export const CASES = [
   { key: 'current', name: 'Normal traffic', detail: 'Random waiting spots, normal signals', colour: '#8a97b5' },
   { key: 'corridorOnly', name: 'Green corridor only', detail: 'Random waiting spots, lights turn green', colour: '#1fa873' },
-  { key: 'placementOnly', name: 'Smart positioning only', detail: 'Planned waiting spots, normal signals', colour: '#7c9cff' },
-  { key: 'both', name: 'Combined approach', detail: 'Planned waiting spots and green lights', colour: '#38f2a5' },
+  { key: 'placementOnly', name: 'Smart positioning only', detail: 'Planned waiting spots, normal signals', colour: '#9a8bea' },
+  { key: 'both', name: 'Combined approach', detail: 'Planned waiting spots and green lights', colour: '#38acd9' },
 ].map((item) => ({
   ...item,
   average: placement.cases[item.key].total.mean,

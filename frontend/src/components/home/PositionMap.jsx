@@ -10,7 +10,7 @@ const { spots, cases, patient } = scenarios;
 const MOVE_MS = 1100;
 const LAYOUTS = {
   current: { name: 'Random spots', trip: cases.current, colour: COLOURS.red },
-  planned: { name: 'Planned spots', trip: cases.placementOnly, colour: '#38f2a5' },
+  planned: { name: 'Planned spots', trip: cases.placementOnly, colour: '#4cc9f0' },
 };
 const ALL = [...spots.current, ...spots.planned, patient.position];
 

@@ -38,7 +38,7 @@ You need a laptop and, if possible, a phone. Without a phone, open the driver pa
 | 0:55 | Tab 2, the red box and the list | "The hospital sees it within seconds: what happened, how urgent it is, and when the patient arrives. It can prepare before the ambulance is at the door." |
 | 1:10 | Phone: **Normal**. Then tab 2 | "The patient is better than I thought. One tap, and the signals go back to their usual cycle. The hospital sees that too." |
 | 1:25 | Tab 2, **Severity log** and **Drivers** | "Every decision is in the log. The hospital also sees how often each driver chose Critical. That is information, not proof of misuse." |
-| 1:40 | Home page, the three severity cards | "Priority has a price. A critical trip saves 25 seconds, and all other drivers together wait about 18 seconds longer. So each patient gets only as much as they need." |
+| 1:40 | Solution page, the three severity cards | "Priority has a price. A critical trip saves 25 seconds, and all other drivers together wait about 18 seconds longer. So each patient gets only as much as they need." |
 | 1:50 | Stay there | "This is a simulation, not proof from real roads. Our next step is one private hospital with its own ambulances. City traffic police come later." |
 
 ## If the server or the internet is slow

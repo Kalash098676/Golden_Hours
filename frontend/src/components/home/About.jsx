@@ -1,4 +1,4 @@
-import { COMPARISON, FAQ, FEATURES, FUTURE, PILOT, TECHNOLOGY, USES } from './content.js';
+import { COMPARISON, FAQ, FEATURES, FUTURE, PILOT, USES } from './content.js';
 import Icon from './Icon.jsx';
 import Scene from './Scenes.jsx';
 
@@ -53,16 +53,6 @@ export default function About() {
                 </figure>
               ))}
             </div>
-          </details>
-          <details id="technology">
-            <summary>The technology behind it</summary>
-            <ul className="technology">
-              {TECHNOLOGY.map(([name, job, text, icon, tone]) => (
-                <li key={name} className={`tone-${tone}`}>
-                  <span className="icon-tile"><Icon name={icon} /></span><h3>{name}</h3><strong>{job}</strong><p>{text}</p>
-                </li>
-              ))}
-            </ul>
           </details>
           <details id="uses">
             <summary>Where this could help</summary>

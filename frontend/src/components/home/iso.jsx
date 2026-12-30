@@ -86,14 +86,14 @@ export function Tree({ x, y, s = 1 }) {
 }
 
 function Wheels({ places, y }) {
-  return places.map((x) => <ellipse key={x} cx={at(x, y, 0.08)[0]} cy={at(x, y, 0.08)[1]} rx="3.6" ry="4.6" fill="#05070d" />);
+  return places.map((x) => <ellipse key={x} cx={at(x, y, 0.08)[0]} cy={at(x, y, 0.08)[1]} rx="3.6" ry="4.6" fill="#050b1a" />);
 }
 
 /** Drives along x. Its position is where it is drawn, so CSS can move it from there. */
 export function Ambulance({ x, y, className, style }) {
   return (
     <g className={className} style={style}>
-      <Ground x={x - 0.05} y={y - 0.03} w={1.35} d={0.62} fill="#05070d" opacity="0.28" />
+      <Ground x={x - 0.05} y={y - 0.03} w={1.35} d={0.62} fill="#050b1a" opacity="0.28" />
       <Box x={x} y={y} z={0.1} w={0.88} d={0.52} h={0.62} />
       <Box x={x + 0.88} y={y} z={0.1} w={0.34} d={0.52} h={0.4} />
       <Right x={x + 1.22} y={y + 0.06} d={0.4} z={0.28} h={0.17} fill="#2f6fb5" />
@@ -124,7 +124,7 @@ export function Signal({ x, y, className = 'light-red' }) {
   return (
     <g className={`iso-signal ${className}`} transform={`translate(${cx} ${cy})`}>
       <rect x="-1.5" y="-44" width="3" height="44" fill="#7583a6" />
-      <rect x="-7" y="-72" width="14" height="32" rx="4" fill="#05070d" stroke="#7583a6" />
+      <rect x="-7" y="-72" width="14" height="32" rx="4" fill="#050b1a" stroke="#7583a6" />
       <circle cy="-63.5" r="4.6" fill="#ffffff1c" /><circle cy="-48.5" r="4.6" fill="#ffffff1c" />
       <g className="lamp-red"><circle cy="-63.5" r="11" fill="#ff5a5f" opacity="0.3" /><circle cy="-63.5" r="4.6" fill="#ff6b67" /></g>
       <g className="lamp-green"><circle cy="-48.5" r="11" fill="#2bd992" opacity="0.35" /><circle cy="-48.5" r="4.6" fill="#3ff0b4" /></g>

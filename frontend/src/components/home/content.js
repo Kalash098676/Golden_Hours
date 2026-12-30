@@ -7,7 +7,24 @@ export const SIGNAL_HELP = {
   3: 'Lights keep their usual cycle.',
 };
 
-/** The zigzag on the home page. */
+/** Why ambulances come late, on the home page. */
+export const REASONS = [
+  ['pin', 'The starting place decides', 'An ambulance that waits on the wrong side of the area has lost minutes before it meets the first car.'],
+  ['live', 'Waiting at the base is passive', 'If ambulances only react to calls, the closest one can be far away exactly when an area gets busy.'],
+  ['traffic', 'Traffic slows even a siren', 'Full roads and red lights hold an ambulance up, and the delay changes with every hour.'],
+  ['map', 'Planning ahead closes gaps', 'Calls follow patterns by place and time. Waiting where the next call is likely shortens the drive.'],
+];
+
+/** The five steps on the home page. */
+export const STEPS = [
+  ['city', 'Predict emergency demand', 'A model estimates how many calls to expect in each area and part of the day.'],
+  ['emergency', 'Identify high-demand locations', 'The map shows where the next calls are most likely.'],
+  ['identify', 'Optimize ambulance waiting positions', 'A planner picks the spots with the shortest expected drive and no large gaps.'],
+  ['choose', 'Generate emergency routes', 'The ambulance that can arrive first is sent, and its route adapts to traffic.'],
+  ['corridor', 'Coordinate ambulance and traffic priority', 'Simulated signals turn green early for critical patients.'],
+];
+
+/** The zigzag on the solution page. */
 export const JOURNEY = [
   { scene: 'hospital', title: 'A hospital registers', text: 'It adds its beds and ambulances. An administrator checks the request.' },
   { scene: 'identify', title: 'A driver goes on duty', text: 'On a phone: confirm the ambulance, set the location, start.' },
@@ -19,10 +36,10 @@ export const JOURNEY = [
   { scene: 'drive', title: 'The patient arrives', text: 'The ambulance is free for the next call.' },
 ];
 
-/** The three cards on the home page. */
+/** The four cards on the home page. */
 export const NEXT_PAGES = [
   ['guide', 'play', 'Video guide', 'Watch where to click and what happens, for visitors, dispatchers, hospitals and drivers.'],
-  ['solution', 'pin', 'Solution', 'Better waiting spots and green lights: see how both ideas work on a real map.'],
+  ['solution', 'pin', 'Solution', 'Better waiting spots and green lights, and the whole way of one patient, step by step.'],
   ['results', 'data', 'Results', 'The same patients, handled in four ways. Also what got worse, and what we assumed.'],
   ['hospitals', 'hospital', 'For Hospitals', 'See patients before they arrive, and manage your own ambulances and drivers.'],
 ];
@@ -55,9 +72,9 @@ export const PROBLEMS = [
 
 export const FEATURES = [
   ['coverage', 1180, 720, 'Coverage map', 'Colours every road by the drive from the closest free ambulance, and shows better waiting spots.', 'Coverage map: roads coloured by the drive from the closest ambulance, with six planned waiting spots'],
-  ['driver', 390, 780, 'Driver page', 'Only the driver’s own job and route, in English, Hindi or Kannada.', 'Driver page in Kannada on a phone, with the route and the current job'],
+  ['driver', 390, 780, 'Driver page', 'Only the driver’s own job and route, in English, Hindi or Kannada.', 'Driver page in Kannada on a phone, with the current job, the help from signals and the condition of the patient'],
   ['signals', 808, 677, 'Two ambulances, one junction', 'The more urgent patient goes first, and the reason is shown on the map.', 'Two ambulances approach the same junction, and the caption explains which one goes first'],
-  ['race', 1148, 510, 'Race the same trip twice', 'Normal signals on one side and a green corridor on the other. Everything else is equal.', 'Two maps side by side: with normal signals the ambulance has waited at red, with the green corridor it has not'],
+  ['race', 1562, 585, 'Race the same trip twice', 'Normal signals on one side and a green corridor on the other. Everything else is equal.', 'Two maps side by side: with normal signals the ambulance has waited at red, with the green corridor it has not'],
 ];
 
 export const TECHNOLOGY = [
@@ -68,12 +85,12 @@ export const TECHNOLOGY = [
   ['Leaflet', 'Interactive maps', 'Lets you move, zoom and click on the city map.', 'map', 'blue'],
   ['OpenStreetMap', 'Road data', 'Real streets, one-way rules, signals and hospital names.', 'roads', 'amber'],
   ['Dijkstra and A*', 'Route calculation', 'Two well-known methods for finding the quickest way.', 'route', 'red'],
-  ['Random Forest', 'Traffic prediction', 'Learns from simulated data how slow each road is by hour.', 'forest', 'green'],
+  ['Random Forest', 'Predictions', 'Learned from simulated data how slow each road is, and where calls are likely.', 'forest', 'green'],
 ];
 
 export const USES = [
   ['emergency', 'Emergency-response planning', 'Try out a busy evening or a road closure before it happens.', 'Add calls and traffic jams to the simulation and watch the effect.'],
-  ['station', 'Ambulance station placement', 'Compare possible parking places before a city pays for them.', 'Six waiting spots are planned for each hour and day type.'],
+  ['station', 'Ambulance station placement', 'Compare possible parking places before a city pays for them.', 'Waiting spots are planned for each part of the day and any number of ambulances.'],
   ['traffic', 'Urban traffic management', 'See what green lights for ambulances cost all other drivers.', 'Measured in a separate experiment with assumed traffic.'],
   ['hospital', 'Hospital access', 'Find streets from which a hospital is too far away.', 'Not built yet. The map shows the drive from ambulances, not to hospitals.'],
   ['city', 'Smart-city planning', 'Test ideas on a digital copy of the streets first.', 'Works for one area: Indiranagar, Bengaluru.'],
@@ -83,14 +100,14 @@ export const FUTURE = [
   ['live', 'Real ambulance GPS', 'Follow real vehicles and, at first, only make suggestions.'],
   ['traffic', 'Live traffic data', 'Replace our assumptions with counts from real roads.'],
   ['hospital', 'Hospital connection', 'Know which beds and specialists are free right now.'],
-  ['forest', 'Better predictions', 'Learn from past calls where help is needed most.'],
+  ['forest', 'Predictions from real calls', 'Ours learned from simulated calls. Real records would show where help is needed most.'],
   ['signal', 'Real signal systems', 'Send requests through the city, with police in control.'],
   ['roads', 'More cities', 'Load the streets of another area and plan again.'],
 ];
 
 export const COMPARISON = [
   ['Turns signals green for an ambulance', 'Yes, on real junctions', 'Only in simulation'],
-  ['Shows where free ambulances should wait', 'Not described in the case study below', 'Yes, for each hour and day type'],
+  ['Shows where free ambulances should wait', 'Not described in the case study below', 'Yes, for each part of the day and day type'],
   ['Compares settings before anyone uses them', 'Not described for ambulances in the case study', 'Yes, with the same patients every time'],
   ['Reports what other drivers lose', 'Not described in the case study below', 'Yes, with assumed traffic'],
 ];
@@ -106,6 +123,7 @@ export const PILOT = [
 export const FAQ = [
   ['What is GoldenHour?', 'A computer simulation of ambulances in a real part of Bengaluru. It tests two ideas for reaching patients sooner: letting ambulances wait in better places, and turning traffic lights green for them. The name comes from the “golden hour”, the first hour after a serious injury, when fast treatment can matter most.'],
   ['Why is ambulance positioning important?', 'An ambulance that starts close to the patient has less road to drive. In our simulation, better waiting spots saved more time than green lights did.'],
+  ['How are the waiting spots chosen?', 'A model learned from simulated calls how likely a call is in each area and part of the day. A planner then looks for the spots with the shortest expected drive, and avoids large areas without help. Simpler and more complex methods were compared, and the one with the best balance of speed and extra driving is used.'],
   ['What is a green corridor?', 'A row of traffic lights that turn green one after another, just before the ambulance reaches them, so that it does not have to stop. In our simulation only critical patients get this. For serious patients a green light just stays on longer, and other patients get no help from signals.'],
   ['How does the system select an ambulance?', 'It compares how long each free ambulance would need by road and sends the one that arrives first. If more patients are waiting than ambulances are free, the most urgent patients go first.'],
   ['How does route calculation work?', 'The map is stored as crossings joined by streets. Each street has an expected driving time, which depends on its length, its type and the traffic at that hour. The computer then looks for the chain of streets with the smallest total time.'],

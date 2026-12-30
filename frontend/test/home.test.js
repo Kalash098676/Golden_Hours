@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { FEATURES, JOURNEY, NEXT_PAGES, PHOTOS, PROBLEMS, SIGNAL_HELP } from '../src/components/home/content.js';
+import { FEATURES, JOURNEY, NEXT_PAGES, PHOTOS, PROBLEMS, REASONS, SIGNAL_HELP, STEPS } from '../src/components/home/content.js';
 import { stepAt, subtitles } from '../src/components/home/guide.js';
 import { curvePath, lengthAtHeight } from '../src/components/home/curve.js';
 import { FLOWS } from '../src/components/home/flows.js';
@@ -85,13 +85,14 @@ test('an unknown address is not found, and never shows the login', () => {
   for (const path of ['nothing', 'demo/x', 'live/x', 'phone', 'phone/', 'constructor', 'Home', '/']) assert.equal(isKnown(path), false, path);
 });
 
-test('home has six sections with About as the last one, and its zigzag has the eight steps with one branch', () => {
-  assert.equal(pageSource('home').match(/<section/g).length, 6);
+test('home explains five steps, ends with About, and the zigzag has eight steps with one branch', () => {
+  for (const id of ['why', 'how', 'try', 'proof', 'system', 'more', 'about']) assert.ok(pageSource('home').includes(`id="${id}"`), id);
+  assert.deepEqual([STEPS.length, REASONS.length], [5, 4]);
   assert.match(read('src/pages/HomePage.jsx').toString(), /<About \/>\s*<\/HomeFrame>/);
   assert.equal(JOURNEY.length, 8);
   assert.deepEqual(JOURNEY.filter(({ branch }) => branch).map(({ title }) => title), ['Signals react']);
   const scenes = read('src/components/home/Scenes.jsx').toString();
-  for (const { scene } of JOURNEY) assert.match(scenes, new RegExp(`^  ${scene}: <>`, 'm'));
+  for (const scene of [...JOURNEY.map((step) => step.scene), ...STEPS.map(([name]) => name)]) assert.match(scenes, new RegExp(`^  ${scene}: <>`, 'm'));
 });
 
 test('the severity cards describe the priorities that were measured', () => {

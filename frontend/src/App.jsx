@@ -32,7 +32,7 @@ const PUBLIC = {
 
 const REQUEST_CHECK_MS = 60_000;
 
-const Loading = () => <main className="centre-page"><p className="muted" role="status">Loading…</p></main>;
+const Loading = () => <main className="loading"><p className="sr-only" role="status">Loading…</p><div className="skeleton" /><div className="skeleton" /><div className="skeleton" /></main>;
 
 export default function App() {
   const [user, setUser] = useState(() => getSession()?.user ?? null);

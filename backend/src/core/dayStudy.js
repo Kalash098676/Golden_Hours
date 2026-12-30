@@ -112,7 +112,7 @@ export function runDay(graph, { ambulances, hospitals, signals }, plan, { spots,
   let moves = 0;
   let movedSeconds = 0;
   const missingIds = new Set(plan.missing.map((i) => ambulances[i].id));
-  if (plan.slowdown > 1) world = slowEverything(graph, world, plan.slowdown);
+  if (plan.slowdown > 1) world = { ...world, congestion: slowEverywhere(graph, plan.slowdown) };
 
   const times = new Map(); // call id -> its newest times
   const coverage = [];
@@ -191,10 +191,9 @@ function driveHome(graph, world, home, onMove) {
 }
 
 /** Heavy traffic everywhere, as one more congestion area that never ends. */
-const slowEverything = (graph, world, multiplier) => ({
-  ...world,
-  congestion: [{ id: 'all', position: [0, 0], radiusMeters: 0, multiplier, edgeIds: [...graph.edges.keys()], startsAt: 0, endsAt: Infinity }],
-});
+export const slowEverywhere = (graph, multiplier) => [
+  { id: 'all', position: [0, 0], radiusMeters: 0, multiplier, edgeIds: [...graph.edges.keys()], startsAt: 0, endsAt: Infinity },
+];
 
 /** The share of all crossings that a free ambulance reaches within the first target, at this moment. */
 function coveredShare(graph, world) {

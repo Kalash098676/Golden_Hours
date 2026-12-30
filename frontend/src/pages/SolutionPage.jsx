@@ -2,8 +2,10 @@ import { PHOTOS, PROBLEMS } from '../components/home/content.js';
 import FlowChart from '../components/home/FlowChart.jsx';
 import HomeFrame, { PageHead } from '../components/home/HomeFrame.jsx';
 import Icon from '../components/home/Icon.jsx';
+import Journey from '../components/home/Journey.jsx';
 import PositionMap from '../components/home/PositionMap.jsx';
 import { Junction } from '../components/home/Scenes.jsx';
+import Severity from '../components/home/Severity.jsx';
 import cost from '../data/cost.json';
 import placement from '../data/placement.json';
 
@@ -60,6 +62,16 @@ export default function SolutionPage({ user, section }) {
           <figure data-reveal style={{ '--turn': 1 }}><Junction clear /><figcaption><strong>Green corridor</strong>The light is already green. The ambulance drives straight through.</figcaption></figure>
         </div>
         <p className="small centred">Drawings to explain the idea. Other drivers still get yellow and a short all-red pause first, so nobody is surprised.</p>
+      </section>
+
+      <section className="band band-white" id="severity">
+        <header className="band-head" data-reveal><h2>Each patient gets only as much priority as they need.</h2></header>
+        <Severity />
+      </section>
+
+      <section className="band band-light" id="journey">
+        <header className="band-head" data-reveal><h2>One patient, from the first call to the hospital</h2></header>
+        <Journey />
       </section>
 
       <section className="band band-white" id="users">

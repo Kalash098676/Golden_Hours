@@ -24,7 +24,7 @@ names come from OpenStreetMap. Ambulances, emergencies, traffic, signal
 timings, beds and hospital specialties are made up. Nothing here is evidence of
 real-world time savings.
 
-![Home page: an ambulance crosses a dark map of Indiranagar while the lights ahead turn green](docs/images/home.png)
+![Home page: "Every Second Matters. Every Location Counts." beside a map of Indiranagar with the route of an ambulance](docs/images/home.png)
 
 ## Pitch and demo
 
@@ -41,7 +41,7 @@ much signal priority as they need. For 400 simulated patients on the real roads 
 2. **Driver's phone:** start a trip for a patient, and choose Critical with a reason. The driver gets a full green corridor.
 3. **Hospital page:** the patient appears with type, severity and arrival time.
 4. **Driver's phone:** change the patient to Normal. The signals and the hospital page follow.
-5. **Home page:** what each severity saves, and what it costs other drivers.
+5. **Solution page:** what each severity saves, and what it costs other drivers.
 
 **If the server or the internet is slow:** the [live simulation](#the-public-demo) needs no server and keeps running without internet once it is
 open. The script has a [backup plan](docs/DEMO.md#if-the-server-or-the-internet-is-slow) with a demo that uses only this.
@@ -241,7 +241,7 @@ saving, and the extra waiting for other drivers is not counted.
 
 `npm run experiment` in `backend` repeats exactly these races without a database. It also
 saves the race closest to the average, and the road shapes for the maps on the home page.
-`npm run record:scenarios` then records one typical patient in all four cases for the player on the home page.
+`npm run record:scenarios` then records one typical patient in all four cases for the player on the results page.
 The data for each race is in [docs/experiment.json](docs/experiment.json).
 
 ## How this differs from existing systems
@@ -272,13 +272,14 @@ None of this exists yet. Steps 4 and 5 must work before the first real signal ch
 |---|---|
 | ![Live map with ambulances, routes and signals](docs/images/live-map.webp) | ![Two maps side by side, the left ambulance waits at a red light](docs/images/race.webp) |
 
-![Analytics page with average times and bar charts](docs/images/analytics.jpg)
+![Analytics page with response times, a trend by day and tables, filled with generated example trips](docs/images/analytics.jpg)
 
 ## Features
 
 - Video guide: seven chapters filmed in the real app, with steps that follow the video
 - Live demo without a login: the same engine runs in the visitor's browser
-- Public home page that explains the idea and plays one recorded emergency in four scenarios, with no login or server needed
+- Public home page with a comparison to try: place a patient, choose the traffic, and the engine handles the patient in the usual way and in
+  GoldenHour's way, also when the usual way is faster. The results page plays one recorded emergency in four scenarios
 - Live map over WebSockets, with the simulation running only on the server
 - Dijkstra and A* with a hand-written priority queue, compared side by side
 - Dispatch by road travel time, with a queue ordered by severity and waiting time

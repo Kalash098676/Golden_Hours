@@ -7,7 +7,7 @@ import { greenSince, lightAt, phaseAt, projector, trackPosition } from '../../ma
 import { useCanvas, wantsLessMotion } from './hooks.js';
 
 const { cases: { current, both: trip }, spots, patient } = scenarios;
-const ROUTE = '#38f2a5';
+const ROUTE = '#4cc9f0';
 const SPEED = 14;
 const ON_SCENE_SPEED = 120; // nothing moves while the crew treats the patient
 const REST_SECONDS = 45; // of the recording, shown at the hospital before the trip starts again
@@ -31,7 +31,7 @@ export default function HeroMap() {
       ? { x: width * 0.52, y: 60, width: width * 0.42, height: height - 230 }
       : { x: 40, y: 34, width: width - 80, height: height - 68 };
     const project = projector([patient.position, ...trip.track], area);
-    return { project, roads: drawRoads(roads, { width, height, ratio, project, main: '#3b4f86', small: '#1b2544' }) };
+    return { project, roads: drawRoads(roads, { width, height, ratio, project, main: '#40558f', small: '#22305a' }) };
   }, (pen, { project }, passed) => {
     if (playing) {
       time.current += (passed / 1000) * (phaseAt(trip.phases, time.current) === 'ON_SCENE' ? ON_SCENE_SPEED : SPEED);
@@ -57,10 +57,10 @@ export default function HeroMap() {
     pen.beginPath(); line(pen, track.slice(0, Math.max(1, Math.ceil(second)))); pen.stroke();
     pen.shadowBlur = 0;
 
-    for (const spot of spots.planned) vehicle(pen, project(spot), { fill: COLOURS.slate, cross: '#1b2544', size: 0.7 });
+    for (const spot of spots.planned) vehicle(pen, project(spot), { fill: COLOURS.slate, cross: '#22305a', size: 0.7 });
     for (const { position, changes } of trip.lights) {
       const since = greenSince(changes, second);
-      if (playing && since !== null && since < RIPPLE_SECONDS) ring(pen, project(position), since / RIPPLE_SECONDS, ROUTE, 44);
+      if (playing && since !== null && since < RIPPLE_SECONDS) ring(pen, project(position), since / RIPPLE_SECONDS, COLOURS.green, 44);
       light(pen, project(position), lightAt(changes, second));
     }
     const place = project(patient.position);
@@ -77,11 +77,11 @@ export default function HeroMap() {
       <div className="hero-map">
         <canvas ref={canvas} role="img" aria-label="Map of Indiranagar: an ambulance drives to a patient and on to a hospital, and the traffic lights on its way turn green before it arrives" />
       </div>
-      <div className="hero-live">
+      <div className="hero-live" role="group" aria-label="One recorded, simulated trip">
         <dl>
           <div><dt>Since the call</dt><dd>{formatDuration(now.phase === 'DONE' ? trip.totalSeconds : now.second)}</dd></div>
           <div className="hero-phase"><dt>Ambulance</dt><dd>{PHASES[now.phase]}</dd></div>
-          <div><dt>Without GoldenHour</dt><dd>{formatDuration(current.totalSeconds)}</dd></div>
+          <div><dt>Usual spots and signals</dt><dd>{formatDuration(current.totalSeconds)}</dd></div>
           <div className="hero-best"><dt>With GoldenHour</dt><dd>{formatDuration(trip.totalSeconds)}</dd></div>
         </dl>
         <button type="button" onClick={() => setPlaying(!playing)}>{playing ? 'Pause' : 'Play'}</button>
