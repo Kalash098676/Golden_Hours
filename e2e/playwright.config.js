@@ -14,7 +14,7 @@ export default defineConfig({
   expect: { timeout: 15_000 }, // the hospital page asks for news every 3 seconds
   workers: 1, // the tests share one simulation
   forbidOnly: Boolean(process.env.CI),
-  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
+  reporter: process.env.CI ? [['list'], ['github'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: SITE,
     channel: 'chrome', // the installed Chrome, also on GitHub, so nothing has to be downloaded
