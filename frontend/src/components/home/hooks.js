@@ -2,18 +2,27 @@ import { useEffect, useRef, useState } from 'react';
 
 export const wantsLessMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** Shows [data-reveal] elements inside the page when they are scrolled into view. */
+/**
+ * Lets [data-reveal] elements appear when they are scrolled into view. Only elements that the
+ * browser has reported as off the screen are hidden, so nothing is lost if this does not run.
+ */
 export function useReveal(page) {
   useEffect(() => {
+    if (wantsLessMotion() || !window.IntersectionObserver) return undefined;
     const observer = new IntersectionObserver((entries) => {
       for (const { isIntersecting, target } of entries) {
+        target.classList.toggle('waiting', !isIntersecting);
         if (!isIntersecting) continue;
         target.classList.add('seen');
         observer.unobserve(target);
       }
     }, { rootMargin: '0px 0px 40px 0px' });
-    page.current.querySelectorAll('[data-reveal]').forEach((element) => observer.observe(element));
-    return () => observer.disconnect();
+    const elements = page.current.querySelectorAll('[data-reveal]');
+    elements.forEach((element) => observer.observe(element));
+    return () => {
+      observer.disconnect();
+      elements.forEach((element) => element.classList.remove('waiting'));
+    };
   }, [page]);
 }
 

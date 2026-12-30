@@ -3,10 +3,9 @@ import { getRegistrations } from './api/rest.js';
 import { endSession, getSession, onStorageChange, saveSession, whenSessionEnds } from './api/session.js';
 import Logo from './components/Logo.jsx';
 import StatusBadge from './components/StatusBadge.jsx';
+import { PUBLIC_PAGES, readPath } from './publicPages.js';
 
 // Each page is a separate download, so the home page does not load the map library.
-const HomePage = lazy(() => import('./pages/HomePage.jsx'));
-const AboutPage = lazy(() => import('./pages/AboutPage.jsx'));
 const DemoPage = lazy(() => import('./pages/DemoPage.jsx'));
 const PhonePage = lazy(() => import('./pages/PhonePage.jsx'));
 const RegisterPage = lazy(() => import('./pages/RegisterPage.jsx'));
@@ -22,9 +21,16 @@ const PAGES = [
   { path: 'job', label: 'My job', roles: ['driver'], Page: lazy(() => import('./pages/DriverPage.jsx')) },
 ];
 
+const PUBLIC = {
+  home: lazy(() => import('./pages/HomePage.jsx')),
+  solution: lazy(() => import('./pages/SolutionPage.jsx')),
+  results: lazy(() => import('./pages/ResultsPage.jsx')),
+  hospitals: lazy(() => import('./pages/HospitalsPage.jsx')),
+  about: lazy(() => import('./pages/AboutPage.jsx')),
+};
+
 const REQUEST_CHECK_MS = 60_000;
 
-const readPath = () => window.location.hash.replace(/^#\/?/, '');
 const Loading = () => <main className="centre-page"><p className="muted" role="status">Loading…</p></main>;
 
 export default function App() {
@@ -61,22 +67,20 @@ export default function App() {
   const pages = PAGES.filter(({ roles }) => roles.includes(user?.role));
   const page = pages.find((candidate) => candidate.path === path) ?? pages[0];
   const [area, section] = path.split('/');
-  const atHome = area === 'home' || (!user && path === '');
+  const publicArea = !user && path === '' ? 'home' : area;
+  const PublicPage = Object.hasOwn(PUBLIC, publicArea) ? PUBLIC[publicArea] : null;
 
   const phoneCode = path.startsWith('phone/') ? path.slice('phone/'.length) : null;
 
   let title = 'Log in';
-  if (atHome) title = 'Smarter ambulance response, simulated';
-  else if (area === 'about') title = 'About';
-  else if (path === 'demo') title = 'Live demo';
+  if (PublicPage) title = PUBLIC_PAGES[publicArea].title;
+  else if (path === 'demo') title = 'Live simulation';
   else if (area === 'register') title = 'Register your hospital';
   else if (phoneCode) title = 'Share location';
   else if (user) title = page.label;
   useEffect(() => { document.title = `${title} | GoldenHour`; }, [title]);
 
-  if (atHome) return <Suspense fallback={<Loading />}><HomePage user={user} section={section} /></Suspense>;
-
-  if (area === 'about') return <Suspense fallback={<Loading />}><AboutPage user={user} section={section} /></Suspense>;
+  if (PublicPage) return <Suspense fallback={<Loading />}><PublicPage user={user} section={section} /></Suspense>;
 
   if (path === 'demo') return <Suspense fallback={<Loading />}><DemoPage /></Suspense>;
 

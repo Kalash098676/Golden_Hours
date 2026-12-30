@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { FEATURES, PHOTOS, PROBLEMS, SECTIONS } from '../src/components/home/content.js';
+import { FEATURES, JOURNEY, NEXT_PAGES, PHOTOS, PROBLEMS, SIGNAL_HELP } from '../src/components/home/content.js';
+import { curvePath, lengthAtHeight } from '../src/components/home/curve.js';
 import { FLOWS } from '../src/components/home/flows.js';
+import { MOVED, PUBLIC_PAGES, readPath } from '../src/publicPages.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url));
 
@@ -23,13 +25,68 @@ test('the preview picture has the size that the page promises', () => {
   assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630]);
 });
 
-test('every picture, menu target and link inside the page exists', () => {
-  const page = read('src/pages/HomePage.jsx').toString();
+const PAGE_FILES = { home: 'HomePage', solution: 'SolutionPage', results: 'ResultsPage', hospitals: 'HospitalsPage', about: 'AboutPage' };
+const pageSource = (key) => read(`src/pages/${PAGE_FILES[key]}.jsx`).toString();
+
+test('every picture exists', () => {
   for (const [name] of FEATURES) assert.ok(read(`public/features/${name}.webp`).length > 0, name);
+  assert.ok(read('public/features/hospital.webp').length > 0);
   for (const { photo, alt } of PROBLEMS) assert.ok(read(`public/photos/${photo}.webp`).length > 0 && alt.length > 20, photo);
-  const targets = [...SECTIONS.map(([id]) => id), ...[...page.matchAll(/jump\('(\w+)'\)/g)].map(([, id]) => id)];
-  assert.ok(page.includes('href="#/register"') && read('src/App.jsx').toString().includes("area === 'register'"));
-  for (const id of targets) assert.ok(page.includes(`id="${id}"`), id);
+});
+
+test('every page of the menu exists, and old links lead to a part that exists', () => {
+  const app = read('src/App.jsx').toString();
+  assert.deepEqual(Object.keys(PUBLIC_PAGES), Object.keys(PAGE_FILES));
+  for (const [key, file] of Object.entries(PAGE_FILES)) assert.ok(app.includes(`${key}: lazy(() => import('./pages/${file}.jsx'))`), key);
+  for (const [old, target] of Object.entries(MOVED)) {
+    const [page, id] = target.split('/');
+    assert.ok(!Object.hasOwn(MOVED, target), `${old} must not lead to another old link`);
+    assert.ok(!id || pageSource(page).includes(`id="${id}"`), target);
+  }
+  for (const [page] of NEXT_PAGES) assert.ok(PUBLIC_PAGES[page], page);
+});
+
+test('an old address is replaced, and every other address stays', (t) => {
+  const replaced = [];
+  globalThis.window = { location: { hash: '' }, history: { replaceState: (state, title, url) => replaced.push(url) } };
+  t.after(() => { delete globalThis.window; });
+  const open = (hash) => { window.location.hash = hash; return readPath(); };
+  assert.equal(open('#/home/results'), 'results');
+  assert.equal(open('#/home/faq'), 'about/faq');
+  assert.deepEqual(replaced, ['#/results', '#/about/faq']);
+  for (const path of ['', 'home', 'home/how', 'about', 'register/abc', 'constructor']) assert.equal(open(`#/${path}`), path);
+  assert.equal(replaced.length, 2);
+});
+
+test('home has at most five sections, and its zigzag has the eight steps with one branch', () => {
+  assert.equal(pageSource('home').match(/<section/g).length, 5);
+  assert.equal(JOURNEY.length, 8);
+  assert.deepEqual(JOURNEY.filter(({ branch }) => branch).map(({ title }) => title), ['Signals react']);
+  const scenes = read('src/components/home/Scenes.jsx').toString();
+  for (const { scene } of JOURNEY) assert.match(scenes, new RegExp(`^  ${scene}: <>`, 'm'));
+});
+
+test('the severity cards describe the priorities that were measured', () => {
+  const { bySeverity } = JSON.parse(read('src/data/cost.json'));
+  for (const driving of [bySeverity.waits, bySeverity.careful]) {
+    assert.deepEqual(driving.map(({ severity }) => severity), [1, 2, 3]);
+    assert.deepEqual(driving.map(({ priority }) => priority), ['FULL', 'LIMITED', 'NONE']);
+  }
+  assert.deepEqual(Object.keys(SIGNAL_HELP), ['1', '2', '3']);
+});
+
+test('the line of the zigzag goes through every step and only downwards', () => {
+  assert.equal(curvePath([[10, 0], [30, 100], [10, 200]]), 'M10 0C10 50 30 50 30 100C30 150 10 150 10 200');
+  const pointAt = (length) => ({ y: length / 2 }); // a line twice as long as it is high
+  assert.ok(Math.abs(lengthAtHeight(400, pointAt, 50) - 100) <= 0.5);
+  assert.ok(lengthAtHeight(400, pointAt, -20) <= 0.5);
+  assert.equal(lengthAtHeight(400, pointAt, Infinity), 400);
+});
+
+test('nothing is hidden before the script has seen that it is off the screen', () => {
+  const css = read('src/styles/home.css').toString();
+  assert.match(css, /\[data-reveal\]\.waiting \{ opacity: 0/);
+  assert.doesNotMatch(css, /\[data-reveal\] \{[^}]*opacity: 0/);
 });
 
 test('every photo has an author and a licence', () => {
@@ -49,14 +106,6 @@ test('the four recorded trips are typical for the experiment', () => {
     assert.equal(trip.phases.at(-1).to, trip.totalSeconds);
     assert.ok(trip.lights.length > 0);
   }
-});
-
-test('the sections that moved are on the about page, and links to it lead somewhere', () => {
-  const about = read('src/pages/AboutPage.jsx').toString();
-  const frame = read('src/components/home/HomeFrame.jsx').toString();
-  assert.ok(read('src/App.jsx').toString().includes("area === 'about'"));
-  for (const id of ['how', 'features', 'technology', 'uses', 'future', 'join']) assert.ok(about.includes(`id="${id}"`), id);
-  for (const [, id] of frame.matchAll(/linkTo\('about', '(\w+)'/g)) assert.ok(about.includes(`id="${id}"`), id);
 });
 
 test('every flow chart starts, ends, and explains both answers of each question', () => {

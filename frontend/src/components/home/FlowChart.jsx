@@ -14,16 +14,17 @@ function Box({ kind, title, text, on, aside, turn }) {
   );
 }
 
-export default function FlowChart() {
-  const [chosen, setChosen] = useState(FLOWS[0].key);
+/** @param {string} [only]  shows one kind of user, without the choice */
+export default function FlowChart({ only }) {
+  const [chosen, setChosen] = useState(only ?? FLOWS[0].key);
   const { key, summary, boxes, link: [href, label] } = FLOWS.find((flow) => flow.key === chosen);
   return (
     <div className="chart-card">
-      <div className="segments" role="group" aria-label="Who are you?">
+      {!only && <div className="segments" role="group" aria-label="Who are you?">
         {FLOWS.map(({ key: each, name }) => (
           <button key={each} type="button" aria-pressed={each === chosen} onClick={() => setChosen(each)}>{name}</button>
         ))}
-      </div>
+      </div>}
       <div aria-live="polite">
         <p className="chart-summary">{summary} <a href={href}>{label}</a></p>
         {/* The key starts the animation again for each user. */}

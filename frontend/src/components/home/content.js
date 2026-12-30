@@ -1,7 +1,37 @@
-// The texts of the home page. Numbers never stand here: they come from the saved experiments.
+// The texts of the public pages. Numbers never stand here: they come from the saved experiments.
 
-export const SECTIONS = [
-  ['problem', 'The problem'], ['solution', 'Our solution'], ['how', 'How it works'], ['action', 'See it in action'], ['results', 'Results'], ['faq', 'FAQ'],
+/** What signals do for each severity, as in backend/src/core/signals/policy.js. */
+export const SIGNAL_HELP = {
+  1: 'Lights turn green early.',
+  2: 'A green light stays on longer.',
+  3: 'Lights keep their usual cycle.',
+};
+
+/** The zigzag on the home page. */
+export const JOURNEY = [
+  { scene: 'hospital', title: 'A hospital registers', text: 'It adds its beds and ambulances. An administrator checks the request.' },
+  { scene: 'identify', title: 'A driver goes on duty', text: 'On a phone: confirm the ambulance, set the location, start.' },
+  { scene: 'emergency', title: 'An emergency arrives', text: 'With a place, a type and a first guess of how urgent it is.' },
+  { scene: 'choose', title: 'The best ambulance is sent', text: 'The free one that can arrive first by road.' },
+  { scene: 'condition', title: 'The crew sets the condition', text: 'One tap at the patient. Critical needs a reason.' },
+  { scene: 'corridor', title: 'Signals react', text: 'How much they help depends on the patient.', branch: true },
+  { scene: 'incoming', title: 'The hospital sees the patient coming', text: 'With type, severity and arrival time.' },
+  { scene: 'drive', title: 'The patient arrives', text: 'The ambulance is free for the next call.' },
+];
+
+/** The three cards on the home page. */
+export const NEXT_PAGES = [
+  ['solution', 'pin', 'Solution', 'Better waiting spots and green lights: see how both ideas work on a real map.'],
+  ['results', 'data', 'Results', 'The same patients, handled in four ways. Also what got worse, and what we assumed.'],
+  ['hospitals', 'hospital', 'For Hospitals', 'See patients before they arrive, and manage your own ambulances and drivers.'],
+];
+
+/** What a hospital gets. Each point is a part of the hospital page of the app. */
+export const HOSPITAL_POINTS = [
+  ['live', 'Patients on their way', 'Type, severity and arrival time appear as soon as an ambulance is sent to you.'],
+  ['traffic', 'Your ambulances', 'Which ones are on duty, free or on a trip. You can add more within your plan.'],
+  ['screen', 'Your drivers', 'Each one gets an own login. You can reset a password or disable a driver at once.'],
+  ['data', 'Severity log', 'Who confirmed or changed how urgent a patient is, when, and why.'],
 ];
 
 export const PROBLEMS = [
@@ -20,16 +50,6 @@ export const PROBLEMS = [
     text: 'A free ambulance may be parked on the other side of the area. Then minutes are lost before it meets the first red light.',
     alt: 'An ambulance is parked under trees beside a street in Bengaluru',
   },
-];
-
-export const STEPS = [
-  ['emergency', 'An emergency appears', 'The simulation creates a call: a place on the map, a type such as cardiac, and how urgent it is.'],
-  ['identify', 'Find free ambulances', 'The system looks up which ambulances are free, and where each one is right now.'],
-  ['choose', 'Choose the best one', 'It picks the ambulance that can arrive first by road. That is not always the closest one on the map.'],
-  ['route', 'Plan the route', 'It works out the quickest way on real streets, with one-way rules and the expected traffic.'],
-  ['corridor', 'Open a green corridor', 'For a critical patient, lights turn green shortly before the ambulance arrives, always through yellow first.'],
-  ['drive', 'Drive to the hospital', 'The ambulance reaches the patient, then drives to a hospital that has a free bed and fits the case.'],
-  ['measure', 'Measure the result', 'Every second is recorded, so the same call can be compared with and without our ideas.'],
 ];
 
 export const FEATURES = [

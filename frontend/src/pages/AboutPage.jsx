@@ -1,90 +1,25 @@
-import {
-  COMPARISON, FEATURES, FUTURE, PILOT, STEPS, TECHNOLOGY, USES,
-} from '../components/home/content.js';
-import HomeFrame from '../components/home/HomeFrame.jsx';
+import { COMPARISON, FAQ, FEATURES, FUTURE, PILOT, TECHNOLOGY, USES } from '../components/home/content.js';
+import HomeFrame, { PageHead } from '../components/home/HomeFrame.jsx';
 import Icon from '../components/home/Icon.jsx';
 import Scene from '../components/home/Scenes.jsx';
 
-/** Everything that the home page does not need: details, technology and plans. */
+/** Questions first, and the details for those who open them. */
 export default function AboutPage({ user, section }) {
   return (
     <HomeFrame user={user} section={section} area="about">
-      <section className="about-head">
-        <h1>About GoldenHour</h1>
-        <p>How the simulation works, what it is built with, and what could come next.</p>
-      </section>
+      <PageHead title="About GoldenHour">A computer simulation of ambulances in Indiranagar, Bengaluru. It does not control real traffic signals or send real ambulances.</PageHead>
 
-      <section className="band band-navy" id="how">
-        <header className="band-head" data-reveal>
-          <h2>How GoldenHour Works</h2>
-          <p>From the call to the hospital in seven steps.</p>
-        </header>
-        <ol className="flow">
-          {STEPS.map(([scene, title, text], i) => (
-            <li key={scene} data-reveal style={{ '--turn': i }}>
-              <Scene name={scene} />
-              <span className="step-number">{i + 1}</span>
-              <div><h3>{title}</h3><p>{text}</p></div>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      <section className="band band-white" id="features">
-        <header className="band-head" data-reveal>
-          <h2>Inside the simulator</h2>
-          <p>These pictures come from the working app.</p>
-        </header>
-        <div className="gallery">
-          {FEATURES.map(([name, width, height, title, text, alt]) => (
-            <figure key={name} className={`shot-${name}`} data-reveal>
-              <div><img src={`/features/${name}.webp`} alt={alt} width={width} height={height} loading="lazy" /></div>
-              <figcaption><strong>{title}</strong>{text}</figcaption>
-            </figure>
-          ))}
+      <section className="band band-light" id="faq">
+        <h2>Questions people ask</h2>
+        <div className="faq">
+          {FAQ.map(([question, answer], i) => <details key={question} name="faq" open={i === 0}><summary>{question}</summary><p>{answer}</p></details>)}
         </div>
       </section>
 
-      <section className="band band-light" id="technology">
-        <header className="band-head" data-reveal>
-          <h2>The technology behind it</h2>
-          <p>For curious readers. You do not need this part to understand the idea.</p>
-        </header>
-        <ul className="technology">
-          {TECHNOLOGY.map(([name, job, text, icon, tone], i) => (
-            <li key={name} className={`tone-${tone}`} data-reveal style={{ '--turn': i % 4 }}>
-              <span className="icon-tile"><Icon name={icon} /></span><h3>{name}</h3><strong>{job}</strong><p>{text}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="band band-amber" id="uses">
-        <header className="band-head" data-reveal>
-          <h2>Where this could help</h2>
-          <p>Possible uses in the real world, and what the simulation can do today.</p>
-        </header>
-        <ul className="uses">
-          {USES.map(([scene, title, text, today]) => (
-            <li key={scene} data-reveal><Scene name={scene} /><div><h3>{title}</h3><p>{text}</p><p className="today"><strong>Today:</strong> {today}</p></div></li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="band band-navy" id="future">
-        <header className="band-head" data-reveal>
-          <h2>From Simulation to Smarter Cities</h2>
-          <p>GoldenHour uses simulated emergencies and traffic. It does not control real traffic signals or dispatch real ambulances. These are ideas for later, and none of them exists yet.</p>
-        </header>
-        <ul className="future">
-          {FUTURE.map(([icon, title, text], i) => <li key={title} data-reveal style={{ '--turn': i % 3 }}><Icon name={icon} /><h3>{title}</h3><p>{text}</p></li>)}
-        </ul>
-        <div className="more">
-          <details>
-            <summary>How would a safe trial with a city look?</summary>
-            <ol className="pilot">{PILOT.map(([name, text]) => <li key={name}><strong>{name}.</strong> {text}</li>)}</ol>
-          </details>
-          <details>
+      <section className="band band-white" id="details">
+        <h2>More details</h2>
+        <div className="faq">
+          <details id="differs">
             <summary>How this differs from Bengaluru’s existing system</summary>
             <p>
               Bengaluru already has signal priority for ambulances. Its adaptive signals (B-ATCS) are linked to ePath, a part of the traffic
@@ -102,16 +37,45 @@ export default function AboutPage({ user, section }) {
               <a href="https://indianinfrastructure.com/2026/04/06/smart-mobility-a-case-study-of-the-bengaluru-adaptive-traffic-control-system/">case study of B-ATCS, April 2026</a>. The city may do more than the case study describes.
             </p>
           </details>
-        </div>
-      </section>
-
-      <section className="band band-white" id="join">
-        <div className="join" data-reveal>
-          <div>
-            <h2>Add your hospital</h2>
-            <p>Register a hospital in Indiranagar with up to five ambulances. After an administrator approves it, they appear on the live map and your drivers can log in.</p>
-          </div>
-          <a className="cta" href="#/register">Register your hospital</a>
+          <details id="pilot">
+            <summary>How would a safe trial with a city look?</summary>
+            <ol className="pilot">{PILOT.map(([name, text]) => <li key={name}><strong>{name}.</strong> {text}</li>)}</ol>
+          </details>
+          <details id="features">
+            <summary>Pictures of the working app</summary>
+            <div className="gallery">
+              {FEATURES.map(([name, width, height, title, text, alt]) => (
+                <figure key={name} className={`shot-${name}`}>
+                  <div><img src={`/features/${name}.webp`} alt={alt} width={width} height={height} loading="lazy" /></div>
+                  <figcaption><strong>{title}</strong>{text}</figcaption>
+                </figure>
+              ))}
+            </div>
+          </details>
+          <details id="technology">
+            <summary>The technology behind it</summary>
+            <ul className="technology">
+              {TECHNOLOGY.map(([name, job, text, icon, tone]) => (
+                <li key={name} className={`tone-${tone}`}>
+                  <span className="icon-tile"><Icon name={icon} /></span><h3>{name}</h3><strong>{job}</strong><p>{text}</p>
+                </li>
+              ))}
+            </ul>
+          </details>
+          <details id="uses">
+            <summary>Where this could help</summary>
+            <ul className="uses">
+              {USES.map(([scene, title, text, today]) => (
+                <li key={scene}><Scene name={scene} /><div><h3>{title}</h3><p>{text}</p><p className="today"><strong>Today:</strong> {today}</p></div></li>
+              ))}
+            </ul>
+          </details>
+          <details id="future">
+            <summary>Ideas for later, none of them built yet</summary>
+            <ul className="future">
+              {FUTURE.map(([icon, title, text]) => <li key={title}><Icon name={icon} /><h3>{title}</h3><p>{text}</p></li>)}
+            </ul>
+          </details>
         </div>
       </section>
     </HomeFrame>
