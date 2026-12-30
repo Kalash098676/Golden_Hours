@@ -337,7 +337,22 @@ message. Hiding buttons in the browser is only for convenience.
 `npm run seed` puts the starting data and passwords back, including changes made on
 the Manage page to seeded ambulances, hospitals and signals.
 
-Run `npm test` in either folder. GitHub Actions runs every test on each push. `npm run import:osm` (in backend) downloads
+Run `npm test` in `backend` or `frontend`. GitHub Actions runs every test on each push.
+
+**Browser test:** a hospital registers, an admin approves it, its driver goes on duty and changes a patient from critical to normal,
+and the test checks the signals and the hospital page each time. It needs Google Chrome and `npm install` in all three folders:
+
+```powershell
+cd e2e
+npm install
+npm test
+```
+
+It starts its own servers on ports 4100 and 5174, with new random passwords, and never reads `backend/.env`. On your computer it
+keeps its data in memory. On GitHub it uses an empty MongoDB that exists only for that run. `E2E_MONGODB_URI` accepts only a
+database on the same computer, because the test deletes the database `goldenhour_e2e` before it starts.
+
+`npm run import:osm` (in backend) downloads
 the roads again, but you do not need it: `graph.json` is already saved. If you
 do run it, run `npm run seed` afterwards so all locations match the new roads.
 

@@ -41,6 +41,44 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      # An empty database for this run only. The job has no access to the real one.
+      mongo:
+        image: mongo:8
+        ports: ['127.0.0.1:27017:27017']
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ ping: 1 })'"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    defaults:
+      run:
+        working-directory: e2e
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: '*/package-lock.json'
+      - run: npm ci
+        working-directory: backend
+      - run: npm ci
+        working-directory: frontend
+      - run: npm ci
+      - run: npm test
+        env:
+          E2E_MONGODB_URI: mongodb://127.0.0.1:27017
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-test
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+          retention-days: 7
+
   ml:
     runs-on: ubuntu-latest
     defaults:
