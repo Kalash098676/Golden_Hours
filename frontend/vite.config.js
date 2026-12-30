@@ -26,8 +26,31 @@ function contentPolicy(server) {
   };
 }
 
+const FIRST_FONTS = /barlow-(latin-400|condensed-latin-700)-normal.*\.woff2$/;
+
+// The home page is a separate download. Without this hint, the browser would find it, and the fonts of its first
+// lines, only after it has run the main file.
+const homeFirst = {
+  name: 'home-first',
+  apply: 'build',
+  transformIndexHtml: {
+    order: 'post',
+    handler(html, { bundle }) {
+      const home = Object.values(bundle).find(({ facadeModuleId }) => facadeModuleId?.endsWith('/src/pages/HomePage.jsx'));
+      const files = [home.fileName, ...home.imports].filter((file) => !bundle[file].isEntry);
+      const styles = new Set(files.flatMap((file) => [...bundle[file].viteMetadata.importedCss]));
+      const fonts = Object.keys(bundle).filter((file) => FIRST_FONTS.test(file));
+      return [
+        ...fonts.map((file) => ({ tag: 'link', attrs: { rel: 'preload', as: 'font', type: 'font/woff2', crossorigin: true, href: `/${file}` }, injectTo: 'head' })),
+        ...files.map((file) => ({ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: `/${file}` }, injectTo: 'head' })),
+        ...[...styles].map((file) => ({ tag: 'link', attrs: { rel: 'preload', as: 'style', crossorigin: true, href: `/${file}` }, injectTo: 'head' })),
+      ];
+    },
+  },
+};
+
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), siteAddress, contentPolicy(loadEnv(mode, import.meta.dirname, 'VITE_').VITE_BACKEND_URL ?? '')],
+  plugins: [react(), siteAddress, homeFirst, contentPolicy(loadEnv(mode, import.meta.dirname, 'VITE_').VITE_BACKEND_URL ?? '')],
   server: {
     // The public demo shares the engine and the road data. Only these folders
     // can be read, so backend/.env stays out of reach.

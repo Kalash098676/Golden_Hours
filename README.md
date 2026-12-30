@@ -24,7 +24,32 @@ names come from OpenStreetMap. Ambulances, emergencies, traffic, signal
 timings, beds and hospital specialties are made up. Nothing here is evidence of
 real-world time savings.
 
+**Try it:** [golden-hours-tawny.vercel.app](https://golden-hours-tawny.vercel.app/). The live simulation there needs no login.
+
 ![Home page: "Every Second Matters. Every Location Counts." beside a map of Indiranagar with the route of an ambulance](docs/images/home.png)
+
+## The problem
+
+An ambulance often loses its time before it meets the first red light:
+
+- It starts too far away, because it waits where its hospital is, not where calls are likely.
+- When some ambulances are busy, nobody notices which area is left without one.
+- Traffic changes the fastest route, and red lights stop the ambulance.
+- The hospital learns late who is coming and how urgent it is.
+
+GoldenHour works on all four, and measures each of them on its own, so it is clear which one helps how much.
+
+## What works, what is simulated and what is planned
+
+| Works | Simulated | Planned, needs partners |
+|---|---|---|
+| Choosing waiting spots, sending ambulances, finding and changing routes | Ambulances without a phone, and their speed | A live GPS feed from real ambulances |
+| Live map, and pages for admins, dispatchers, hospitals and drivers | Calls, and the prediction that was learned from them | Real call records |
+| A phone that moves an ambulance by GPS | Traffic, and the model that was trained on it | Real traffic data |
+| Rules for signal priority, by severity | The traffic lights themselves | Signal controllers of the city, with its approval |
+| Reports, activity log, accounts and roles | Beds, specialties of hospitals, plans | Hospital systems, payment |
+
+The steps to get there are under [Path to a real pilot](#path-to-a-real-pilot).
 
 ## Pitch and demo
 
@@ -308,23 +333,51 @@ None of this exists yet. Steps 4 and 5 must work before the first real signal ch
 
 ## Architecture
 
+```mermaid
+flowchart LR
+  subgraph Browser
+    pages["React pages, Leaflet map"]
+    demo["Public demo and comparison<br/>src/core in a Web Worker"]
+  end
+  subgraph Server["Node server"]
+    http["src/http<br/>routes, validation, roles"]
+    ws["src/ws<br/>live news, what each role may see"]
+    sim["src/sim<br/>clock, saves in the background"]
+    core["src/core<br/>pure rules: dispatch, routing, spots, signals"]
+    db["src/db<br/>the only code that talks to MongoDB"]
+  end
+  phone["Driver's phone, GPS"] --> http
+  pages -- "commands and lists" --> http
+  ws -- "state, 5 per second" --> pages
+  http --> sim
+  sim --> core
+  sim --> ws
+  http --> db
+  sim --> db
+  db --> mongo[("MongoDB")]
+  ml["ml/ Python, offline<br/>traffic and calls"] -- "predictions.json, demand.json" --> core
 ```
-React + Leaflet  <-- WebSocket: state, 5 per second --  Node server
-                 --- REST: commands and lists ------->    |
-                                                          |- src/core   pure rules: engine, routing, signals, race
-                                                          |- src/sim    runs the core on a clock, saves in the background
-                                                          |- src/http   Express routes, validation, role checks
-                                                          |- src/ws     sockets, and what each role may see
-                                                          `- src/db     the only code that talks to MongoDB
 
-Python (offline) --> predictions.json --> MongoDB --> road graph in memory
-```
 
 - `src/core` knows nothing about Express or MongoDB. `tick(graph, world)`
   returns the next world, so tests can run whole trips in milliseconds.
 - The server simulates 10 ticks per second and sends 5 updates. The browser
   draws slightly in the past and slides markers between known positions.
 - The simulation never waits for the database. Failed saves are retried.
+- Every request and live message is described in [docs/API.md](docs/API.md).
+
+### Speed
+
+| Measured | Result |
+|---|---|
+| One step of the simulation, six calls at once | 0.2 ms, 10 steps per second |
+| One live message | 2.4 kB, before compression |
+| Options for another ambulance or route | about 2 ms |
+| Coverage of the whole map, once for each new hour of the simulation | about 0.2 s |
+| Headline of the home page, new visitor, slow 4G | 1.7 s |
+
+These are from one laptop on 30 December 2026. A small server is slower. Files with a fingerprint in their name are kept by the browser for a
+year. The map library, the engine and the road data load only on pages that need them.
 
 ## From a call to the hospital
 
@@ -450,6 +503,16 @@ npm run load:predictions
 npm run dev
 ```
 
+| Setting in `backend/.env` | Needed | Meaning |
+|---|---|---|
+| `MONGODB_URI` | Yes | Address of the database, with its password |
+| `JWT_SECRET` | Yes, at least 32 characters | Signs logins. `npm run setup:env` makes one |
+| `MONGODB_DB` | No, `goldenhour` | Name of the database |
+| `HOST`, `PORT` | No, `127.0.0.1` and `4000` | Where the server listens. On Render it accepts visitors from outside by itself |
+| `ALLOWED_ORIGINS` | When online | Websites that may use the server, separated by commas |
+| `SIM_SPEED` | No, `1` | Speed at the start: 1, 5 or 10 |
+| `SEED_ADMIN_PASSWORD`, `SEED_DISPATCHER_PASSWORD`, `SEED_DRIVER_PASSWORD` | For `npm run seed` | First passwords. `npm run setup:env` makes them |
+
 In a second terminal:
 
 ```powershell
@@ -515,6 +578,8 @@ The frontend can run on Vercel and the backend on Render. The browser then talks
 | Vercel | Root directory | `frontend` |
 | Vercel | `VITE_BACKEND_URL` | The Render address, such as `https://example.onrender.com` |
 | Vercel (optional) | `SITE_URL` | Your own domain, for link previews. Without it, the project's Vercel address is used |
+
+On Render, use `/api/health` as the health check. It answers 503 when the database is out of reach.
 
 Vercel reads `VITE_BACKEND_URL` while building, so deploy again after changing it. MongoDB Atlas must
 allow connections from Render under **Network Access**.
@@ -594,6 +659,7 @@ The page policy is made in `frontend/vite.config.js` and the headers in `fronten
 ## Known limits
 
 - The live state is in memory: a restart ends active trips, and only one server can run.
+- Errors are written only to the log of the server. No service sends a warning, and errors in a visitor's browser are not collected.
 - Each junction has two phases, without separate turn signals. Turn restrictions are ignored.
 - Queues of other vehicles exist only in the cost experiment, not on the live map or in races.
 - Ambulances drive exactly at the predicted speed, so predictions are never wrong here.

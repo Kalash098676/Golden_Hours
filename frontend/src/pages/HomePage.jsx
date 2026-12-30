@@ -1,19 +1,23 @@
+import { lazy, Suspense } from 'react';
 import About from '../components/home/About.jsx';
 import Architecture from '../components/home/Architecture.jsx';
 import { NEXT_PAGES, REASONS, STEPS } from '../components/home/content.js';
 import DayNumbers from '../components/home/DayNumbers.jsx';
-import HeroMap from '../components/home/HeroMap.jsx';
 import HomeFrame, { linkToPart } from '../components/home/HomeFrame.jsx';
 import Icon from '../components/home/Icon.jsx';
 import Scene from '../components/home/Scenes.jsx';
-import Trial from '../components/home/Trial.jsx';
+
+// Both draw all roads. They load after the text, so a slow phone shows the headline first.
+const HeroMap = lazy(() => import('../components/home/HeroMap.jsx').catch(() => ({ default: () => null })));
+const Trial = lazy(() => import('../components/home/Trial.jsx').catch(() => ({ default: TrialMissing })));
+const TrialMissing = () => <p role="alert">The comparison could not load. Check your connection and reload the page.</p>;
 
 /** @param {string} [section]  part to show first, such as "about" for #/home/about */
 export default function HomePage({ user, section }) {
   return (
     <HomeFrame user={user} section={section} area="home">
       <section className="hero">
-        <HeroMap />
+        <Suspense fallback={<><div className="hero-map" /><div className="hero-live hero-wait" /></>}><HeroMap /></Suspense>
         <div className="hero-text">
           <h1>Every Second Matters. <span>Every Location Counts.</span></h1>
           <p className="hero-lead">An intelligent ambulance positioning and emergency response optimization platform designed to reduce response delays through predictive positioning, optimized routing and coordinated emergency management.</p>
@@ -49,7 +53,7 @@ export default function HomePage({ user, section }) {
           <h2>Try it with your own emergency</h2>
           <p>Place a patient, choose the traffic, and watch two ways of helping race each other. No login needed.</p>
         </header>
-        <Trial />
+        <Suspense fallback={<div className="trial-wait skeleton" />}><Trial /></Suspense>
       </section>
 
       <section className="band band-light" id="proof">

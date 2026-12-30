@@ -50,7 +50,7 @@
 .hero-note { max-width: 52ch; color: var(--muted); font-size: 0.9375rem; }
 .hero-lead { max-width: 50ch; font-size: 1.1875rem; line-height: 1.45; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; }
-.hero-text > * { animation: rise 0.7s both cubic-bezier(0.2, 0.7, 0.2, 1); }
+.hero-text > * { animation: lift 0.7s both cubic-bezier(0.2, 0.7, 0.2, 1); } /* never invisible, so it can be read at once */
 .hero-live { position: absolute; z-index: 1; right: var(--side); bottom: 28px; display: flex; align-items: center; gap: 26px; padding: 14px 16px 14px 24px; border-radius: 16px; background: rgb(14 27 54 / 0.94); }
 .hero-live dl { display: flex; gap: 28px; margin: 0; }
 .hero-live dt { color: var(--muted); font-size: 0.875rem; }
@@ -268,6 +268,7 @@
 .foot-end { grid-column: 1 / -1; padding-top: 20px; border-top: 1px solid #ffffff26; font-size: 0.875rem; }
 
 /* Motion. Everything here is switched off below for people who ask for less of it. */
+@keyframes lift { from { transform: translateY(28px); } }
 @keyframes rise { from { opacity: 0; transform: translateY(28px); } }
 @keyframes float { 50% { transform: translateY(-10px); } }
 @keyframes march { to { background-position-x: 14px; } }
@@ -745,3 +746,9 @@
   #system .technology li { grid-template-columns: 44px minmax(0, 1fr); gap: 0 14px; padding: 12px 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; }
   #system .technology .icon-tile { grid-row: span 3; width: 44px; height: 44px; margin: 0; }
 }
+
+/* The maps of the home page load after the text. Their places are kept free, so nothing jumps. */
+.hero-live.hero-wait { min-height: 70px; visibility: hidden; }
+.trial-wait { height: 695px; border-radius: 20px; }
+@media (max-width: 1080px) { .hero-live.hero-wait { min-height: 91px; } .trial-wait { height: 1180px; } }
+@media (max-width: 760px) { .hero-live.hero-wait { min-height: 230px; } }
