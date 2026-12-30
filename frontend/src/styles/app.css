@@ -256,6 +256,14 @@ th:first-child { text-align: left; }
 .series-normal { fill: #66717d; }
 .series-corridor { fill: #38acd9; stroke: #38acd9; }
 .series-careful { fill: #c98500; stroke: #c98500; }
+.series-slowest { fill: #d6803a; stroke: #d6803a; } /* checked against the blue for colour-blind readers */
+.chart-cross { stroke: var(--muted); stroke-dasharray: 3 3; }
+.filters { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 12px; margin: 12px 0; }
+.filters label { display: grid; gap: 4px; color: var(--muted); font-size: 0.8125rem; }
+.filters select, .filters input { width: auto; min-width: 130px; min-height: 40px; color-scheme: dark; }
+.data-kind { margin-left: 8px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); font: 500 0.75rem/1.4 'Barlow', system-ui, sans-serif; white-space: nowrap; }
+.waiting { opacity: 0.5; }
+.page h4 { margin: 24px 0 8px; font-size: 1rem; font-weight: 600; }
 .chart-line { fill: none; stroke-width: 2; }
 .chart-point { stroke: var(--bg); stroke-width: 2; }
 .chart text, .chart-target, path.series-corridor, rect.series-corridor { stroke: none; }
@@ -526,4 +534,5 @@ button.link:hover { text-decoration: underline; }
   .days-bars li { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
   .days-bar { grid-column: 1 / -1; grid-row: 2; }
 }
+@media (max-width: 640px) { .page .tiles { grid-template-columns: 1fr 1fr; } }
 @media (prefers-reduced-motion: reduce) { .days-bar i { transition: none; } }

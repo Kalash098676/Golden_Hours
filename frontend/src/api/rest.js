@@ -73,6 +73,9 @@ export const pausePhone = (code) => request('POST', '/phone/pause', { code });
 export const startRace = (race) => request('POST', '/races', race);
 export const getRaces = (limit) => get(`/races?limit=${limit}`);
 export const getSummary = () => get('/analytics/summary');
+/** Saved trips in numbers, and one by one. query: from, to, type, severity, area, offset */
+export const getReport = (query) => get(`/analytics/report?${new URLSearchParams(query)}`);
+export const getReportTrips = (query) => get(`/analytics/trips?${new URLSearchParams(query)}`);
 export const getModel = () => get('/analytics/model');
 
 export const getAmbulances = () => get('/ambulances');

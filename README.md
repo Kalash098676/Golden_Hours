@@ -289,7 +289,9 @@ None of this exists yet. Steps 4 and 5 must work before the first real signal ch
 - Signals that always pass through yellow and all-red, with ranked conflicts
 - Predicted traffic, congestion added by an admin, and rerouting
 - Race view: the same trip with normal signals and with the corridor
-- Analytics drawn with plain SVG
+- Analytics of all saved trips: average, median and slowest 10% of the response times, dispatch and travel times, how busy each ambulance was,
+  places with the most calls, and a trend by day or hour, compared with the period before
+- Filters by time, type, severity and area, and downloads as CSV and PDF (made in the browser, without another service)
 - JWT login with four roles: admin, dispatcher, hospital and driver
 - Hospital accounts with a dashboard, driver logins and demo plans (no payment)
 - A real phone on the live map, through an invitation link
@@ -606,7 +608,8 @@ The page policy is made in `frontend/vite.config.js` and the headers in `fronten
 - Limits are counted in memory, so a restart clears them. Failed logins are counted per visitor and username, and per visitor. On Render the visitor's address is read from `X-Forwarded-For`, from the right,
   and only past private and Cloudflare addresses, because the left part can be faked. An attacker with many addresses gets more tries.
 - Trips for patients found by a driver are left out of the average times, because nobody had to wait for the ambulance.
-- Analytics cover completed trips only, at any simulation speed.
+- Analytics count simulated seconds, at any simulation speed. A report uses at most the newest 5,000 trips of the chosen time, and says so.
+- How busy ambulances were is measured between the first and the last call of every run of the server, because idle time before and after is not saved.
 
 Map data © OpenStreetMap contributors, available under the
 [ODbL](https://www.openstreetmap.org/copyright).

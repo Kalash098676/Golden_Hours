@@ -55,7 +55,7 @@ before(async () => {
     decisions: { listRecent: empty },
     emergencies: { newId: () => ID, listRecent: empty, findById: async () => null },
     races: { listRecent: empty, findById: async () => null },
-    analytics: { tripSummary: async () => ({}), emergencyCounts: async () => ({}), raceSummary: async () => ({}), latestModel: async () => ({}) },
+    analytics: { listTrips: empty, tripSummary: async () => ({}), emergencyCounts: async () => ({}), raceSummary: async () => ({}), latestModel: async () => ({}) },
   });
   server = createServer(app);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -108,7 +108,7 @@ const ROUTES = [
   ['PATCH', `/hospital/drivers/${ID}`, ['hospital']], ['POST', `/hospital/drivers/${ID}/password`, ['hospital']],
   ['GET', '/audit', ['admin']], ['GET', '/overview', ['admin']],
   ['GET', '/users', ['admin']], ['POST', '/users', ['admin']], ['PATCH', `/users/${ID}`, ['admin']], ['POST', `/users/${ID}/password`, ['admin']],
-  ['GET', '/analytics/summary', STAFF], ['GET', '/analytics/model', STAFF],
+  ['GET', '/analytics/summary', STAFF], ['GET', '/analytics/model', STAFF], ['GET', '/analytics/report', STAFF], ['GET', '/analytics/trips', STAFF],
 ];
 
 test('every route checks the role, and nothing works without a login', async () => {

@@ -58,6 +58,9 @@ const emergencies = {
 // Like db/repositories/races.js
 const count = (status) => [...trips.values()].filter((trip) => trip.status === status).length;
 const analytics = {
+  raceSummary: async () => ({ races: 0, averageSavedSeconds: null }),
+  latestModel: async () => null,
+  listTrips: async ({ from, to, limit }) => [...trips.values()].reverse().filter(({ createdAt }) => (!from || createdAt >= from) && createdAt < to).slice(0, limit),
   emergencyCounts: async () => ({ total: trips.size, completed: count('COMPLETED'), cancelled: count('CANCELLED'), interrupted: 0 }),
   tripSummary: async () => ({ trips: count('COMPLETED'), averageResponseSeconds: null, averageTotalSeconds: null, perHospital: [] }),
 };
@@ -76,7 +79,10 @@ const runner = createSimRunner({
   onState: (world) => hub.broadcast(stateMessage(graph, world, runner.getSettings())),
   onEvents(events) {
     for (const event of events) {
-      if (event.type === 'EMERGENCY_UPDATED') trips.set(event.emergency.id, event.emergency);
+      if (event.type === 'EMERGENCY_UPDATED') {
+        const { id } = event.emergency;
+        trips.set(id, { createdAt: trips.get(id)?.createdAt ?? new Date(), runId: 'run', ...event.emergency });
+      }
       hub.broadcast(event.type === 'FLEET_CHANGED' ? getSnapshot() : eventMessage(graph, event));
     }
   },

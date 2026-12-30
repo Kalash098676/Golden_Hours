@@ -54,6 +54,15 @@ export function createAnalyticsRepository(db) {
       return { ...totals, perHospital: result.perHospital };
     },
 
+    /** The trips saved from a time (null: from the beginning) until another one. Newest first. */
+    listTrips: ({ from, to, limit }) => db.collection('emergencies')
+      .find({ createdAt: { ...(from && { $gte: from }), $lt: to } }, {
+        projection: { _id: 0, type: 1, severity: 1, status: 1, nodeId: 1, position: 1, times: 1, foundByDriver: 1, ambulanceId: 1, hospitalName: 1, runId: 1, createdAt: 1 },
+      })
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .toArray(),
+
     /** How many emergencies ended in which way. */
     async emergencyCounts() {
       const groups = await db.collection('emergencies').aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]).toArray();

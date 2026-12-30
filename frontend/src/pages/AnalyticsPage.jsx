@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { getModel, getRaces, getSummary } from '../api/rest.js';
+import { getCoverage, getModel, getRaces, getSummary } from '../api/rest.js';
 import BarChart from '../components/charts/BarChart.jsx';
 import CostResult from '../components/CostResult.jsx';
 import DayResult from '../components/DayResult.jsx';
 import ExperimentResult from '../components/ExperimentResult.jsx';
 import PlacementResult from '../components/PlacementResult.jsx';
+import TripReport from '../components/TripReport.jsx';
 import { useAttempt } from '../hooks/useAttempt.js';
 import { formatDuration, MODELS, RACE_SERIES, TYPES } from '../labels.js';
 import days from '../data/days.json';
@@ -12,6 +13,8 @@ import planner from '../data/planner.json';
 import { METHODS, PLANNERS } from '../dayStudy.js';
 
 const RACES_SHOWN = 8;
+const { hospitals: atHospitals, [planner.chosen]: planned } = planner.conditions.normal.methods;
+const percent = (share) => `${Math.round(100 * share)}%`;
 const orDash = (seconds) => (seconds == null ? <span className="no-data">Nothing yet</span> : formatDuration(seconds));
 
 export default function AnalyticsPage() {
@@ -21,28 +24,43 @@ export default function AnalyticsPage() {
   useEffect(() => {
     let active = true;
     attempt(async () => {
-      const [summary, races, model] = await Promise.all([
-        getSummary(), getRaces(RACES_SHOWN), getModel().catch(() => null), // the rest is useful without a model
+      const [summary, races, model, coverage] = await Promise.all([
+        getSummary(), getRaces(RACES_SHOWN), getModel().catch(() => null), getCoverage().catch(() => null), // the rest is useful without them
       ]);
-      if (active) setData({ ...summary, recent: races, model });
+      if (active) setData({ ...summary, recent: races, model, coverage });
     });
     return () => { active = false; };
   }, [attempt]);
 
   if (!data) return <main className="page"><p className="muted" role="status">{error || 'Loading…'}</p></main>;
-  const { trips, races, recent, model } = data;
+  const { races, recent, model, coverage } = data;
 
   return (
     <main className="page">
       <h2>Analytics</h2>
       <p className="muted">All numbers come from simulated trips. They do not describe real ambulances or real time savings.</p>
 
-      <dl className="tiles">
-        <div><dt>Average response time</dt><dd>{orDash(trips.averageResponseSeconds)}</dd><dd className="muted">from the call to reaching the patient</dd></div>
-        <div><dt>Average total trip</dt><dd>{orDash(trips.averageTotalSeconds)}</dd><dd className="muted">from the call to the hospital</dd></div>
-        <div><dt>Average time saved</dt><dd>{orDash(races.averageSavedSeconds)}</dd><dd className="muted">per race, corridor against normal</dd></div>
-        <div><dt>Completed</dt><dd>{trips.trips}</dd><dd className="muted">live trips, and {races.races} races</dd></div>
-      </dl>
+      <TripReport />
+
+      <section>
+        <h3>Coverage and moving <span className="data-kind">Now, and from the experiment</span></h3>
+        <dl className="tiles">
+          <div>
+            <dt>Roads reached in 4 minutes</dt>
+            <dd>{coverage?.now ? percent(coverage.now.shares[1]) : <span className="no-data">No free ambulance</span>}</dd>
+            <dd className="muted">{coverage?.now ? `now, by ${coverage.free} free ambulances. Planned spots: ${percent(coverage.planned.shares[1])}` : 'now'}</dd>
+          </div>
+          <div>
+            <dt>Saved by planned spots</dt><dd>{formatDuration(atHospitals.meanResponse - planned.meanResponse)}</dd>
+            <dd className="muted">per call in the experiment, against waiting at hospitals</dd>
+          </div>
+          <div>
+            <dt>Extra driving for that</dt><dd>{Math.round(planned.movingMinutesPerAmbulance - atHospitals.movingMinutesPerAmbulance)} min</dd>
+            <dd className="muted">per ambulance and day, without a patient</dd>
+          </div>
+          <div><dt>Saved by green lights</dt><dd>{orDash(races.averageSavedSeconds)}</dd><dd className="muted">per race, average of {races.races} saved races</dd></div>
+        </dl>
+      </section>
 
       <section>
         <h3>Experiment: 100 random races</h3>
@@ -70,20 +88,7 @@ export default function AnalyticsPage() {
         <CostResult />
       </section>
 
-      <div className="page-columns">
-        <section>
-          <h3>Trips per hospital</h3>
-          {trips.perHospital.length === 0 ? <p className="muted">Complete a trip on the live map to see it here.</p> : (
-            <BarChart
-              title="Completed trips per hospital"
-              rowHeading="Hospital"
-              series={[{ name: 'Trips', className: 'series-corridor' }]}
-              rows={trips.perHospital.map(({ hospital, trips: count }) => ({ key: hospital, label: hospital, values: [count] }))}
-              format={(value) => value.toLocaleString()}
-            />
-          )}
-        </section>
-        <section>
+      <section>
           <h3>Latest races, total trip time</h3>
           {recent.length === 0 ? <p className="muted">Run a race to compare trips with and without the corridor.</p> : (
             <BarChart
@@ -99,8 +104,7 @@ export default function AnalyticsPage() {
               format={formatDuration}
             />
           )}
-        </section>
-      </div>
+      </section>
 
       <section>
         <h3>Traffic model</h3>
