@@ -11,7 +11,7 @@ const scrollTo = (id) => document.getElementById(id)?.scrollIntoView(glide());
 export const linkToPart = (area, id) => ({ href: `#/home/${id}`, onClick: () => { if (area === 'home') scrollTo(id); } });
 
 /**
- * The menu and the end of the public pages.
+ * The menu and the end of the public pages. The menu is short, and the end links to everything.
  * @param {string} area  the page that is shown, a key of PUBLIC_PAGES
  * @param {string} [section]  part of the page to show first, such as "how" in #/home/how
  */
@@ -30,10 +30,10 @@ export default function HomeFrame({ user, area, section, children }) {
     shown.current = true;
   }, [section]);
 
-  const [homeLink, ...pageLinks] = Object.entries(PUBLIC_PAGES).map(([key, { name }]) => (
-    <a key={key} href={`#/${key}`} aria-current={key === area ? 'page' : undefined} onClick={() => { if (key === area) window.scrollTo({ top: 0, ...glide() }); }}>{name}</a>
-  ));
-  const links = <>{homeLink}<a {...linkToPart(area, 'how')}>How it works</a>{pageLinks}</>;
+  const linkTo = (key) => (
+    <a key={key} href={`#/${key}`} aria-current={key === area ? 'page' : undefined} onClick={() => { if (key === area) window.scrollTo({ top: 0, ...glide() }); }}>{PUBLIC_PAGES[key].name}</a>
+  );
+  const [home, ...others] = Object.keys(PUBLIC_PAGES);
   const account = <a href={user ? '#/' : '#/login'}>{user ? 'Open the simulator' : 'Log in'}</a>;
 
   return (
@@ -42,7 +42,7 @@ export default function HomeFrame({ user, area, section, children }) {
         <Logo />
         <button type="button" className="menu-button" aria-expanded={menuOpen} aria-controls="home-menu" onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? 'Close' : 'Menu'}</button>
         <nav id="home-menu" className={menuOpen ? 'home-menu open' : 'home-menu'} aria-label="Main" onClick={() => setMenuOpen(false)}>
-          {links}
+          {Object.keys(PUBLIC_PAGES).filter((key) => key !== 'solution').map(linkTo)}
           {account}
           <a className="cta" href="#/demo">Live simulation</a>
         </nav>
@@ -56,7 +56,7 @@ export default function HomeFrame({ user, area, section, children }) {
           <Logo />
           <p>A simulation, not an emergency service. In a real emergency in India, call 112 or 108.</p>
         </div>
-        <nav aria-label="Pages">{links}<a {...linkToPart(area, 'about')}>About</a><a href="#/demo">Live simulation</a><a href="#/register">Register a hospital</a>{account}<a href="https://github.com/Kalash098676/Golden_Hours">Source code</a></nav>
+        <nav aria-label="Pages">{linkTo(home)}<a {...linkToPart(area, 'how')}>How it works</a>{others.map(linkTo)}<a {...linkToPart(area, 'about')}>About</a><a href="#/demo">Live simulation</a><a href="#/register">Register a hospital</a>{account}<a href="https://github.com/Kalash098676/Golden_Hours">Source code</a></nav>
         <p className="foot-end">Roads, signals and hospital names © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, ODbL. © 2026 GoldenHour.</p>
       </footer>
     </div>
