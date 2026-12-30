@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ACTIONS } from '../../backend/src/http/audit.js';
+import { ACTIONS } from '../../backend/src/http/auditActions.js';
 import { auditDetails, auditText } from '../src/auditText.js';
 
 test('every action of the backend has words', () => {

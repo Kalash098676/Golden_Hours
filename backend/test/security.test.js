@@ -9,7 +9,7 @@ import { hashPassword } from '../src/auth/passwords.js';
 import { createTokens } from '../src/auth/tokens.js';
 import { createWorld } from '../src/core/engine.js';
 import { createApp } from '../src/http/app.js';
-import { ACTIONS, actionOf } from '../src/http/audit.js';
+import { ACTIONS, actionOf } from '../src/http/auditActions.js';
 import { createSimRunner } from '../src/sim/simRunner.js';
 import { createHub, TOO_MANY } from '../src/ws/hub.js';
 import { memoryNamed, memoryUsers, squareGraph } from './helpers.js';
