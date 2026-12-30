@@ -207,15 +207,6 @@ th:first-child { text-align: left; }
 .login summary { cursor: pointer; }
 .login details p { margin-top: 8px; line-height: 1.5; }
 
-/* Below the form: how each role gets an account */
-.need-account { display: grid; gap: 12px; padding-top: 18px; border-top: 1px solid var(--line); line-height: 1.5; }
-.need-account h2 { font: 600 1.25rem/1.2 var(--condensed); }
-.need-account a.button:not(.logo) { display: flex; align-items: center; justify-content: center; min-height: 44px; border: 1px solid var(--accent); border-radius: 6px; font-weight: 600; text-decoration: none; }
-.need-account a.button:hover { background: rgb(76 201 240 / 0.12); }
-.need-account ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.need-account li, .need-account p { margin: 0; color: var(--muted); font-size: 0.9375rem; }
-.need-account strong { color: var(--text); font-weight: 600; }
-
 .login a:not(.logo), .register a:not(.logo), .rows + a, .page p a { color: var(--accent); }
 
 /* Public registration */

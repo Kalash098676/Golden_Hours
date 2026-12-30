@@ -35,10 +35,8 @@ test('the buttons of the first screen lead to the explanation and to the simulat
   await expect(page.getByRole('button', { name: 'Explore on my own' })).toBeVisible();
 });
 
-test('the login page says how each role gets an account', async ({ page }) => {
+test('a new hospital finds the registration on the login page', async ({ page }) => {
   await page.goto('/#/login');
-  const help = page.getByRole('region', { name: 'Need an account?' });
-  for (const role of ['Hospitals', 'Drivers', 'Dispatchers']) await expect(help).toContainText(role);
-  await help.getByRole('link', { name: 'Register a hospital' }).click();
+  await page.getByRole('link', { name: 'Register here' }).click();
   await expect(page.getByRole('heading', { name: 'Register your hospital' })).toBeVisible();
 });
