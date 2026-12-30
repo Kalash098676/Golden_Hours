@@ -13,6 +13,7 @@ import { driverRoutes } from './routes/driver.js';
 import { emergencyRoutes } from './routes/emergencies.js';
 import { fleetRoutes } from './routes/fleet.js';
 import { hospitalRoutes } from './routes/hospital.js';
+import { overviewRoutes } from './routes/overview.js';
 import { phoneAdminRoutes, phoneRoutes } from './routes/phones.js';
 import { raceRoutes } from './routes/races.js';
 import { registrationAdminRoutes, registrationRoutes } from './routes/registrations.js';
@@ -20,6 +21,7 @@ import { routingRoutes } from './routes/routing.js';
 import { signalRoutes } from './routes/signals.js';
 import { simulationRoutes } from './routes/simulation.js';
 import { trafficRoutes } from './routes/traffic.js';
+import { userRoutes } from './routes/users.js';
 import { securityHeaders } from './securityHeaders.js';
 
 const NO_AUDIT = { record() {}, list: async () => [] };
@@ -65,6 +67,8 @@ export function createApp(allDeps) {
   app.use('/api/coverage', coverageRoutes({ ...deps, roads }));
   app.use('/api/races', raceRoutes(deps));
   app.use('/api/analytics', analyticsRoutes(deps));
+  app.use('/api/overview', overviewRoutes(deps));
+  app.use('/api/users', userRoutes(deps));
   app.use('/api/phones', phoneAdminRoutes(deps));
   app.use('/api/registrations', registrationAdminRoutes(deps));
   app.use('/api', signalRoutes(deps));

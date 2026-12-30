@@ -31,6 +31,21 @@ export function createUserRepository(db) {
       await collection.deleteOne({ _id: new ObjectId(id) });
     },
 
+    async listAll() {
+      return (await collection.find({}, { projection: NO_HASH }).sort({ username: 1 }).toArray()).map(toPublic);
+    },
+
+    /** Changes a dispatcher, and ends the logins. Null if no dispatcher has that id. */
+    async updateDispatcher(id, changes) {
+      if (!ObjectId.isValid(id)) return null;
+      const document = await collection.findOneAndUpdate(
+        { _id: new ObjectId(id), role: 'dispatcher' },
+        { $set: changes, $inc: { version: 1 } },
+        { returnDocument: 'after', projection: NO_HASH },
+      );
+      return document && toPublic(document);
+    },
+
     async listDrivers(hospitalId) {
       return (await collection.find({ hospitalId, role: 'driver' }, { projection: NO_HASH }).sort({ username: 1 }).toArray()).map(toPublic);
     },

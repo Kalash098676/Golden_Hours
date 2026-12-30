@@ -122,6 +122,7 @@ export function createHub({ server, allowedOrigins, verifyToken, getSnapshot, ge
       const text = JSON.stringify(message);
       for (const [socket, client] of clients) if (client.raceId === raceId) send(socket, text);
     },
+    count: () => clients.size,
     /** After a user was disabled or got a new password. */
     endSession(userId) {
       for (const [socket, { user }] of clients) if (user.id === userId) socket.close(NOT_LOGGED_IN, 'Login ended');

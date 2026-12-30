@@ -146,3 +146,44 @@ test('after the story, the same call is replayed with the planned waiting spots'
   assert.equal(shown.times.atHospital - shown.times.created, planned['story-1'].totalSeconds);
   assert.ok(planned['story-1'].totalSeconds < corridor['story-1'].totalSeconds && corridor['story-1'].totalSeconds < normal['story-1'].totalSeconds);
 });
+
+test('the visitor can send another ambulance, and cancel a call', () => {
+  const { sim, run, last } = openSim();
+  const { position } = last('city').network.junctions[0];
+  sim.run('createEmergency', { type: 'other', severity: 2, position });
+  run(1);
+  const { id, ambulanceId: from } = last('emergency.updated');
+  const options = sim.run('assignmentOptions', { id });
+  assert.equal(options.length, 6);
+  assert.deepEqual([options[0].ambulanceId, options[0].current, options[0].recommended], [from, true, true]);
+  const to = options[1].ambulanceId;
+  sim.run('assignAmbulance', { id, from, to });
+  assert.equal(last('emergency.updated').ambulanceId, to);
+  assert.throws(() => sim.run('assignAmbulance', { id, from, to }), /just changed/);
+  sim.run('cancelEmergency', { id, reason: 'false_alarm' });
+  run(1);
+  assert.equal(last('emergency.updated').status, 'CANCELLED');
+  assert.ok(last('state').ambulances.every(({ emergencyId }) => emergencyId === null));
+});
+
+test('the visitor can compare routes and choose one', () => {
+  const { sim, run, last } = openSim();
+  const { junctions } = last('city').network;
+  for (const { position } of junctions) {
+    sim.run('reset');
+    sim.run('createEmergency', { type: 'other', severity: 3, position });
+    run(0.2);
+    const { id, ambulanceId, status } = last('emergency.updated');
+    if (status !== 'TO_PATIENT') continue;
+    const [now, other] = sim.run('routeOptions', { id });
+    assert.ok(now.current && now.path.length > 1 && now.signalSeconds >= 0);
+    if (!other) continue;
+    sim.run('chooseRoute', { id, via: other.via });
+    const { ambulanceId: changed, route } = last('route.updated');
+    assert.equal(changed, ambulanceId);
+    assert.deepEqual(route.at(-1), now.path.at(-1), 'it still ends at the patient');
+    assert.notDeepEqual(route, now.path);
+    return;
+  }
+  assert.fail('no junction had two routes');
+});

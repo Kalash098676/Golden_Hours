@@ -1,7 +1,9 @@
+import CallActions from './CallActions.jsx';
 import TripSteps from './TripSteps.jsx';
 import { describeAssessment, formatDuration, SEVERITIES, STATUSES, TYPES } from '../labels.js';
 
-export default function EmergencyList({ emergencies, finished, ambulances, onShow, onAdd, onAddRandom, disabled }) {
+/** @param {object} calls  what a dispatcher can do with a call, see CallActions.jsx */
+export default function EmergencyList({ calls, emergencies, finished, ambulances, onShow, onAdd, onAddRandom, disabled, onRoutes }) {
   const codeOf = (id) => ambulances.find((ambulance) => ambulance.id === id)?.code;
 
   return (
@@ -27,6 +29,7 @@ export default function EmergencyList({ emergencies, finished, ambulances, onSho
               </span>
             )}
             <button type="button" className="link" onClick={() => onShow(position)}>Show on map</button>
+            {status !== 'ON_SCENE' && <CallActions key={status} calls={calls} emergency={{ id, ambulanceId, status }} disabled={disabled} onRoutes={onRoutes} />}
           </li>
         ))}
       </ul>

@@ -1,8 +1,9 @@
 // What a map needs to draw the city. Pure, so the server and the public demo
 // (which runs in the browser) share it.
 
+import { routeOptions } from '../core/routing/alternatives.js';
 import { locateOnEdge } from '../core/movement.js';
-import { MAIN_ROADS } from '../core/routing/graph.js';
+import { MAIN_ROADS, pathGeometry } from '../core/routing/graph.js';
 import { freeFlowSeconds } from '../core/routing/search.js';
 import { travelTimesNow } from '../core/traffic/travelTimes.js';
 
@@ -41,3 +42,8 @@ export function trafficLevels(graph, roads, world) {
     return Number(Math.max(...slowdowns).toFixed(2)); // the worse direction
   });
 }
+
+/** The possible routes of an ambulance, with their shapes. */
+export const routeOptionsView = (graph, world, emergencyId) => routeOptions(graph, world, emergencyId).map(
+  ({ edgeIds, signals, ...option }) => ({ ...option, signals: signals.signals, signalSeconds: signals.seconds, path: pathGeometry(graph, edgeIds) }),
+);

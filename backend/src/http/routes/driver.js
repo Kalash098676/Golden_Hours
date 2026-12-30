@@ -5,6 +5,7 @@ import { Router } from 'express';
 import { assessPatient, CRITICAL_REASONS } from '../../core/condition.js';
 import { confirmAmbulance, loseLocation, setDuty, startGps, useDemo } from '../../core/duty.js';
 import { moveByGps, startFoundPatient } from '../../core/engine.js';
+import { finishStep } from '../../core/gps.js';
 import { createStaleTimers } from '../../sim/staleTimers.js';
 import { allow } from '../auth.js';
 import { HttpError } from '../errors.js';
@@ -91,6 +92,14 @@ export function driverRoutes({ graph, runner, emergencies, ambulances, hospitals
     if (typeof emergencyId !== 'string') throw invalidInput('emergencyId must be a text');
     const change = { emergencyId, severity: requireSeverity(severity), reason: requireReason(reason), ...signature(req) };
     runner.change((world) => assessPatient(world, change));
+    res.status(204).end();
+  });
+
+  // The driver confirms the step that the page shows: with the patient, leaving, or at the hospital.
+  router.post('/step', (req, res) => {
+    const { status } = requireObject(req.body, ['status']);
+    if (!['TO_PATIENT', 'ON_SCENE', 'TO_HOSPITAL'].includes(status)) throw invalidInput('status must be the current step');
+    runner.change((world) => finishStep(graph, world, { ambulanceId: req.user.ambulanceId, status }));
     res.status(204).end();
   });
 

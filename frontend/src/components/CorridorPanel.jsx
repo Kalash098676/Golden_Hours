@@ -7,7 +7,37 @@ const { recommendedLead } = cost.driving.waits;
 const describe = ({ code, severity, patientOnBoard }) =>
   `${code} (${SEVERITIES[severity].toLowerCase()}${patientOnBoard ? ', patient on board' : ''})`;
 
-export default function CorridorPanel({ sim, canAdmin, decisions, disabled: offline, onChange }) {
+/** What the rules would ask from the next signal of an ambulance. */
+const ADVICE = {
+  FULL: 'Turn green early',
+  LIMITED: 'Keep green if it is green',
+  NONE: 'No change',
+};
+
+function Advice({ ambulances, junctions }) {
+  const list = ambulances.filter(({ nextSignal, priority }) => nextSignal && ADVICE[priority]);
+  return (
+    <>
+      <h3>Recommendations now</h3>
+      {list.length === 0 && <p className="muted">None. They appear when an ambulance with a call is less than a minute from a signal.</p>}
+      <ul className="cards">
+        {list.map(({ id, code, priority, nextSignal: [junctionId, seconds] }) => (
+          <li key={id}>
+            <strong>{ADVICE[priority]}</strong>
+            <span className="muted">{junctions.find((junction) => junction.id === junctionId)?.name ?? 'Next signal'}, for {code} in {seconds} s</span>
+          </li>
+        ))}
+      </ul>
+      <dl className="signal-kinds">
+        <dt>On this map</dt><dd>Simulated lights follow these recommendations.</dd>
+        <dt>In a real city</dt><dd>They would only be a request to the city's own system.</dd>
+        <dt>Real signals</dt><dd>Not connected. That needs approval and equipment from the city.</dd>
+      </dl>
+    </>
+  );
+}
+
+export default function CorridorPanel({ ambulances, junctions, sim, canAdmin, decisions, disabled: offline, onChange }) {
   const disabled = offline || !canAdmin; // dispatchers can see the settings but not change them
   const threshold = sim?.corridorThreshold ?? recommendedLead;
   // The API accepts other values too, so make sure the current one is listed.
@@ -43,6 +73,8 @@ export default function CorridorPanel({ sim, canAdmin, decisions, disabled: offl
       <p className="muted">
         In our experiment, {recommendedLead} s saved almost as much time as 30 s and held up other drivers much less.
       </p>
+
+      <Advice ambulances={ambulances} junctions={junctions} />
 
       <h3>Signal conflicts</h3>
       {decisions.length === 0 && <p className="muted">None yet. They appear when two ambulances need different greens.</p>}

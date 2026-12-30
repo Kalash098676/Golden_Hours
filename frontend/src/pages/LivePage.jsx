@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import {
-  addCongestion, compareRoutes, createEmergency, getCoverage, getFinishedEmergencies, getHospitals, getNetwork, getPhones,
+  addCongestion, assignAmbulance, cancelEmergency, compareRoutes, createEmergency, chooseRoute, getAssignmentOptions, getCoverage, getRouteOptions, getFinishedEmergencies, getHospitals, getNetwork, getPhones,
   getSignalDecisions, getTrafficLevels, removeCongestion, repositionAmbulance, updateSimulation,
 } from '../api/rest.js';
 import { openSocket } from '../api/socket.js';
@@ -25,6 +25,7 @@ import { createCityMap } from '../map/cityMap.js';
 import { CONGESTION_FIELDS, EMERGENCY_FIELDS } from '../mapFields.js';
 import { initialState, liveReducer } from '../state/liveState.js';
 
+const CALLS = { getOptions: getAssignmentOptions, assign: assignAmbulance, getRoutes: getRouteOptions, chooseRoute, cancel: cancelEmergency };
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 export default function LivePage({ user, onConnection }) {
@@ -183,6 +184,7 @@ export default function LivePage({ user, onConnection }) {
     cityMap.current.follow(next);
   }
 
+  const showRoutes = useCallback((options) => cityMap.current?.setRouteOptions(options), []);
   const removeNotice = useCallback((id) => dispatch({ type: 'notice.expired', payload: id }), []);
   function showCoverage(view) {
     if (view !== 'off') toggleTraffic(false);
@@ -235,6 +237,8 @@ export default function LivePage({ user, onConnection }) {
               content: (
                 <>
                   <EmergencyList
+                    calls={CALLS}
+                    onRoutes={showRoutes}
                     emergencies={live.emergencies}
                     finished={live.finished}
                     ambulances={live.ambulances}
@@ -252,7 +256,7 @@ export default function LivePage({ user, onConnection }) {
             {
               key: 'signals',
               label: 'Signals',
-              content: <CorridorPanel canAdmin={canAdmin} sim={live.sim} decisions={live.decisions} disabled={offline} onChange={change} />,
+              content: <CorridorPanel ambulances={live.ambulances} junctions={city?.junctions ?? []} canAdmin={canAdmin} sim={live.sim} decisions={live.decisions} disabled={offline} onChange={change} />,
             },
             {
               key: 'traffic',

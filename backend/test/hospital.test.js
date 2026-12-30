@@ -12,7 +12,7 @@ import { createEmergency, createWorld, ON_SCENE_SECONDS, tick } from '../src/cor
 import { choosePlan, isExpired, PLANS, requirePlanRoom, startPlan } from '../src/core/plans.js';
 import { newPassword } from '../src/http/accounts.js';
 import { createApp } from '../src/http/app.js';
-import { countAssessments, hospitalOverview, severityLogView } from '../src/http/hospitalView.js';
+import { arrivedView, countAssessments, hospitalOverview, severityLogView } from '../src/http/hospitalView.js';
 import { createSimRunner } from '../src/sim/simRunner.js';
 import { memoryNamed, memoryUsers, squareGraph } from './helpers.js';
 
@@ -50,7 +50,7 @@ beforeEach(async () => {
   for (const id of ['h1', 'h2']) login[id] = sessions.sign({ id: `account-${id}`, username: id, role: 'hospital', hospitalId: id });
   server = createServer(createApp({
     graph, runner, sessions, allowedOrigins: [], pingDb: async () => {}, ...saved,
-    emergencies: { listAssessed: async (query) => { asked = query; return []; }, listLogsBy: async () => logs },
+    emergencies: { listAssessed: async (query) => { asked = query; return []; }, listArrived: async () => [], listLogsBy: async () => logs },
   }));
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 });
@@ -286,4 +286,12 @@ test('a closed hospital can do nothing more', async () => {
   await saved.hospitals.update('h1', { active: false });
   assert.equal((await send('GET', '/hospital/account')).status, 410);
   assert.equal((await send('POST', '/hospital/drivers', { ambulanceId: 'a1' })).status, 410);
+});
+
+test('arrived patients are listed without the codes of other ambulances', () => {
+  const trip = { type: 'other', severity: 2, times: { created: 5, atHospital: 305 }, createdAt: 'now' };
+  assert.deepEqual(arrivedView([{ ...trip, id: 'e1', ambulanceId: 'own' }, { ...trip, id: 'e2', ambulanceId: 'x' }], [{ id: 'own', code: 'AMB-7' }]), [
+    { id: 'e1', type: 'other', severity: 2, calledAt: 'now', ambulance: 'AMB-7', tripSeconds: 300 },
+    { id: 'e2', type: 'other', severity: 2, calledAt: 'now', ambulance: null, tripSeconds: 300 },
+  ]);
 });

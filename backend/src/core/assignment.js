@@ -1,0 +1,123 @@
+// What a dispatcher can decide about a call: which ambulance goes, and that
+// nobody has to go any more. The engine sends the closest ambulance by itself,
+// so these are corrections. Nothing changes for a patient who is being helped.
+
+import { chooseAmbulance } from './dispatch.js';
+import { canDispatch, isLost } from './duty.js';
+import { startLeg, startRoute } from './engine.js';
+import { RuleError } from './errors.js';
+import { departure } from './movement.js';
+import { secondsTo } from './routing/search.js';
+import { travelTimesNow } from './traffic/travelTimes.js';
+
+/** Why a dispatcher cancelled a call. */
+export const CANCEL_REASONS = ['duplicate', 'false_alarm', 'not_needed'];
+
+const OPEN = ['WAITING', 'TO_PATIENT']; // nobody has reached the patient yet
+
+function requireOpen(world, id) {
+  const emergency = world.emergencies.find((item) => item.id === id);
+  if (!emergency) throw new RuleError('This emergency is already closed');
+  if (!OPEN.includes(emergency.status)) throw new RuleError('An ambulance has already reached this patient');
+  return emergency;
+}
+
+/**
+ * The ambulances that could take this call, fastest first, with the one that
+ * has it now. `seconds` is the drive without red lights, null when unknown.
+ */
+export function assignmentOptions(graph, world, id) {
+  const emergency = requireOpen(world, id);
+  const cost = travelTimesNow(graph, world);
+  const toPatient = secondsTo(graph, emergency.nodeId, cost);
+  const isCurrent = (ambulance) => ambulance.id === emergency.ambulanceId;
+  const recommended = chooseAmbulance(
+    graph,
+    // For this comparison the ambulance that has the call counts as free.
+    world.ambulances.map((ambulance) => (isCurrent(ambulance) ? { ...ambulance, status: 'AVAILABLE' } : ambulance)),
+    emergency.nodeId,
+    cost,
+  );
+  return world.ambulances
+    .filter((ambulance) => isCurrent(ambulance) || canDispatch(ambulance))
+    .map((ambulance) => {
+      const start = departure(graph, ambulance, cost);
+      const seconds = isLost(ambulance) ? Infinity : start.seconds + (toPatient.get(start.nodeId) ?? Infinity);
+      return {
+        ambulanceId: ambulance.id,
+        code: ambulance.code,
+        seconds: Number.isFinite(seconds) ? Math.ceil(seconds) : null,
+        current: isCurrent(ambulance),
+        recommended: ambulance.id === recommended?.id,
+      };
+    })
+    .sort((a, b) => (a.seconds ?? Infinity) - (b.seconds ?? Infinity) || (a.code < b.code ? -1 : 1));
+}
+
+/** Takes the call away from an ambulance. It is free at once, but first finishes the road it is on. */
+function release(graph, old, cost) {
+  const ambulance = { ...old, status: 'AVAILABLE', emergencyId: null, atRed: false };
+  if (!old.route || old.mode === 'GPS') return { ...ambulance, route: null };
+  startRoute(graph, ambulance, departure(graph, old, cost).nodeId, cost);
+  return ambulance;
+}
+
+/**
+ * Gives a call to another ambulance.
+ * @param {string|null} change.from  the ambulance the dispatcher saw on the call. If
+ *   someone else changed it in the meantime, this is refused.
+ */
+export function reassign(graph, world, { emergencyId, from, to, by }) {
+  const old = requireOpen(world, emergencyId);
+  if (old.ambulanceId !== from) throw new RuleError('Someone has just changed this call. Look at it again.');
+  if (to === from) throw new RuleError('This ambulance already has the call');
+  const chosen = world.ambulances.find((item) => item.id === to);
+  if (!chosen || !canDispatch(chosen)) throw new RuleError('This ambulance is not free any more');
+
+  const cost = travelTimesNow(graph, world);
+  const ambulance = { ...chosen, emergencyId };
+  const emergency = {
+    ...old,
+    ambulanceId: to,
+    times: { ...old.times, assigned: old.times.assigned ?? world.simTime },
+    reassigned: [...(old.reassigned ?? []), { from, to, by, simTime: world.simTime }],
+  };
+  startLeg(graph, ambulance, emergency, 'TO_PATIENT', emergency.nodeId, cost);
+  const previous = world.ambulances.find((item) => item.id === from);
+  const released = previous && release(graph, previous, cost);
+  return {
+    world: {
+      ...world,
+      ambulances: world.ambulances.map((item) => (item === chosen ? ambulance : item === previous ? released : item)),
+      emergencies: world.emergencies.map((item) => (item === old ? emergency : item)),
+    },
+    events: [
+      { type: 'EMERGENCY_UPDATED', emergency },
+      { type: 'ROUTE_UPDATED', ambulance },
+      ...(released ? [{ type: 'ROUTE_UPDATED', ambulance: released }] : []),
+    ],
+  };
+}
+
+/** Closes a call that nobody has reached yet, and frees its ambulance and bed. */
+export function cancelEmergency(graph, world, { emergencyId, reason, by }) {
+  const old = requireOpen(world, emergencyId);
+  const emergency = { ...old, status: 'CANCELLED', cancelled: { reason, by, simTime: world.simTime } };
+  const previous = world.ambulances.find((item) => item.id === old.ambulanceId);
+  const released = previous && release(graph, previous, travelTimesNow(graph, world));
+  const reserved = world.hospitals.find((item) => item.id === old.hospitalId);
+  const hospital = reserved && { ...reserved, freeBeds: Math.min(reserved.totalBeds, reserved.freeBeds + 1) };
+  return {
+    world: {
+      ...world,
+      ambulances: world.ambulances.map((item) => (item === previous ? released : item)),
+      hospitals: world.hospitals.map((item) => (item === reserved ? hospital : item)),
+      emergencies: world.emergencies.filter((item) => item !== old),
+    },
+    events: [
+      { type: 'EMERGENCY_UPDATED', emergency },
+      ...(released ? [{ type: 'ROUTE_UPDATED', ambulance: released }] : []),
+      ...(hospital ? [{ type: 'HOSPITAL_UPDATED', hospital }] : []),
+    ],
+  };
+}

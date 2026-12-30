@@ -45,6 +45,11 @@ export function memoryUsers(list = []) {
       return list.at(-1);
     },
     remove: async (id) => { list.splice(list.findIndex((user) => user.id === id), 1); },
+    listAll: async () => list,
+    async updateDispatcher(id, changes) {
+      const user = list.find((item) => item.id === id && item.role === 'dispatcher');
+      return user ? Object.assign(user, changes, { version: (user.version ?? 0) + 1 }) : null;
+    },
     listDrivers: async (hospitalId) => list.filter(isDriverOf(hospitalId)),
     async updateDriver(id, hospitalId, changes) {
       const user = list.filter(isDriverOf(hospitalId)).find((item) => item.id === id);

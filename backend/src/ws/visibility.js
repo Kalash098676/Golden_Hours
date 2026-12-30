@@ -14,7 +14,7 @@ export function visibleTo(user, message) {
         type,
         payload: {
           ...ownState(user, payload),
-          emergencies: payload.emergencies.filter((emergency) => emergency.ambulanceId === user.ambulanceId),
+          emergencies: payload.emergencies.filter((emergency) => emergency.ambulanceId === user.ambulanceId).map(ownJob),
           hospitals: [],
           congestion: [],
         },
@@ -22,12 +22,16 @@ export function visibleTo(user, message) {
     case 'state':
       return { type, payload: ownState(user, payload) };
     case 'emergency.updated':
+      return payload.ambulanceId === user.ambulanceId ? { type, payload: ownJob(payload) } : null;
     case 'route.updated':
       return payload.ambulanceId === user.ambulanceId ? message : null;
     default:
       return null;
   }
 }
+
+/** Which other ambulances had the job, and what a dispatcher decided, is not for drivers. */
+const ownJob = ({ reassigned, cancelled, ...job }) => job;
 
 function ownState(user, { tick, simTime, paused, ambulances }) {
   return {

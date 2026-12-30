@@ -43,6 +43,16 @@ export function createEmergencyRepository(db) {
       return documents.map(toPublic);
     },
 
+    /** Patients who reached this hospital. Newest first. */
+    async listArrived({ hospitalId, since, limit }) {
+      const documents = await collection
+        .find({ hospitalId, status: 'COMPLETED', createdAt: { $gte: since } }, { projection: { type: 1, severity: 1, ambulanceId: 1, times: 1, createdAt: 1 } })
+        .sort({ createdAt: -1 })
+        .limit(limit)
+        .toArray();
+      return documents.map(toPublic);
+    },
+
     /** Only the severity logs of patients whose severity was set by one of these drivers since then. */
     async listLogsBy({ usernames, since }) {
       const documents = await collection

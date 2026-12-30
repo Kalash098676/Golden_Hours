@@ -325,7 +325,8 @@ function rerouteAmbulances(graph, world, changed, cost) {
 
 function updateAmbulance(graph, world, ambulance, changed, cost) {
   const byPhone = ambulance.mode === 'GPS';
-  const move = () => (byPhone ? isAtGoal(graph, ambulance) : drive(graph, world, ambulance, cost));
+  const told = ambulance.told === ambulance.status; // the driver pressed the button for this step, see gps.js
+  const move = () => (byPhone ? told || isAtGoal(graph, ambulance) : drive(graph, world, ambulance, cost));
   if (ambulance.status === 'AVAILABLE') {
     if (!ambulance.route || !move()) return;
     park(graph, ambulance);
@@ -336,9 +337,10 @@ function updateAmbulance(graph, world, ambulance, changed, cost) {
 
   if (ambulance.status === 'ON_SCENE') {
     const ready = byPhone
-      ? distanceMeters(ambulance.position, ambulance.scene) > LEFT_SCENE_M
+      ? told || distanceMeters(ambulance.position, ambulance.scene) > LEFT_SCENE_M
       : world.simTime >= emergency.times.atPatient + ON_SCENE_SECONDS;
     if (!ready || !emergency.hospitalId) return; // stay with the patient until a bed is found
+    ambulance.told = null;
     const hospital = world.hospitals.find(({ id }) => id === emergency.hospitalId);
     startLeg(graph, ambulance, emergency, 'TO_HOSPITAL', hospital.nodeId, cost);
     recordTime(emergency, 'leftScene', world.simTime);
@@ -355,6 +357,7 @@ function updateAmbulance(graph, world, ambulance, changed, cost) {
   }
 
   // Arrived: at the patient or at the hospital.
+  ambulance.told = null;
   park(graph, ambulance);
   if (ambulance.status === 'TO_PATIENT') {
     ambulance.status = 'ON_SCENE';
@@ -450,7 +453,7 @@ function reserveHospitals(graph, world, changed, cost) {
   }
 }
 
-function startLeg(graph, ambulance, emergency, status, goalId, cost) {
+export function startLeg(graph, ambulance, emergency, status, goalId, cost) {
   const path = startRoute(graph, ambulance, goalId, cost);
   ambulance.status = status;
   emergency.status = status;
@@ -461,7 +464,7 @@ function startLeg(graph, ambulance, emergency, status, goalId, cost) {
 const legRecord = ({ status, mode }, path) => ({ leg: status, ...path, edgeIds: mode === 'GPS' ? [] : path.edgeIds });
 
 /** Gives the ambulance the fastest route from where it is now. */
-function startRoute(graph, ambulance, goalId, cost) {
+export function startRoute(graph, ambulance, goalId, cost) {
   if (ambulance.mode === 'GPS') {
     const found = routeFromPosition(graph, ambulance.position, goalId, cost);
     if (!found) throw new Error(`No route from the phone to ${goalId}`);
@@ -476,6 +479,6 @@ function startRoute(graph, ambulance, goalId, cost) {
   return { ...path, edgeIds, seconds: start.seconds + path.seconds, meters: start.meters + path.meters };
 }
 
-function recordTime(emergency, name, simTime) {
+export function recordTime(emergency, name, simTime) {
   emergency.times = { ...emergency.times, [name]: simTime };
 }

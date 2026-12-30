@@ -282,6 +282,7 @@ None of this exists yet. Steps 4 and 5 must work before the first real signal ch
 - Live map over WebSockets, with the simulation running only on the server
 - Dijkstra and A* with a hand-written priority queue, compared side by side
 - Dispatch by road travel time, with a queue ordered by severity and waiting time
+- Dispatchers see how long each free ambulance needs, can send another one, compare up to three routes, and cancel a call
 - Coverage map, planned waiting spots, and a suggested move when ambulances are busy
 - Signals that always pass through yellow and all-red, with ranked conflicts
 - Predicted traffic, congestion added by an admin, and rerouting
@@ -297,6 +298,8 @@ None of this exists yet. Steps 4 and 5 must work before the first real signal ch
   new value, reason, username and time, and never with a patient's name
 - A driver without a job can start a trip for a patient found on the way
 - Activity log for admins: who logged in or changed what, and when
+- Admin overview with live and saved numbers and the state of the server, and dispatcher accounts
+- Hospitals see who is coming, when, and who has arrived
 
 ## Architecture
 
@@ -317,6 +320,31 @@ Python (offline) --> predictions.json --> MongoDB --> road graph in memory
 - The server simulates 10 ticks per second and sends 5 updates. The browser
   draws slightly in the past and slides markers between known positions.
 - The simulation never waits for the database. Failed saves are retried.
+
+## From a call to the hospital
+
+| Step | On the page | What happens |
+|---|---|---|
+| `WAITING` | Waiting for an ambulance | The call is saved. Its place must be near a road of the map. Critical calls go first, then the oldest |
+| `TO_PATIENT` | To patient | The free ambulance with the shortest drive in the traffic now gets it, and a bed is reserved |
+| `ON_SCENE` | On scene | The crew helps the patient and confirms how urgent it is |
+| `TO_HOSPITAL` | To hospital | The fastest route to the nearest suitable hospital with a free bed |
+| `COMPLETED` | Completed | The ambulance is free again |
+| `CANCELLED` | Cancelled | A dispatcher closed the call before anyone reached the patient |
+
+- **No double assignment.** Every change goes through one world in memory, one after the other. A dispatcher sends along which ambulance the
+  page showed. If someone else changed the call in the meantime, the server refuses.
+- **Routes.** The page shows the route now and up to two others, with driving time, length, traffic jams and signals. The expected wait at red
+  is an average from the signal timings, not a forecast. A route that a dispatcher chose stays, unless traffic makes it clearly slower than it was.
+- **With a phone,** arriving and leaving are noticed from its place. If GPS is wrong, the driver taps a button. "Arrived" is refused more than 500 m away.
+
+### Three kinds of signal control
+
+| | State here |
+|---|---|
+| Simulated control | **Works.** The lights on the map follow the rules |
+| Recommendations | **Work in the simulation.** The Signals tab shows what the rules would ask from the next signal of each ambulance |
+| Real signal controllers | **Not connected.** This needs approval, equipment and tests by the city, see [Path to a real pilot](#path-to-a-real-pilot) |
 
 ## The public demo
 
@@ -362,6 +390,7 @@ After the login, a driver sees a checklist: confirm the ambulance and its hospit
 - **With GPS**, the phone moves the ambulance and the simulator does not. The driver agrees first. Outside Indiranagar nothing is
   sent, and the page offers demo mode. Use simulation speed 1x, because a real phone cannot drive faster.
 - **Without GPS**, the driver taps the map or uses demo mode. Then the simulator drives.
+- **One tap per step.** If the phone does not notice that the crew has arrived or left, the driver taps the button of the current step.
 - **A silent phone** gets no new calls and no help from signals after 30 seconds, and the driver sees a warning. The trip goes on, and
   the driver can let the simulator finish it.
 - **No connection.** After 5 seconds without news from the server, the driver page says that it is not live and hides arrival times and
@@ -565,6 +594,7 @@ The page policy is made in `frontend/vite.config.js` and the headers in `fronten
 - Ambulances drive exactly at the predicted speed, so predictions are never wrong here.
 - A driver who starts the setup and leaves keeps the ambulance off duty. An admin can remove it and add it again with the same code.
 - With GPS, a light near a waiting ambulance can stay green for a long time, because the phone does not say if the crew is about to drive.
+- The expected wait at signals leaves out other cars, and it counts none for critical patients, although a light sometimes cannot switch in time.
 - A phone shares its location only while the page is open. The page keeps the screen on where the browser allows it, and says so where
   it does not. Closing the page, locking the phone or opening another app stops sharing. GPS inside a building can be wrong by many metres.
 - The Hindi and Kannada texts have not been checked by a native speaker yet.

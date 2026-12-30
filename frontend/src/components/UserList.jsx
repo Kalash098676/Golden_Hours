@@ -1,0 +1,60 @@
+import { useCallback, useEffect, useState } from 'react';
+import { addDispatcher, getUsers, resetDispatcherPassword, setDispatcherDisabled } from '../api/rest.js';
+import { useAttempt } from '../hooks/useAttempt.js';
+import NewPassword from './NewPassword.jsx';
+import RemoveButton from './RemoveButton.jsx';
+
+const ROLES = { admin: 'Admin', dispatcher: 'Dispatcher', hospital: 'Hospital', driver: 'Driver' };
+
+/** Every login. Only dispatchers can be changed here. */
+export default function UserList() {
+  const [users, setUsers] = useState(null);
+  const [login, setLogin] = useState(null); // a password that was just made
+  const { error, attempt } = useAttempt();
+  const load = useCallback(async () => setUsers(await getUsers()), []);
+  useEffect(() => { attempt(load); }, [attempt, load]);
+
+  async function change(request, showsPassword = false) {
+    setLogin(null);
+    const answer = await attempt(async () => {
+      const result = await request();
+      await load();
+      return result;
+    });
+    if (answer && showsPassword) setLogin(answer);
+  }
+
+  if (!users) return <p className={error ? 'error' : 'muted'} role="status">{error || 'Loading…'}</p>;
+  return (
+    <section>
+      <p className="muted">You can add and change dispatchers here. Hospitals add their own drivers, and a hospital gets its login when you approve its request.</p>
+      {error && <p className="error" role="alert">{error}</p>}
+      {Object.entries(ROLES).map(([role, name]) => {
+        const list = users.filter((user) => user.role === role);
+        return (
+          <div key={role}>
+            <h3>{name} <span className="muted">{list.length}</span></h3>
+            <ul className="rows">
+              {list.map(({ id, username, disabled }) => (
+                <li key={id}>
+                  <strong>{username}</strong>
+                  <span className="muted">{disabled ? 'Cannot log in' : 'Can log in'}</span>
+                  {role === 'dispatcher' && (
+                    <span className="buttons">
+                      {disabled
+                        ? <button type="button" onClick={() => change(() => setDispatcherDisabled(id, false))}>Enable</button>
+                        : <RemoveButton label="Disable" onConfirm={() => change(() => setDispatcherDisabled(id, true))} />}
+                      <RemoveButton label="Reset password" onConfirm={() => change(() => resetDispatcherPassword(id), true)} />
+                    </span>
+                  )}
+                  {login?.username === username && <NewPassword {...login} receiver="the dispatcher" onClose={() => setLogin(null)} />}
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+      <button type="button" className="primary" onClick={() => change(addDispatcher, true)}>Add dispatcher</button>
+    </section>
+  );
+}

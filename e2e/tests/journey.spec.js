@@ -40,6 +40,7 @@ test('the first setup button is visible on a phone without scrolling', async ({ 
 });
 
 test('a hospital joins, and its driver changes how urgent a patient is', async ({ browser }) => {
+  test.setTimeout(150_000);
   const name = `Test Hospital ${randomBytes(3).toString('hex')}`;
   const chosenPassword = randomBytes(12).toString('hex');
   const visitor = await openAs(browser);
@@ -124,6 +125,16 @@ test('a hospital joins, and its driver changes how urgent a patient is', async (
     }).toPass();
     await expect(hospital.getByText('Found on the way, critical: heavy bleeding')).toBeVisible();
     await expect(hospital.getByText('Chose critical for 1 of 1 assessed patient')).toBeVisible();
+  });
+
+  await test.step('the patient arrives, and the hospital sees it', async () => {
+    await admin.getByRole('link', { name: 'Live map' }).click();
+    await admin.getByRole('button', { name: '10x' }).click();
+    await expect(phone.getByText('No job right now.')).toBeVisible({ timeout: 60_000 });
+    await admin.getByRole('button', { name: '1x', exact: true }).click();
+    await hospital.reload();
+    await expect(hospital.locator('section').filter({ has: hospital.getByRole('heading', { name: 'Arrived patients' }) }).getByRole('row').nth(1)).toContainText('Accident');
+    await admin.getByRole('link', { name: 'Manage' }).click();
   });
 
   await test.step('a new password from the admin ends the old login', async () => {

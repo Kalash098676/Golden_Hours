@@ -116,7 +116,7 @@ export default function HospitalPage() {
     return <main className="page">{problem ? <p className="error" role="alert">{problem}</p> : <p className="muted" role="status">Loading…</p>}</main>;
   }
   const { name, freeBeds, totalBeds, ambulances, incoming } = live;
-  const { plan, plans, drivers, severityLog, countedDays } = account;
+  const { plan, plans, drivers, severityLog, countedDays, arrived = [] } = account; // an older server sends no arrivals
   const onDuty = ambulances.filter(({ duty }) => duty === 'ON').length;
   const newCritical = incoming.filter(({ id }) => alerts.includes(id));
   const full = plan.expired || ambulances.length >= plans[plan.key].ambulances;
@@ -238,6 +238,28 @@ export default function HospitalPage() {
           </form>
         </section>
       </div>
+
+      <section>
+        <h3>Arrived patients</h3>
+        {arrived.length === 0 ? <p className="muted">When an ambulance has brought a patient to you, it appears here.</p> : (
+          <div className="table-scroll">
+            <table className="text-table">
+              <thead><tr><th scope="col">Called</th><th scope="col">Patient</th><th scope="col">Severity</th><th scope="col">Ambulance</th><th scope="col">Call to arrival</th></tr></thead>
+              <tbody>
+                {arrived.map(({ id, type, severity, calledAt, ambulance, tripSeconds }) => (
+                  <tr key={id}>
+                    <th scope="row">{time(calledAt)}</th>
+                    <td>{TYPES[type]}</td>
+                    <td><Severity level={severity} /></td>
+                    <td>{ambulance ?? 'Not one of yours'}</td>
+                    <td>{formatDuration(tripSeconds)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
 
       <section>
         <h3>Severity log</h3>

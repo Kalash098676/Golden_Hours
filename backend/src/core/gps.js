@@ -2,10 +2,12 @@
 // knows how far along its route an ambulance is, without moving it itself.
 
 import { distanceMeters } from './geo.js';
+import { RuleError } from './errors.js';
 import { astar, secondsTo } from './routing/search.js';
 
 export const ARRIVED_M = 40; // this close to the goal counts as there
 export const LEFT_SCENE_M = 60; // this far from where the crew stopped counts as driving again
+const FAR_AWAY_M = 500; // nobody is there yet, however wrong the GPS is
 const OFF_ROUTE_M = 50; // this much farther from the route than from the nearest road
 const LOOK_AHEAD_M = 500; // a phone cannot get farther along its route between two updates
 const SAME_ROAD_M = 10; // both directions of a road, and roads that meet
@@ -76,4 +78,21 @@ export function followRoute(graph, route, position) {
 export function isAtGoal(graph, { route, position }) {
   const goal = graph.nodes.get(graph.edges.get(route.edgeIds.at(-1)).to);
   return distanceMeters(position, [goal.lat, goal.lon]) <= ARRIVED_M;
+}
+
+/**
+ * The driver says that a step of the trip is done, because GPS can be wrong
+ * near buildings. The next tick then goes on with the trip.
+ * @param {string} status  the step the driver saw, so that a second tap cannot skip the next one
+ */
+export function finishStep(graph, world, { ambulanceId, status }) {
+  const old = world.ambulances.find(({ id }) => id === ambulanceId);
+  if (!old?.emergencyId || old.status !== status) throw new RuleError('This step is already done');
+  if (old.mode !== 'GPS') throw new RuleError('The simulator drives this ambulance and does this by itself');
+  if (old.fresh && old.route) {
+    const goal = graph.nodes.get(graph.edges.get(old.route.edgeIds.at(-1)).to);
+    if (distanceMeters(old.position, [goal.lat, goal.lon]) > FAR_AWAY_M) throw new RuleError('Your phone is still more than 500 metres away');
+  }
+  const ambulance = { ...old, told: status };
+  return { world: { ...world, ambulances: world.ambulances.map((item) => (item === old ? ambulance : item)) }, events: [] };
 }

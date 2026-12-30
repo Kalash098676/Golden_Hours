@@ -38,6 +38,13 @@ export const getTrafficLevels = () => get('/traffic/levels');
 export const getCoverage = () => get('/coverage');
 export const repositionAmbulance = (id, nodeId) => request('POST', `/ambulances/${id}/reposition`, { nodeId });
 export const createEmergency = (emergency) => request('POST', '/emergencies', emergency);
+/** The ambulances that could take a call, fastest first. */
+export const getAssignmentOptions = (id) => get(`/emergencies/${id}/options`);
+export const assignAmbulance = (id, change) => request('POST', `/emergencies/${id}/assign`, change);
+/** The route of its ambulance and other ways, with their shapes. */
+export const getRouteOptions = (id) => get(`/emergencies/${id}/routes`);
+export const chooseRoute = (id, via) => request('POST', `/emergencies/${id}/route`, { via });
+export const cancelEmergency = (id, reason) => request('POST', `/emergencies/${id}/cancel`, { reason });
 /** The driver's own ambulance: its number and hospital. */
 export const getOwnAmbulance = () => get('/driver/ambulance');
 export const confirmAmbulance = () => request('POST', '/driver/confirm', {});
@@ -46,6 +53,8 @@ export const stopDriverLocation = () => request('POST', '/driver/location/stop',
 export const setDuty = (onDuty) => request('POST', '/driver/duty', { onDuty });
 /** From the driver of the ambulance. The server takes the ambulance from the login. */
 export const setCondition = (change) => request('POST', '/driver/condition', change);
+/** The driver of a phone says that the current step is done. */
+export const finishStep = (status) => request('POST', '/driver/step', { status });
 export const startFoundPatient = (patient) => request('POST', '/driver/found-patient', patient);
 export const compareRoutes = (from, to) => request('POST', '/routes/compare', { from, to });
 
@@ -92,5 +101,11 @@ export const approveRegistration = (id) => request('POST', `/registrations/${id}
 export const rejectRegistration = (id) => request('POST', `/registrations/${id}/reject`, {});
 /** Who changed what. before: the id of the oldest entry that is already shown. */
 export const getAudit = (limit, before) => get(`/audit?limit=${limit}${before ? `&before=${before}` : ''}`);
+/** For an admin: the city, the saved emergencies and the server. */
+export const getOverview = () => get('/overview');
+export const getUsers = () => get('/users');
+export const addDispatcher = () => request('POST', '/users', {});
+export const setDispatcherDisabled = (id, disabled) => request('PATCH', `/users/${id}`, { disabled });
+export const resetDispatcherPassword = (id) => request('POST', `/users/${id}/password`, {});
 export const getSignals = () => get('/signals');
 export const updateSignal = (id, timings) => request('PATCH', `/signals/${id}`, timings);

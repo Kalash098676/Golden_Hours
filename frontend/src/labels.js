@@ -49,7 +49,11 @@ export const STATUSES = {
   ON_SCENE: 'On scene',
   TO_HOSPITAL: 'To hospital',
   COMPLETED: 'Completed',
+  CANCELLED: 'Cancelled',
 };
+
+/** Why a dispatcher cancelled a call. */
+export const CANCEL_REASONS = { duplicate: 'Reported twice', false_alarm: 'False alarm', not_needed: 'No longer needed' };
 
 /** What an ambulance is doing, or why it cannot get a call. */
 export function describeAmbulance({ status, etaSeconds, atRed, duty, location, free }) {

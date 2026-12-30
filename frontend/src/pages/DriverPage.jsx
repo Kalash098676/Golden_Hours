@@ -60,6 +60,7 @@ export default function DriverPage({ onConnection }) {
   const cityMap = useRef(null);
   const [ambulance, setAmbulance] = useState(null);
   const [job, setJob] = useState(null);
+  const [takenBack, setTakenBack] = useState(false); // a dispatcher ended the last job
   const [loaded, setLoaded] = useState(false);
   const [connection, setConnection] = useState('connecting');
   const [lastUpdate, setLastUpdate] = useState(null); // set when the connection is lost
@@ -86,6 +87,13 @@ export default function DriverPage({ onConnection }) {
     const map = createCityMap(mapElement.current, { onClick: (position) => tap.current?.(position), onFollowEnd: () => setFollowing(false) });
     cityMap.current = map;
     let lastMessage = null;
+    let current = null; // the job on the page
+    function endJob(byDispatcher) {
+      if (current) map.setEmergency({ ...current, status: 'CANCELLED' }); // removes its marker
+      current = null;
+      setJob(null);
+      setTakenBack(byDispatcher);
+    }
     const socket = openSocket({
       onStatus(status) {
         onConnection(status);
@@ -97,17 +105,27 @@ export default function DriverPage({ onConnection }) {
         if (type === 'snapshot') {
           map.applySnapshot(payload);
           setAmbulance(payload.ambulances[0] ?? null);
-          setJob(payload.emergencies[0] ?? null);
+          current = payload.emergencies[0] ?? null;
+          setJob(current);
+          if (current) setTakenBack(false);
           setLoaded(true);
           if (payload.ambulances[0] && followingNow.current) map.follow(payload.ambulances[0].id);
         } else if (type === 'state') {
           map.applyState(payload);
           setAmbulance((old) => (payload.ambulances[0] ? { ...old, ...payload.ambulances[0] } : null));
+          // A dispatcher can give the job to another ambulance. The server then stops telling this driver about it.
+          if (current && payload.ambulances[0]?.emergencyId !== current.id) endJob(true);
         } else if (type === 'route.updated') {
           map.setRoute(payload.ambulanceId, payload.route);
         } else if (type === 'emergency.updated') {
           map.setEmergency(payload);
-          setJob(payload.status === 'COMPLETED' ? null : payload);
+          if (['COMPLETED', 'CANCELLED'].includes(payload.status)) {
+            endJob(payload.status === 'CANCELLED');
+            return;
+          }
+          current = payload;
+          setJob(payload);
+          setTakenBack(false);
         }
       },
     });
@@ -175,6 +193,14 @@ export default function DriverPage({ onConnection }) {
         )}
         {phoneLost && (job || location.silent) && (
           <section><LocationWarning text={text} location={location} onTrip={job !== null} /></section>
+        )}
+        {takenBack && !job && (
+          <section>
+            <div className="notice" role="alert">
+              <h3>{text.takenBackTitle}</h3>
+              <p>{text.takenBack}</p>
+            </div>
+          </section>
         )}
         {!job && languages}
         {!ambulance && !job && <section><p className="muted">{loaded ? text.outOfService : text.loading}</p></section>}

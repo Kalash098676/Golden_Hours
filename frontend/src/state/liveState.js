@@ -39,6 +39,7 @@ export function liveReducer(state, { type, payload }) {
     case 'emergency.updated': {
       const others = state.emergencies.filter(({ id }) => id !== payload.id);
       const notices = addNotice(state, payload);
+      if (payload.status === 'CANCELLED') return { ...state, notices, emergencies: others };
       if (payload.status !== 'COMPLETED') {
         return { ...state, notices, emergencies: sortByUrgency([...others, payload]) };
       }
@@ -71,7 +72,8 @@ export function liveReducer(state, { type, payload }) {
 /** Tells the user about a new step of an emergency. Other changes stay quiet. */
 function addNotice({ notices, emergencies, ambulances }, emergency) {
   const { id, status, type, severity, ambulanceId, hospitalName } = emergency;
-  if (emergencies.find((known) => known.id === id)?.status === status) return notices;
+  const known = emergencies.find((item) => item.id === id);
+  if (known?.status === status && known.ambulanceId === ambulanceId) return notices;
   const code = ambulances.find((ambulance) => ambulance.id === ambulanceId)?.code;
   const patient = `${SEVERITIES[severity]?.toLowerCase()} ${TYPES[type]?.toLowerCase()} patient`;
   const text = {
@@ -80,8 +82,9 @@ function addNotice({ notices, emergencies, ambulances }, emergency) {
     ON_SCENE: `${code} has reached the patient`,
     TO_HOSPITAL: `${code} is driving to ${hospitalName}`,
     COMPLETED: `${code} has arrived at ${hospitalName}`,
+    CANCELLED: `Cancelled: ${patient}`,
   }[status];
-  return text ? [...notices, { id: `${id}-${status}`, text }].slice(-MAX_NOTICES) : notices;
+  return text ? [...notices, { id: `${id}-${status}-${ambulanceId}`, text }].slice(-MAX_NOTICES) : notices;
 }
 
 function sortByUrgency(emergencies) {

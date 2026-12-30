@@ -12,6 +12,7 @@ import { createApp } from '../src/http/app.js';
 import { createPhones } from '../src/sim/phones.js';
 import { createSimRunner } from '../src/sim/simRunner.js';
 import { createHub, NOT_LOGGED_IN } from '../src/ws/hub.js';
+import { visibleTo } from '../src/ws/visibility.js';
 import { eventMessage, snapshotMessage, stateMessage } from '../src/ws/messages.js';
 import { squareGraph } from './helpers.js';
 
@@ -44,7 +45,7 @@ before(async () => {
     allowedOrigins: [ORIGIN],
     recordCongestion: () => {},
     pingDb: async () => {},
-    users: { findByUsername: async (username) => (username === 'sam' ? { id: 'u', username, role: 'dispatcher', passwordHash } : null) },
+    users: { findByUsername: async (username) => (username === 'sam' ? { id: 'u', username, role: 'dispatcher', passwordHash } : null), listAll: empty, insert: async (user) => user, updateDispatcher: async () => null },
     registrations: { listPending: empty, move: async () => null, findByCodeHash: async () => null },
     ambulances: { listActive: empty, create: async () => null, update: async () => ({}) },
     hospitals: { listActive: empty, create: async () => null, update: async () => ({}) },
@@ -52,12 +53,12 @@ before(async () => {
     decisions: { listRecent: empty },
     emergencies: { newId: () => ID, listRecent: empty, findById: async () => null },
     races: { listRecent: empty, findById: async () => null },
-    analytics: { tripSummary: async () => ({}), raceSummary: async () => ({}), latestModel: async () => ({}) },
+    analytics: { tripSummary: async () => ({}), emergencyCounts: async () => ({}), raceSummary: async () => ({}), latestModel: async () => ({}) },
   });
   server = createServer(app);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   hub = createHub({
-    server, allowedOrigins: [ORIGIN], verifyToken: tokens.verify, authTimeoutMs: 100,
+    server, allowedOrigins: [ORIGIN], verifyToken: tokens.verify, authTimeoutMs: 1000,
     getSnapshot: () => snapshotMessage(graph, runner.getWorld(), runner.getSettings()),
     getRaceMessages: () => [{ type: 'race.state', payload: {} }],
   });
@@ -90,6 +91,8 @@ const ROUTES = [
   ['POST', `/registrations/${ID}/reject`, ['admin']],
   ['GET', '/signals', STAFF], ['PATCH', '/signals/J1', ['admin']], ['GET', '/signal-decisions', STAFF],
   ['GET', '/emergencies', STAFF], ['POST', '/emergencies', STAFF], ['GET', `/emergencies/${ID}`, STAFF],
+  ['GET', `/emergencies/${ID}/options`, STAFF], ['POST', `/emergencies/${ID}/assign`, STAFF], ['POST', `/emergencies/${ID}/cancel`, STAFF],
+  ['GET', `/emergencies/${ID}/routes`, STAFF], ['POST', `/emergencies/${ID}/route`, STAFF], ['POST', '/driver/step', ['driver']],
   ['POST', '/routes/compare', STAFF], ['PATCH', '/simulation', ['admin']],
   ['GET', '/traffic/levels', STAFF], ['GET', '/traffic/congestion', STAFF],
   ['POST', '/traffic/congestion', ['admin']], ['DELETE', '/traffic/congestion/x', ['admin']],
@@ -101,7 +104,8 @@ const ROUTES = [
   ['GET', '/hospital', ['hospital']], ['GET', '/hospital/account', ['hospital']], ['POST', '/hospital/plan', ['hospital']],
   ['POST', '/hospital/ambulances', ['hospital']], ['POST', '/hospital/drivers', ['hospital']],
   ['PATCH', `/hospital/drivers/${ID}`, ['hospital']], ['POST', `/hospital/drivers/${ID}/password`, ['hospital']],
-  ['GET', '/audit', ['admin']],
+  ['GET', '/audit', ['admin']], ['GET', '/overview', ['admin']],
+  ['GET', '/users', ['admin']], ['POST', '/users', ['admin']], ['PATCH', `/users/${ID}`, ['admin']], ['POST', `/users/${ID}/password`, ['admin']],
   ['GET', '/analytics/summary', STAFF], ['GET', '/analytics/model', STAFF],
 ];
 
@@ -162,18 +166,25 @@ test('sockets are closed without a valid login', async () => {
   assert.equal(await connect(auth(tokenFor('admin')), 'http://evil.example').closed, 1006); // wrong website
 });
 
+const types = (client) => new Set(client.messages.map((message) => message.type));
+/** A busy computer may need longer than usual, so this waits for the event itself. */
+async function until(isDone) {
+  for (let i = 0; i < 200 && !isDone(); i++) await pause(20);
+  assert.ok(isDone(), 'it did not happen within 4 seconds');
+}
+
 test('a driver receives only their own ambulance, route and job', async () => {
   const staff = connect(auth(tokenFor('dispatcher')));
   const driver = connect(auth(tokenFor('driver', 'amb1')));
   const other = connect(auth(tokenFor('driver', 'amb2')));
   const hospital = connect(auth(tokens.sign({ id: 'h', username: 'h', role: 'hospital', hospitalId: 'h1' })));
-  await pause(80);
+  await until(() => [staff, driver, other].every((client) => types(client).has('snapshot')) && types(hospital).has('auth.ok'));
   runner.createEmergency({ id: 'job1', type: 'other', severity: 1, nodeId: 'a' }); // amb1 is already there
   for (let i = 0; i < 8; i++) runner.step(100);
   for (const { socket } of [driver, hospital]) socket.send(JSON.stringify({ type: 'race.subscribe', payload: { raceId: 'x' } }));
-  await pause(80);
+  await until(() => types(staff).has('hospital.updated') && types(driver).has('error') && types(hospital).has('error'));
+  await pause(80); // time for anything that should not arrive
 
-  const types = (client) => new Set(client.messages.map((message) => message.type));
   assert.ok(types(staff).has('hospital.updated'));
   assert.deepEqual(types(driver), new Set(['auth.ok', 'snapshot', 'emergency.updated', 'route.updated', 'state', 'error']));
   assert.ok(!types(other).has('emergency.updated'));
@@ -183,12 +194,13 @@ test('a driver receives only their own ambulance, route and job', async () => {
   assert.ok(driverText.includes('job1') && driverText.includes('amb1'));
   assert.ok(!driverText.includes('amb2') && !driverText.includes('AMB-2'));
   assert.ok(!JSON.stringify(other.messages).includes('job1'));
+
   for (const { socket } of [staff, driver, other, hospital]) socket.close();
 });
 
 test('ending a session closes the open connection of that user only', async () => {
   const [driver, other] = [connect(auth(tokenFor('driver', 'amb1'))), connect(auth(tokenFor('dispatcher')))];
-  await pause(80);
+  await until(() => [driver, other].every((client) => types(client).has('snapshot')));
   hub.endSession('driver');
   assert.equal(await driver.closed, NOT_LOGGED_IN);
   assert.equal(other.socket.readyState, WebSocket.OPEN);
@@ -198,7 +210,7 @@ test('ending a session closes the open connection of that user only', async () =
 test('a phone needs only its link, and drivers never see it', async () => {
   const staff = connect(auth(tokenFor('dispatcher')));
   const driver = connect(auth(tokenFor('driver', 'amb1')));
-  await pause(80);
+  await until(() => [staff, driver].every((client) => types(client).has('snapshot')));
   const { code } = await (await request('POST', '/phones', tokenFor('dispatcher'))).json();
   const send = (body) => request('POST', '/phone/position', null, body).then(({ status }) => status);
   assert.equal(await send({ code, position: [0.0005, 0.0005] }), 204);
@@ -228,4 +240,20 @@ test('only the allowed website may call the API from another address', async () 
   assert.equal(allowed.headers.get('access-control-allow-origin'), ORIGIN);
   assert.match(allowed.headers.get('access-control-allow-headers'), /Authorization/);
   assert.equal((await ask('https://evil.example')).headers.get('access-control-allow-origin'), null);
+});
+
+test('a driver is warned only about a jam that is still ahead', () => {
+  const world = createWorld(graph, { ambulances: [{ id: 'amb1', code: 'AMB-1', nodeId: 'a' }] });
+  world.ambulances[0].route = { edgeIds: ['ab', 'bc'], edgeIndex: 1, offset: 0 };
+  const warning = (edgeIds) => stateMessage(graph, { ...world, congestion: [{ edgeIds, multiplier: 2 }] }, {}).payload.ambulances[0].jamAhead;
+  assert.deepEqual([['bc'], ['ab'], ['cd']].map(warning), [true, false, false]);
+});
+
+test('a driver does not learn who had the job before, or who decided', () => {
+  const job = { id: 'job1', ambulanceId: 'amb2', status: 'CANCELLED', reassigned: [{ from: 'amb1', to: 'amb2', by: 'sam' }], cancelled: { reason: 'duplicate', by: 'sam' } };
+  const user = { role: 'driver', ambulanceId: 'amb2' };
+  const expected = { id: 'job1', ambulanceId: 'amb2', status: 'CANCELLED' };
+  assert.deepEqual(visibleTo(user, { type: 'emergency.updated', payload: job }).payload, expected);
+  assert.deepEqual(visibleTo(user, { type: 'snapshot', payload: { ambulances: [], emergencies: [job] } }).payload.emergencies, [expected]);
+  assert.equal(visibleTo({ ...user, ambulanceId: 'amb1' }, { type: 'emergency.updated', payload: job }), null);
 });

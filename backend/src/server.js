@@ -150,6 +150,7 @@ async function main() {
     decisions,
     recordCongestion: congestionRecorder.record,
     runner,
+    countClients: () => hub?.count() ?? 0,
     allowedOrigins: config.allowedOrigins,
     pingDb: () => db.command({ ping: 1 }, { timeoutMS: 2000 }),
   });

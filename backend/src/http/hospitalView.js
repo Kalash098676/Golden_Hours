@@ -68,6 +68,14 @@ export function countAssessments(emergencies, usernames, since) {
   return counts;
 }
 
+/** Patients who have arrived. Null: the ambulance is not one of its own. */
+export function arrivedView(emergencies, ambulances) {
+  const codes = new Map(ambulances.map(({ id, code }) => [id, code]));
+  return emergencies.map(({ id, type, severity, ambulanceId, times, createdAt }) => ({
+    id, type, severity, calledAt: createdAt, ambulance: codes.get(ambulanceId) ?? null, tripSeconds: times.atHospital - times.created,
+  }));
+}
+
 const LOG_LINES = 20;
 
 /** Newest first. Who drives for another hospital is not shown. */

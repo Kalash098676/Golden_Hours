@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import CorridorPanel from '../components/CorridorPanel.jsx';
 import CoveragePanel from '../components/CoveragePanel.jsx';
 import EmergencyList from '../components/EmergencyList.jsx';
@@ -92,6 +92,14 @@ export default function DemoPage() {
     };
   }, []);
 
+  const showRoutes = useCallback((options) => cityMap.current?.setRouteOptions(options), []);
+  const calls = useMemo(() => ({
+    getOptions: (id) => sim.current.send('assignmentOptions', { id }),
+    assign: (id, change) => sim.current.send('assignAmbulance', { id, ...change }),
+    getRoutes: (id) => sim.current.send('routeOptions', { id }),
+    chooseRoute: (id, via) => sim.current.send('chooseRoute', { id, via }),
+    cancel: (id, reason) => sim.current.send('cancelEmergency', { id, reason }),
+  }), []);
   const loadCoverage = useCallback(() => sim.current.send('coverage'), []);
   const coverage = useCoverage({ live, cityMap, load: loadCoverage, active: exploring && status === 'ready', setError });
   const send = (command, payload) => attempt(() => sim.current.send(command, payload));
@@ -278,6 +286,8 @@ export default function DemoPage() {
                     content: (
                       <>
                         <EmergencyList
+                          calls={calls}
+                          onRoutes={showRoutes}
                           emergencies={live.emergencies}
                           finished={live.finished}
                           ambulances={live.ambulances}
@@ -297,7 +307,7 @@ export default function DemoPage() {
                     key: 'signals',
                     label: 'Signals',
                     count: live.decisions.length,
-                    content: <CorridorPanel canAdmin sim={live.sim} decisions={live.decisions} disabled={disabled} onChange={change} />,
+                    content: <CorridorPanel ambulances={live.ambulances} junctions={junctions} canAdmin sim={live.sim} decisions={live.decisions} disabled={disabled} onChange={change} />,
                   },
                   {
                     key: 'traffic',

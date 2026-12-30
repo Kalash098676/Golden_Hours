@@ -110,6 +110,16 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .map-form h2 { font-size: 1rem; }
 .map-form label { display: grid; gap: 4px; color: var(--muted); font-size: 0.8125rem; }
 
+.call-actions { display: grid; gap: 6px; padding-top: 4px; }
+.cards .options { list-style: none; display: grid; gap: 4px; }
+.cards .options li { display: grid; grid-template-columns: 64px 1fr auto; align-items: center; min-height: 34px; padding: 0; border: 0; }
+.cards .options li.muted { display: block; }
+.cards .routes li { grid-template-columns: 20px 1fr auto; gap: 8px; }
+.cards .routes li span .muted { display: block; }
+
+.signal-kinds { margin-top: 12px; font-size: 0.875rem; }
+.signal-kinds dt { font-weight: 600; }
+.signal-kinds dd { margin: 0 0 8px; color: var(--muted); }
 .cards { list-style: none; display: grid; gap: 8px; }
 .cards li { display: grid; gap: 3px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; font-size: 0.875rem; }
 .card-title { display: flex; justify-content: space-between; gap: 8px; }
@@ -292,7 +302,8 @@ th:first-child { text-align: left; }
 .tabs :focus-visible { outline-offset: -3px; }
 .count { min-width: 20px; padding: 1px 6px; border-radius: 10px; background: var(--raised); color: var(--text); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
 .page [role='tabpanel'] { padding-top: 20px; }
-.page [role='tabpanel'] h3 { display: none; }
+.page [role='tabpanel'] h3 { margin-top: 24px; }
+.page [role='tabpanel'] .rows + .primary, .page [role='tabpanel'] div + .primary { margin-top: 20px; }
 
 /* City time and speed */
 .sim-bar { display: flex; align-items: end; justify-content: space-between; gap: 12px; }

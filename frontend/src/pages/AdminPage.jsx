@@ -3,11 +3,13 @@ import {
   addAmbulance, addHospital, approveRegistration, getAmbulances, getHospitals, getNetwork, getRegistrations, getSignals,
   moveAmbulance, rejectRegistration, removeAmbulance, removeHospital, resetHospitalPassword, updateHospital, updateSignal,
 } from '../api/rest.js';
+import AdminOverview from '../components/AdminOverview.jsx';
 import AuditLog from '../components/AuditLog.jsx';
 import { NumberField, PlaceField, SpecialtyFields } from '../components/HospitalFields.jsx';
 import NewPassword from '../components/NewPassword.jsx';
 import RemoveButton from '../components/RemoveButton.jsx';
 import Tabs from '../components/Tabs.jsx';
+import UserList from '../components/UserList.jsx';
 import { useAttempt } from '../hooks/useAttempt.js';
 
 export default function AdminPage({ onRequests }) {
@@ -177,10 +179,12 @@ export default function AdminPage({ onRequests }) {
         label="What to manage"
         first={requests.length > 0 ? 'requests' : undefined}
         tabs={[
+          { key: 'overview', label: 'Overview', content: <AdminOverview /> },
           { key: 'ambulances', label: 'Ambulances', count: ambulances.length, content: ambulanceForms },
           { key: 'hospitals', label: 'Hospitals', count: hospitals.length, content: hospitalForms },
           { key: 'requests', label: 'Requests', count: requests.length, content: requestList },
           { key: 'signals', label: 'Signals', count: signals.length, content: signalForms },
+          { key: 'users', label: 'Users', content: <UserList /> },
           { key: 'activity', label: 'Activity', content: <AuditLog /> },
         ]}
       />

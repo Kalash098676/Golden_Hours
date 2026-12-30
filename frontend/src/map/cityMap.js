@@ -348,6 +348,16 @@ export function createCityMap(container, { onClick, onFollowEnd = () => {}, zoom
     },
 
     /** Draws the compare tool's points and, when known, its route. */
+    /** The routes a dispatcher compares. The current one is drawn already, so it only gets its number. */
+    setRouteOptions(options) {
+      compareLayer.clearLayers();
+      options.forEach(({ path, current }, i) => {
+        if (!current) L.polyline(path, { className: 'compare-line', interactive: false }).addTo(compareLayer);
+        const middle = path[Math.floor(path.length / 2)];
+        L.marker(middle, { icon: labelIcon('pin-marker', String(i + 1), [28, 28]), alt: `Route ${i + 1}`, interactive: false, keyboard: false }).addTo(compareLayer);
+      });
+    },
+
     setComparison(points, path = null) {
       compareLayer.clearLayers();
       if (path) L.polyline(path, { className: 'compare-line', interactive: false }).addTo(compareLayer);

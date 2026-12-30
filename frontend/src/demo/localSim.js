@@ -2,15 +2,17 @@
 // the server's messages, so the map and the lists do not know the difference.
 // It has no timer of its own: whoever owns it calls step().
 
+import { assignmentOptions, cancelEmergency, reassign } from '../../../backend/src/core/assignment.js';
 import { SPECIALTY_FOR_TYPE } from '../../../backend/src/core/dispatch.js';
 import { createWorld, repositionAmbulance } from '../../../backend/src/core/engine.js';
 import { createPlanner } from '../../../backend/src/core/redeploy.js';
+import { chooseRoute } from '../../../backend/src/core/routing/alternatives.js';
 import { createGraph } from '../../../backend/src/core/routing/graph.js';
 import { buildSeedData } from '../../../backend/src/core/seedData.js';
 import { cityFromSeed, compareStory, FIRST, withSpots } from '../../../backend/src/core/story.js';
 import { predictionsByEdge } from '../../../backend/src/core/traffic/travelTimes.js';
 import { createCoverage } from '../../../backend/src/http/coverageView.js';
-import { networkView, streetsView, trafficLevels } from '../../../backend/src/http/cityView.js';
+import { networkView, routeOptionsView, streetsView, trafficLevels } from '../../../backend/src/http/cityView.js';
 import { roadShapes } from '../../../backend/src/http/roadShapes.js';
 import { requireNodeNear } from '../../../backend/src/http/validate.js';
 import { createSimRunner } from '../../../backend/src/sim/simRunner.js';
@@ -88,6 +90,11 @@ export function createLocalSim({ graphData, predictions, hospitals, story, deman
     trafficLevels: () => trafficLevels(graph, roads, (player ?? runner).getWorld()),
     coverage: () => coverage((player ?? runner).getWorld()),
     repositionAmbulance: ({ id, nodeId }) => runner.change((world) => repositionAmbulance(graph, world, id, nodeId)),
+    assignmentOptions: ({ id }) => assignmentOptions(graph, runner.getWorld(), id),
+    assignAmbulance: ({ id, from, to }) => runner.change((world) => reassign(graph, world, { emergencyId: id, from, to, by: 'visitor' })),
+    routeOptions: ({ id }) => routeOptionsView(graph, runner.getWorld(), id),
+    chooseRoute: ({ id, via }) => runner.change((world) => chooseRoute(graph, world, { emergencyId: id, via, by: 'visitor' })),
+    cancelEmergency: ({ id, reason }) => runner.change((world) => cancelEmergency(graph, world, { emergencyId: id, reason, by: 'visitor' })),
     removeCongestion: ({ id }) => runner.removeCongestion(id),
     checkPlace: ({ position }) => { requireNodeNear(graph, position, 'position'); },
     createEmergency({ type, severity, position }) {

@@ -3,6 +3,7 @@
 import { canDispatch, isLost } from '../core/duty.js';
 import { secondsRemaining } from '../core/movement.js';
 import { pathGeometry } from '../core/routing/graph.js';
+import { junctionsAhead } from '../core/signals/corridor.js';
 import { priorityFor } from '../core/signals/policy.js';
 import { secondsOfDay, travelTimesNow } from '../core/traffic/travelTimes.js';
 
@@ -16,6 +17,22 @@ function signalHelp(world, ambulance) {
   if (world.signals.some(({ corridorFor }) => corridorFor === id)) signalNow = 'HELPS';
   else if (world.signals.some(({ conflictKey }) => conflictKey?.endsWith(`>${id}`))) signalNow = 'OTHER_FIRST';
   return { priority: priorityFor(emergency.severity, world.corridor) ?? 'OFF', signalNow };
+}
+
+/** Is a reported traffic jam on the part of the route that still lies ahead? */
+function jamAhead({ congestion }, { route }) {
+  if (!route || congestion.length === 0) return false;
+  const jammed = new Set(congestion.flatMap(({ edgeIds }) => edgeIds));
+  return route.edgeIds.slice(route.edgeIndex).some((id) => jammed.has(id));
+}
+
+const SIGNAL_NEAR_SECONDS = 60;
+
+/** [junction id, seconds] of the next signal on a trip with a patient, or null. */
+function nextSignal(graph, ambulance, cost) {
+  if (!ambulance.route || !ambulance.emergencyId || isLost(ambulance)) return null;
+  const [next] = junctionsAhead(graph, ambulance.route, SIGNAL_NEAR_SECONDS, cost);
+  return next ? [next.junctionId, Math.ceil(next.etaSeconds)] : null;
 }
 
 const round = (value, digits) => Number(value.toFixed(digits));
@@ -37,6 +54,8 @@ export function stateMessage(graph, world, settings) {
         position: ambulance.position.map((value) => round(value, 6)), // about 10 cm
         speedKmh: ambulance.speedKmh,
         atRed: ambulance.atRed,
+        jamAhead: jamAhead(world, ambulance),
+        nextSignal: nextSignal(graph, ambulance, cost),
         ...signalHelp(world, ambulance),
         duty: ambulance.duty,
         location: isLost(ambulance) ? 'LOST' : ambulance.mode, // DEMO, GPS, LOST or null

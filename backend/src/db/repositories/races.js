@@ -54,6 +54,16 @@ export function createAnalyticsRepository(db) {
       return { ...totals, perHospital: result.perHospital };
     },
 
+    /** How many emergencies ended in which way. */
+    async emergencyCounts() {
+      const groups = await db.collection('emergencies').aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]).toArray();
+      const of = (status) => groups.find(({ _id }) => _id === status)?.count ?? 0;
+      return {
+        total: groups.reduce((sum, { count }) => sum + count, 0),
+        completed: of('COMPLETED'), cancelled: of('CANCELLED'), interrupted: of('INTERRUPTED'),
+      };
+    },
+
     async raceSummary() {
       const [result] = await db.collection('races').aggregate([
         { $group: { _id: null, races: { $sum: 1 }, averageSavedSeconds: { $avg: '$savedSeconds' } } },

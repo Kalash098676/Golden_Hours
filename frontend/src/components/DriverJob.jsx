@@ -1,5 +1,6 @@
-import { setCondition } from '../api/rest.js';
+import { finishStep, setCondition } from '../api/rest.js';
 import { formatDuration } from '../labels.js';
+import { useAttempt } from '../hooks/useAttempt.js';
 import ConditionButtons from './ConditionButtons.jsx';
 import TripSteps from './TripSteps.jsx';
 
@@ -10,6 +11,7 @@ import TripSteps from './TripSteps.jsx';
 export default function DriverJob({ text, job, ambulance, stale }) {
   const withPatient = job.status === 'ON_SCENE' || job.status === 'TO_HOSPITAL';
   const confirmed = job.severityLog.length > 0;
+  const { error, attempt } = useAttempt();
   return (
     <>
       <ul className="cards">
@@ -24,6 +26,7 @@ export default function DriverJob({ text, job, ambulance, stale }) {
           {!stale && ambulance?.etaSeconds != null && (
             <span>{ambulance.atRed ? text.waitingAtRed : text.arriving(formatDuration(ambulance.etaSeconds), ambulance.speedKmh)}</span>
           )}
+          {!stale && ambulance?.jamAhead && <strong role="status">{text.jamAhead}</strong>}
         </li>
       </ul>
       {!stale && ambulance?.priority && (
@@ -32,6 +35,13 @@ export default function DriverJob({ text, job, ambulance, stale }) {
           <p>{text.priorities[ambulance.priority][1]}</p>
           <p role="status">{text.signalNow[ambulance.signalNow]}</p>
         </div>
+      )}
+      {!stale && (ambulance?.location === 'GPS' || ambulance?.location === 'LOST') && (
+        <>
+          <button type="button" className="primary found-button" onClick={() => attempt(() => finishStep(job.status))}>{text.finishStep[job.status]}</button>
+          <p className="muted">{text.finishStepInfo}</p>
+          {error && <p className="error" role="alert">{text.notSaved} <span lang="en">{error}</span></p>}
+        </>
       )}
       {withPatient && (
         <>

@@ -51,7 +51,15 @@ const emergencies = {
   listRecent: async () => [...trips.values()].reverse(),
   findById: async (id) => trips.get(id) ?? null,
   listAssessed: async ({ hospitalId, ambulanceIds }) => assessed((trip) => trip.hospitalId === hospitalId || ambulanceIds.includes(trip.ambulanceId)),
+  listArrived: async ({ hospitalId, limit }) => [...trips.values()].reverse().filter((trip) => trip.hospitalId === hospitalId && trip.status === 'COMPLETED').slice(0, limit).map((trip) => ({ ...trip, createdAt: new Date() })),
   listLogsBy: async ({ usernames }) => assessed(({ severityLog }) => severityLog.some(({ by }) => usernames.includes(by))),
+};
+
+// Like db/repositories/races.js
+const count = (status) => [...trips.values()].filter((trip) => trip.status === status).length;
+const analytics = {
+  emergencyCounts: async () => ({ total: trips.size, completed: count('COMPLETED'), cancelled: count('CANCELLED'), interrupted: 0 }),
+  tripSummary: async () => ({ trips: count('COMPLETED'), averageResponseSeconds: null, averageTotalSeconds: null, perHospital: [] }),
 };
 
 let hub;
@@ -110,7 +118,8 @@ const server = createServer(createApp({
   races: { listRecent: none },
   signals: { list: async () => seed.signals },
   decisions: { listRecent: none },
-  analytics: {},
+  analytics,
+  countClients: () => hub?.count() ?? 0,
 }));
 server.listen(Number(PORT), '127.0.0.1', () => {
   hub = createHub({ server, allowedOrigins, verifyToken: sessions.verify, getSnapshot, getRaceMessages });

@@ -50,9 +50,18 @@ test('congestion is replaced as a whole', () => {
 test('each new step gives one notice, and notices can expire', () => {
   const call = { ...emergency('n1', 1, 'TO_PATIENT'), type: 'cardiac', ambulanceId: 'a' };
   let state = update(start, call);
-  assert.deepEqual(state.notices, [{ id: 'n1-TO_PATIENT', text: 'AMB-1 is on the way to a critical cardiac patient' }]);
+  assert.deepEqual(state.notices, [{ id: 'n1-TO_PATIENT-a', text: 'AMB-1 is on the way to a critical cardiac patient' }]);
   state = update(state, call); // the same status again
   assert.equal(state.notices.length, 1);
-  state = liveReducer(state, { type: 'notice.expired', payload: 'n1-TO_PATIENT' });
+  state = liveReducer(state, { type: 'notice.expired', payload: 'n1-TO_PATIENT-a' });
   assert.deepEqual(state.notices, []);
+});
+
+test('a call that goes to another ambulance gives a notice, and a cancelled one leaves the lists', () => {
+  const call = { ...emergency('n1', 1, 'TO_PATIENT'), type: 'cardiac', ambulanceId: 'a' };
+  let state = update(update(start, call), { ...call, ambulanceId: 'b' });
+  assert.equal(state.notices.length, 2);
+  state = update(state, { ...call, status: 'CANCELLED' });
+  assert.equal(state.notices.at(-1).text, 'Cancelled: critical cardiac patient');
+  assert.ok(!state.emergencies.some(({ id }) => id === 'n1') && !state.finished.some(({ id }) => id === 'n1'));
 });
