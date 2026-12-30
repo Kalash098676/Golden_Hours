@@ -1,6 +1,7 @@
+import About from '../components/home/About.jsx';
 import { NEXT_PAGES } from '../components/home/content.js';
 import HeroMap from '../components/home/HeroMap.jsx';
-import HomeFrame, { linkToHow } from '../components/home/HomeFrame.jsx';
+import HomeFrame, { linkToPart } from '../components/home/HomeFrame.jsx';
 import Icon from '../components/home/Icon.jsx';
 import Journey from '../components/home/Journey.jsx';
 import Severity from '../components/home/Severity.jsx';
@@ -8,7 +9,7 @@ import placement from '../data/placement.json';
 
 const saved = (name) => Math.round(placement.savedComparedWithCurrent[name].total.meanSaved);
 
-/** @param {string} [section]  "how" for the address #/home/how */
+/** @param {string} [section]  part to show first, such as "about" for #/home/about */
 export default function HomePage({ user, section }) {
   return (
     <HomeFrame user={user} section={section} area="home">
@@ -19,7 +20,7 @@ export default function HomePage({ user, section }) {
           <p className="hero-lead">GoldenHour simulates ambulances on real Bengaluru roads: better waiting spots saved {saved('placementOnly')} seconds per trip, green lights {saved('corridorOnly')}, and both together {saved('both')}.</p>
           <p className="hero-actions">
             <a className="cta" href="#/demo">Start the simulation</a>
-            <a className="cta cta-glass" {...linkToHow('home')}>See how it works</a>
+            <a className="cta cta-glass" {...linkToPart('home', 'how')}>See how it works</a>
           </p>
         </div>
       </section>
@@ -49,6 +50,8 @@ export default function HomePage({ user, section }) {
         <h2>Move the ambulances yourself</h2>
         <a className="cta cta-light" href="#/demo">Open the live simulation</a>
       </section>
+
+      <About />
     </HomeFrame>
   );
 }

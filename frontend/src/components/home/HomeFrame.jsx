@@ -7,8 +7,8 @@ import '../../styles/home.css';
 const glide = () => ({ behavior: wantsLessMotion() ? 'auto' : 'smooth' });
 const scrollTo = (id) => document.getElementById(id)?.scrollIntoView(glide());
 
-/** The only link that scrolls inside a page. A second click does not change the address, so it scrolls itself. */
-export const linkToHow = (area) => ({ href: '#/home/how', onClick: () => { if (area === 'home') scrollTo('how'); } });
+/** A link to a part of the home page. A second click does not change the address, so it scrolls itself. */
+export const linkToPart = (area, id) => ({ href: `#/home/${id}`, onClick: () => { if (area === 'home') scrollTo(id); } });
 
 /**
  * The menu and the end of the public pages.
@@ -33,7 +33,7 @@ export default function HomeFrame({ user, area, section, children }) {
   const [homeLink, ...pageLinks] = Object.entries(PUBLIC_PAGES).map(([key, { name }]) => (
     <a key={key} href={`#/${key}`} aria-current={key === area ? 'page' : undefined} onClick={() => { if (key === area) window.scrollTo({ top: 0, ...glide() }); }}>{name}</a>
   ));
-  const links = <>{homeLink}<a {...linkToHow(area)}>How it works</a>{pageLinks}</>;
+  const links = <>{homeLink}<a {...linkToPart(area, 'how')}>How it works</a>{pageLinks}<a {...linkToPart(area, 'about')}>About</a></>;
   const account = <a href={user ? '#/' : '#/login'}>{user ? 'Open the simulator' : 'Log in'}</a>;
 
   return (

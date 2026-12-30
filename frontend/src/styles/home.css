@@ -604,7 +604,9 @@
 .hospital-view img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 14px; }
 .hospital-view figcaption { margin-top: 10px; }
 
-#faq h2, #details h2 { margin-bottom: 20px; }
+#faq > h3, #details > h3 { margin-bottom: 16px; font-size: 1.375rem; }
+#details { margin-top: 40px; }
+.about [id] { scroll-margin-top: 88px; }
 #details details li p, #details details > p { color: var(--muted); }
 
 @media (max-width: 1080px) {
@@ -614,7 +616,7 @@
   .page-head { gap: 10px; padding-top: 36px; }
   .page-head p { font-size: 1.0625rem; }
   .page-head + .band { padding-top: 28px; }
-  #how, #severity, #more, #faq, #details { padding-block: 40px; }
+  #how, #severity, #more, #about { padding-block: 40px; }
   #how .band-head, #severity .band-head { margin-bottom: 20px; }
   /* The line on the left, all steps on the right */
   .journey-step, .journey-step:nth-child(even) { grid-template-columns: 56px minmax(0, 1fr); }

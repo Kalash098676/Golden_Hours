@@ -22,6 +22,7 @@ export default function Journey() {
 
     function draw() {
       frame = 0;
+      if (total === 0) return; // a link to a lower part scrolls before the line is measured
       const height = still ? Infinity : window.innerHeight * EYE_LEVEL - root.getBoundingClientRect().top;
       const length = lengthAtHeight(total, (at) => done.getPointAtLength(at), height);
       done.style.strokeDashoffset = total - length;

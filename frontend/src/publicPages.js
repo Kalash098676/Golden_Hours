@@ -6,17 +6,24 @@ export const PUBLIC_PAGES = {
   results: { name: 'Results', title: 'Results' },
   guide: { name: 'Video guide', title: 'Video guide' },
   hospitals: { name: 'For Hospitals', title: 'For hospitals' },
-  about: { name: 'About', title: 'About' },
 };
 
-// Before, the home page and the about page were long and had these parts.
+// Before, parts of the home page were elsewhere, and "About" was a page of its own.
 export const MOVED = {
   'home/problem': 'solution',
   'home/solution': 'solution',
   'home/corridor': 'solution',
   'home/action': 'results',
   'home/results': 'results',
-  'home/faq': 'about/faq',
+  about: 'home/about',
+  'about/faq': 'home/faq',
+  'about/details': 'home/details',
+  'about/differs': 'home/differs',
+  'about/pilot': 'home/pilot',
+  'about/features': 'home/features',
+  'about/technology': 'home/technology',
+  'about/uses': 'home/uses',
+  'about/future': 'home/future',
   'about/how': 'home/how',
   'about/join': 'hospitals',
 };

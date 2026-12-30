@@ -1,23 +1,25 @@
-import { COMPARISON, FAQ, FEATURES, FUTURE, PILOT, TECHNOLOGY, USES } from '../components/home/content.js';
-import HomeFrame, { PageHead } from '../components/home/HomeFrame.jsx';
-import Icon from '../components/home/Icon.jsx';
-import Scene from '../components/home/Scenes.jsx';
+import { COMPARISON, FAQ, FEATURES, FUTURE, PILOT, TECHNOLOGY, USES } from './content.js';
+import Icon from './Icon.jsx';
+import Scene from './Scenes.jsx';
 
-/** Questions first, and the details for those who open them. */
-export default function AboutPage({ user, section }) {
+/** The last part of the home page: questions first, and the details for those who open them. */
+export default function About() {
   return (
-    <HomeFrame user={user} section={section} area="about">
-      <PageHead title="About GoldenHour">A computer simulation of ambulances in Indiranagar, Bengaluru. It does not control real traffic signals or send real ambulances.</PageHead>
+    <section className="band band-white about" id="about">
+      <header className="band-head">
+        <h2>About GoldenHour</h2>
+        <p>A computer simulation of ambulances in Indiranagar, Bengaluru. It does not control real traffic signals or send real ambulances.</p>
+      </header>
 
-      <section className="band band-light" id="faq">
-        <h2>Questions people ask</h2>
+      <div id="faq">
+        <h3>Questions people ask</h3>
         <div className="faq">
           {FAQ.map(([question, answer], i) => <details key={question} name="faq" open={i === 0}><summary>{question}</summary><p>{answer}</p></details>)}
         </div>
-      </section>
+      </div>
 
-      <section className="band band-white" id="details">
-        <h2>More details</h2>
+      <div id="details">
+        <h3>More details</h3>
         <div className="faq">
           <details id="differs">
             <summary>How this differs from Bengaluru’s existing system</summary>
@@ -77,7 +79,7 @@ export default function AboutPage({ user, section }) {
             </ul>
           </details>
         </div>
-      </section>
-    </HomeFrame>
+      </div>
+    </section>
   );
 }

@@ -26,8 +26,9 @@ test('the preview picture has the size that the page promises', () => {
   assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630]);
 });
 
-const PAGE_FILES = { home: 'HomePage', solution: 'SolutionPage', results: 'ResultsPage', guide: 'GuidePage', hospitals: 'HospitalsPage', about: 'AboutPage' };
-const pageSource = (key) => read(`src/pages/${PAGE_FILES[key]}.jsx`).toString();
+const PAGE_FILES = { home: 'HomePage', solution: 'SolutionPage', results: 'ResultsPage', guide: 'GuidePage', hospitals: 'HospitalsPage' };
+const about = read('src/components/home/About.jsx').toString();
+const pageSource = (key) => read(`src/pages/${PAGE_FILES[key]}.jsx`).toString() + (key === 'home' ? about : '');
 
 test('every picture exists', () => {
   for (const [name] of FEATURES) assert.ok(read(`public/features/${name}.webp`).length > 0, name);
@@ -70,9 +71,9 @@ test('an old address is replaced, and every other address stays', (t) => {
   t.after(() => { delete globalThis.window; });
   const open = (hash) => { window.location.hash = hash; return readPath(); };
   assert.equal(open('#/home/results'), 'results');
-  assert.equal(open('#/home/faq'), 'about/faq');
-  assert.deepEqual(replaced, ['#/results', '#/about/faq']);
-  for (const path of ['', 'home', 'home/how', 'about', 'register/abc', 'constructor']) assert.equal(open(`#/${path}`), path);
+  assert.equal(open('#/about/faq'), 'home/faq');
+  assert.deepEqual(replaced, ['#/results', '#/home/faq']);
+  for (const path of ['', 'home', 'home/how', 'home/about', 'register/abc', 'constructor']) assert.equal(open(`#/${path}`), path);
   assert.equal(replaced.length, 2);
 });
 
@@ -80,12 +81,13 @@ test('an unknown address is not found, and never shows the login', () => {
   const app = read('src/App.jsx').toString();
   assert.deepEqual([...app.matchAll(/\{ path: '(\w+)'/g)].map(([, path]) => path), APP_PATHS);
   assert.ok(app.indexOf('<NotFoundPage') < app.indexOf('<LoginPage'));
-  for (const path of ['', 'login', 'demo', 'home/how', 'about/faq', 'register', 'register/abc', 'phone/abc', ...APP_PATHS]) assert.equal(isKnown(path), true, path);
+  for (const path of ['', 'login', 'demo', 'home/how', 'home/about', 'register', 'register/abc', 'phone/abc', ...APP_PATHS]) assert.equal(isKnown(path), true, path);
   for (const path of ['nothing', 'demo/x', 'live/x', 'phone', 'phone/', 'constructor', 'Home', '/']) assert.equal(isKnown(path), false, path);
 });
 
-test('home has at most five sections, and its zigzag has the eight steps with one branch', () => {
-  assert.equal(pageSource('home').match(/<section/g).length, 5);
+test('home has six sections with About as the last one, and its zigzag has the eight steps with one branch', () => {
+  assert.equal(pageSource('home').match(/<section/g).length, 6);
+  assert.match(read('src/pages/HomePage.jsx').toString(), /<About \/>\s*<\/HomeFrame>/);
   assert.equal(JOURNEY.length, 8);
   assert.deepEqual(JOURNEY.filter(({ branch }) => branch).map(({ title }) => title), ['Signals react']);
   const scenes = read('src/components/home/Scenes.jsx').toString();

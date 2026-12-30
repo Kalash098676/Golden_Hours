@@ -28,7 +28,6 @@ const PUBLIC = {
   results: lazy(() => import('./pages/ResultsPage.jsx')),
   guide: lazy(() => import('./pages/GuidePage.jsx')),
   hospitals: lazy(() => import('./pages/HospitalsPage.jsx')),
-  about: lazy(() => import('./pages/AboutPage.jsx')),
 };
 
 const REQUEST_CHECK_MS = 60_000;
