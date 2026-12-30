@@ -39,10 +39,18 @@ export default function LoginPage({ message, onLogIn }) {
           <p lang={language}>{text.forgotDriver}</p>
           <p>Hospitals: ask the administrator who approved your registration. You get a new password, and old logins end.</p>
         </details>
-        <a href="#/register">Register a hospital</a>
-        <a href="#/guide">New here? Watch the video guide</a>
+        <section className="need-account" aria-labelledby="need-account">
+          <h2 id="need-account">Need an account?</h2>
+          <a className="button" href="#/register">Register a hospital</a>
+          <ul>
+            <li><strong>Hospitals</strong> register here, and an administrator approves them.</li>
+            <li><strong>Drivers</strong> get their login from their hospital.</li>
+            <li><strong>Dispatchers</strong> get theirs from an administrator.</li>
+          </ul>
+          <p>Just looking? The <a href="#/demo">live simulation</a> needs no account, and the <a href="#/guide">video guide</a> shows how everything works.</p>
+        </section>
         <details className="muted">
-          <summary>Where do I find an account?</summary>
+          <summary>Did you install GoldenHour yourself?</summary>
           <p>Setup creates the accounts <strong>admin</strong>, <strong>dispatcher</strong> and <strong>driver1</strong> to <strong>driver6</strong>. Their passwords are in <code>backend/.env</code>, on the lines that start with SEED_.</p>
         </details>
       </form>
