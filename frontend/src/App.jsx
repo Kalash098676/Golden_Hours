@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { getRegistrations } from './api/rest.js';
-import { endSession, getSession, saveSession, whenSessionEnds } from './api/session.js';
+import { endSession, getSession, onStorageChange, saveSession, whenSessionEnds } from './api/session.js';
 import Logo from './components/Logo.jsx';
 import StatusBadge from './components/StatusBadge.jsx';
 
@@ -37,11 +37,15 @@ export default function App() {
   useEffect(() => {
     const update = () => setPath(readPath());
     window.addEventListener('hashchange', update);
+    window.addEventListener('storage', onStorageChange);
     whenSessionEnds((reason) => {
       setUser(null);
       setMessage(reason);
     });
-    return () => window.removeEventListener('hashchange', update);
+    return () => {
+      window.removeEventListener('hashchange', update);
+      window.removeEventListener('storage', onStorageChange);
+    };
   }, []);
 
   const isAdmin = user?.role === 'admin';

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { setDriverLocation, stopDriverLocation } from '../api/rest.js';
 import { isInArea } from '../map/shift.js';
+import { keepScreenOn } from '../screenLock.js';
 import { BLOCKED, shareLocation } from '../shareLocation.js';
 
 /**
@@ -13,6 +14,7 @@ export function useDriverLocation() {
   const [picking, setPicking] = useState(false);
   const [problem, setProblem] = useState(null); // 'blocked', 'unavailable' or 'outside'
   const [error, setError] = useState(''); // from the server
+  const [screenOn, setScreenOn] = useState(null); // null: not known yet
   const end = useRef(null);
 
   const stop = useCallback(async (reason = null) => {
@@ -24,6 +26,11 @@ export function useDriverLocation() {
     await endNow?.();
   }, []);
   useEffect(() => () => { end.current?.(); }, []);
+  useEffect(() => {
+    if (!sharing) return undefined;
+    setScreenOn(null);
+    return keepScreenOn({ onChange: setScreenOn });
+  }, [sharing]);
 
   const share = useCallback(async () => {
     await stop();
@@ -65,5 +72,5 @@ export function useDriverLocation() {
   const cancel = useCallback(() => stop(), [stop]);
   const stopPicking = useCallback(() => setPicking(false), []);
 
-  return { sharing, silent, picking, problem, error, share, demo, pick, stopPicking, cancel };
+  return { sharing, silent, screenOn, picking, problem, error, share, demo, pick, stopPicking, cancel };
 }

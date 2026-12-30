@@ -315,6 +315,7 @@ table .words.words { text-align: left; }
 
 /* Which signal priority the driver has now. Its line is solid, dashed or grey, so colour is not the only sign. */
 .priority { margin: 12px 0; padding: 10px 14px; border-left: 4px solid var(--line); background: var(--raised); }
+.panel .priority h3 { margin: 0; }
 .priority p { margin-top: 4px; }
 .priority p:empty { display: none; }
 .priority [role='status'] { color: var(--accent); font-weight: 600; }
@@ -330,9 +331,23 @@ table .words.words { text-align: left; }
 .condition-choices .condition-back::before { display: none; }
 .panel .condition-choices button[aria-pressed='true'] { border-color: var(--severity); background: var(--severity); color: #0a0c10; }
 .condition-choices button[aria-pressed='true']::before { background: #0a0c10; }
+/* The driver page. On a phone: what to do now, then the map, then the rest.
+   On a wide screen the map stays in view on the left while the right side scrolls. */
+.driver .panel { overflow: visible; }
+.driver .panel section > p + p { margin-top: 8px; }
+.stale .map { filter: grayscale(1) brightness(0.6); }
+@media (min-width: 761px) {
+  .driver { grid-template: auto 1fr / minmax(0, 1fr) 372px; overflow-y: auto; container-type: size; }
+  .driver .panel { grid-column: 2; }
+  .driver .map-area { grid-area: 1 / 1 / 3 / 2; position: sticky; top: 0; height: 100cqh; }
+}
+@media (max-width: 760px) {
+  .driver { display: block; }
+  .driver .map-area { height: 55dvh; }
+}
 /* What a driver does before the first call */
 .setup { list-style: none; display: grid; gap: 4px; margin: 12px 0 0; padding: 0; }
-.setup > li { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 12px; padding: 12px 0; color: var(--muted); }
+.setup > li { scroll-margin: 12px; display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 12px; padding: 12px 0; color: var(--muted); }
 .setup > li + li { border-top: 1px solid var(--line); }
 .setup > li[aria-current], .setup > li.done { color: var(--text); }
 .setup > li > div { display: grid; gap: 10px; justify-items: start; }

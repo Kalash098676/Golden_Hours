@@ -255,6 +255,8 @@ After the login, a driver sees a checklist: confirm the ambulance and its hospit
 - **Without GPS**, the driver taps the map or uses demo mode. Then the simulator drives.
 - **A silent phone** gets no new calls and no help from signals after 30 seconds, and the driver sees a warning. The trip goes on, and
   the driver can let the simulator finish it.
+- **No connection.** After 5 seconds without news from the server, the driver page says that it is not live and hides arrival times and
+  signal priority. The page can be installed on a phone, but nothing is stored for use without internet.
 - **No location history.** The server keeps only the newest place, in memory. The roads of a GPS trip are left out of the saved trip.
   Duty and mode are saved, so a restart puts no one back to work. The patient's place and signal conflicts are saved as for every trip.
 
@@ -415,9 +417,11 @@ Password hashing uses `scrypt`, which is built into Node.
 - Ambulances drive exactly at the predicted speed, so predictions are never wrong here.
 - A driver who starts the setup and leaves keeps the ambulance off duty. An admin can remove it and add it again with the same code.
 - With GPS, a light near a waiting ambulance can stay green for a long time, because the phone does not say if the crew is about to drive.
-- A phone must keep its page open with the screen on. GPS inside a building can be wrong by many metres.
+- A phone shares its location only while the page is open. The page keeps the screen on where the browser allows it, and says so where
+  it does not. Closing the page, locking the phone or opening another app stops sharing. GPS inside a building can be wrong by many metres.
 - The Hindi and Kannada texts have not been checked by a native speaker yet.
-- A token stays valid for up to 8 hours. Disabling a driver or resetting a password cancels it, but changing a role in the database does not.
+- A token stays valid for up to 8 hours, or 7 days for a driver who chose "Keep me logged in on this phone". Logging out removes it
+  from the phone, but does not cancel it on the server. Disabling a driver or resetting a password cancels it, but changing a role in the database does not.
 - A hospital that forgets its password cannot reset it itself. The six drivers from `npm run seed` still share one password.
 - Failed logins are counted per visitor and username. On Render the visitor's address is read from `X-Forwarded-For`, from the right,
   and only past private and Cloudflare addresses, because the left part can be faked. An attacker with many addresses gets more tries.

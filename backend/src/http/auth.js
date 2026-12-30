@@ -32,10 +32,11 @@ export function authRoutes({ users, tokens, sessions = createSessions({ tokens }
   const dummyHash = hashPassword('no such user');
 
   router.post('/login', async (req, res) => {
-    const { username, password } = requireObject(req.body, ['username', 'password']);
+    const { username, password, keep = false } = requireObject(req.body, ['username', 'password', 'keep']);
     if (typeof username !== 'string' || typeof password !== 'string' || !username || password.length > 200) {
       throw invalidInput('Send a username and a password');
     }
+    if (typeof keep !== 'boolean') throw invalidInput('keep must be true or false');
     const name = username.trim().toLowerCase();
     // The address is part of the key, so a stranger's failures never lock out the real user.
     const key = `${clientAddress(req, behindProxy)} ${name}`;
@@ -49,7 +50,8 @@ export function authRoutes({ users, tokens, sessions = createSessions({ tokens }
       throw new HttpError(401, 'WRONG_LOGIN', 'Wrong username or password'); // does not say which
     }
     limiter.reset(key);
-    res.json({ token: sessions.sign(user), user: publicUser(user) });
+    const kept = keep && user.role === 'driver'; // other accounts can do more harm on a lost phone
+    res.json({ token: sessions.sign(user, { keep: kept }), user: publicUser(user), kept });
   });
 
   router.get('/me', authenticate(sessions), (req, res) => res.json(publicUser(req.user)));

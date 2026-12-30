@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { confirmAmbulance, setDuty } from '../api/rest.js';
 import { useAttempt } from '../hooks/useAttempt.js';
+import GpsInfo from './GpsInfo.jsx';
 
 function Step({ number, title, done, active, text, children }) {
   return (
@@ -56,7 +57,7 @@ function LocationStep({ text, located, mode, location }) {
   if (located && !changing) {
     return (
       <>
-        <p>{mode === 'GPS' ? text.gpsActive : text.demoActive}</p>
+        {mode === 'GPS' ? <GpsInfo text={text} screenOn={location.screenOn} /> : <p>{text.demoActive}</p>}
         <button type="button" className="link" onClick={() => setChanging(true)}>{text.change}</button>
       </>
     );
@@ -84,7 +85,7 @@ function LocationStep({ text, located, mode, location }) {
   return (
     <div className="location-choices">
       {location.problem && <p className="notice" role="alert">{text.locationProblems[location.problem]}</p>}
-      <p className="muted">{text.consent}</p>
+      <p className="muted">{text.consent} {text.gpsStops}</p>
       <button type="button" className={location.problem ? undefined : 'primary'} onClick={choose(location.share)}>{text.useGps}</button>
       <button type="button" className={location.problem && location.problem !== 'outside' ? 'primary' : undefined} onClick={choose(location.pick)}>{text.useMap}</button>
       <button type="button" className={location.problem === 'outside' ? 'primary' : undefined} onClick={choose(() => location.demo())}>{text.useDemo}</button>

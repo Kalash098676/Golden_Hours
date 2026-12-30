@@ -4,13 +4,16 @@
 import jwt from 'jsonwebtoken';
 
 const LIFETIME = '8h';
+// For drivers who stay logged in on their phone. The WebSocket hub ends a login with a timer,
+// and timers cannot be longer than 24 days.
+const KEPT_LIFETIME = '7d';
 const ALGORITHM = 'HS256';
 
 export function createTokens(secret) {
   return {
-    sign({ id, username, role, ambulanceId = null, hospitalId, version }) {
+    sign({ id, username, role, ambulanceId = null, hospitalId, version }, { keep = false } = {}) {
       // hospitalId and version are left out of the token when a user has none.
-      return jwt.sign({ username, role, ambulanceId, hospitalId, version }, secret, { subject: id, expiresIn: LIFETIME, algorithm: ALGORITHM });
+      return jwt.sign({ username, role, ambulanceId, hospitalId, version }, secret, { subject: id, expiresIn: keep ? KEPT_LIFETIME : LIFETIME, algorithm: ALGORITHM });
     },
     /** Returns the user, or null if the token is missing, changed or expired. */
     verify(token) {

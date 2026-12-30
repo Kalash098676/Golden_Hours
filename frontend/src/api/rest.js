@@ -28,7 +28,8 @@ async function request(method, path, body) {
 
 const get = (path) => request('GET', path);
 
-export const logIn = (username, password) => request('POST', '/auth/login', { username, password });
+/** keep: stay logged in on this phone. The server allows it only for drivers. */
+export const logIn = (username, password, keep = false) => request('POST', '/auth/login', { username, password, ...(keep && { keep }) });
 
 export const getNetwork = () => get('/network');
 export const getFinishedEmergencies = () => get('/emergencies?status=COMPLETED&limit=5');

@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { after, beforeEach, test } from 'node:test';
+import { hashPassword } from '../src/auth/passwords.js';
 import { createSessions } from '../src/auth/sessions.js';
 import { createTokens } from '../src/auth/tokens.js';
 import { canDispatch, confirmAmbulance, releaseAmbulance, setDuty, useDemo } from '../src/core/duty.js';
@@ -140,6 +141,31 @@ test('a disabled driver is out at once, and the ambulance waits for the next one
   assert.equal((await send('PATCH', `/hospital/drivers/${id}`, { disabled: false })).status, 204);
   assert.equal((await logIn(username, password)).status, 200);
   assert.equal((await send('GET', '/driver/ambulance', undefined, token)).status, 401, 'the old login stays ended');
+});
+
+test('only a driver can stay logged in for a week, and that login also ends at once', async () => {
+  const hoursLeft = (token) => (sessions.verify(token).expiresAt - Date.now()) / 3600_000;
+  const { username, password } = await addDriver();
+  const keepIn = (name, secret, keep = true) => send('POST', '/auth/login', { username: name, password: secret, keep }, null);
+  const normal = (await logIn(username, password)).body;
+  assert.deepEqual([normal.kept, Math.round(hoursLeft(normal.token))], [false, 8]);
+
+  const { body: kept } = await keepIn(username, password);
+  assert.deepEqual([kept.kept, Math.round(hoursLeft(kept.token))], [true, 7 * 24]);
+  assert.equal((await keepIn(username, password, 'yes')).status, 400);
+  const [driver] = (await account()).drivers;
+  await send('PATCH', `/hospital/drivers/${driver.id}`, { disabled: true });
+  assert.equal((await send('GET', '/driver/ambulance', undefined, kept.token)).status, 401);
+
+  await send('PATCH', `/hospital/drivers/${driver.id}`, { disabled: false });
+  assert.equal((await send('GET', '/driver/ambulance', undefined, kept.token)).status, 401, 'enabling does not bring it back');
+  const { body: again } = await keepIn(username, password);
+  await send('POST', `/hospital/drivers/${driver.id}/password`, {});
+  assert.equal((await send('GET', '/driver/ambulance', undefined, again.token)).status, 401);
+
+  await saved.users.insert({ username: 'boss', role: 'admin', passwordHash: await hashPassword('right-password') });
+  const { body: admin } = await keepIn('boss', 'right-password');
+  assert.deepEqual([admin.kept, Math.round(hoursLeft(admin.token))], [false, 8]);
 });
 
 test('a new password ends the old login', async () => {
