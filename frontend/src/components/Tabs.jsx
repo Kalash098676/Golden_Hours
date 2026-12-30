@@ -5,9 +5,10 @@ const STEPS = { ArrowRight: 1, ArrowLeft: -1 };
 /**
  * Shows one section at a time.
  * @param {{ key: string, label: string, count?: number, content: any }[]} tabs
+ * @param {string} [first]  key of the tab that is open at the start
  */
-export default function Tabs({ label, tabs }) {
-  const [active, setActive] = useState(tabs[0].key);
+export default function Tabs({ label, tabs, first = tabs[0].key }) {
+  const [active, setActive] = useState(first);
   const id = useId();
   const list = useRef(null);
   const index = tabs.findIndex(({ key }) => key === active);

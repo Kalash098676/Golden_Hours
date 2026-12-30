@@ -36,5 +36,6 @@ export async function ensureIndexes(db) {
     db.collection('emergencies').createIndex({ ambulanceId: 1, createdAt: -1 }),
     db.collection('emergencies').createIndex({ hospitalId: 1, status: 1 }),
     db.collection('emergencies').createIndex({ createdAt: -1 }),
+    db.collection('emergencies').createIndex({ 'severityLog.by': 1 }),
   ]);
 }

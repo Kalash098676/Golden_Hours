@@ -20,6 +20,16 @@ export const MOVED = {
   'about/join': 'hospitals',
 };
 
+/** Pages of the app that need a login. App.jsx says who may open which one. */
+export const APP_PATHS = ['live', 'race', 'analytics', 'manage', 'hospital', 'job'];
+
+/** If an address exists. This does not say who may open it. */
+export function isKnown(path) {
+  const [area, code] = path.split('/');
+  if (area === 'phone') return Boolean(code);
+  return ['', 'login', 'demo', ...APP_PATHS].includes(path) || area === 'register' || Object.hasOwn(PUBLIC_PAGES, area);
+}
+
 /** The part after "#/", with old addresses replaced by the new ones. */
 export function readPath() {
   const path = window.location.hash.replace(/^#\/?/, '');

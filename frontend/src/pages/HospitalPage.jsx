@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   addDriver, addOwnAmbulance, choosePlan, getHospitalAccount, getOwnHospital, getPlaces, resetDriverPassword, setDriverDisabled,
 } from '../api/rest.js';
 import { PlaceField } from '../components/HospitalFields.jsx';
+import NewPassword from '../components/NewPassword.jsx';
 import RemoveButton from '../components/RemoveButton.jsx';
+import { createChime, criticalIds, updateAlerts } from '../criticalAlert.js';
 import { useAttempt } from '../hooks/useAttempt.js';
-import { describeAmbulance, describeChange, formatDuration, SEVERITIES, STATUSES, TYPES } from '../labels.js';
+import { describeAmbulance, describeChange, describeCritical, formatDuration, SEVERITIES, STATUSES, TYPES } from '../labels.js';
 
 const LIVE_EVERY_MS = 3000;
 const ACCOUNT_EVERY_MS = 20_000; // the severity log
@@ -13,18 +15,6 @@ const ACCOUNT_EVERY_MS = 20_000; // the severity log
 const day = (iso) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
 const time = (iso) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const Severity = ({ level }) => <span className={`severity severity-${level}`}>{SEVERITIES[level]}</span>;
-
-/** The only moment when a password is visible, because the server keeps just a hash. */
-function NewPassword({ username, password, onClose }) {
-  return (
-    <div className="new-password" role="status">
-      <p>Login for <strong>{username}</strong></p>
-      <p className="password">{password}</p>
-      <p className="muted">Give this password to the driver now. It is shown only once.</p>
-      <button type="button" onClick={onClose}>Done</button>
-    </div>
-  );
-}
 
 function Plan({ plan, plans, count, onChoose }) {
   const { name, ambulances } = plans[plan.key];
@@ -60,12 +50,36 @@ export default function HospitalPage() {
   const [liveError, setLiveError] = useState('');
   const [login, setLogin] = useState(null); // a password that was just made
   const [done, setDone] = useState('');
+  const [alerts, setAlerts] = useState([]); // ids of new critical patients
+  const shown = useRef({ critical: null, alerts: [] }); // the same for the next update, which arrives outside of a render
+  const chime = useRef(null);
+  const [sound, setSound] = useState(false);
   const { error, attempt } = useAttempt();
 
+  const showAlerts = useCallback((next) => {
+    shown.current.alerts = next;
+    setAlerts(next);
+  }, []);
   const loadLive = useCallback(() => getOwnHospital().then(
-    (next) => { setLive(next); setLiveError(''); },
+    (next) => {
+      setLive(next);
+      setLiveError('');
+      const critical = criticalIds(next.incoming);
+      const update = updateAlerts(shown.current.critical, shown.current.alerts, critical);
+      shown.current.critical = critical;
+      showAlerts(update.alerts);
+      if (update.isNew) chime.current?.play();
+    },
     (failure) => setLiveError(failure.message),
-  ), []);
+  ), [showAlerts]);
+  useEffect(() => () => chime.current?.close(), []);
+
+  function toggleSound() {
+    chime.current?.close();
+    chime.current = sound ? null : createChime();
+    chime.current?.play(); // so that everyone knows what to listen for
+    setSound(Boolean(chime.current));
+  }
   const loadAccount = useCallback(async () => setAccount(await getHospitalAccount()), []);
 
   useEffect(() => {
@@ -102,8 +116,9 @@ export default function HospitalPage() {
     return <main className="page">{problem ? <p className="error" role="alert">{problem}</p> : <p className="muted" role="status">Loading…</p>}</main>;
   }
   const { name, freeBeds, totalBeds, ambulances, incoming } = live;
-  const { plan, plans, drivers, severityLog } = account;
+  const { plan, plans, drivers, severityLog, countedDays } = account;
   const onDuty = ambulances.filter(({ duty }) => duty === 'ON').length;
+  const newCritical = incoming.filter(({ id }) => alerts.includes(id));
   const full = plan.expired || ambulances.length >= plans[plan.key].ambulances;
 
   return (
@@ -113,6 +128,18 @@ export default function HospitalPage() {
       {(error || liveError) && <p className="error" role="alert">{error || liveError}</p>}
       <p className="saved" role="status">{done}</p>
 
+      <div role="alert">
+        {newCritical.length > 0 && (
+          <div className="critical-alert">
+            <div>
+              <strong>{newCritical.length === 1 ? 'New critical patient' : `${newCritical.length} new critical patients`}</strong>
+              {newCritical.map(({ id, type, ambulance }) => <p key={id}>{TYPES[type]}, on the way{ambulance && ` with ${ambulance}`}</p>)}
+            </div>
+            <button type="button" onClick={() => showAlerts([])}>Seen</button>
+          </div>
+        )}
+      </div>
+
       <dl className="facts">
         <div><dt>Free beds</dt><dd>{freeBeds} <span>of {totalBeds}</span></dd></div>
         <div><dt>Patients on the way</dt><dd>{incoming.length}</dd></div>
@@ -121,13 +148,18 @@ export default function HospitalPage() {
 
       <section>
         <h3>Incoming patients</h3>
+        {globalThis.AudioContext && (
+          <label className="toggle">
+            <input type="checkbox" checked={sound} onChange={toggleSound} />Play a sound for a new critical patient (until you close or reload this page)
+          </label>
+        )}
         {incoming.length === 0 ? <p className="muted">Nobody is on the way. New patients appear here by themselves.</p> : (
           <div className="table-scroll">
             <table className="text-table">
               <thead><tr><th scope="col">Type</th><th scope="col">Severity</th><th scope="col">Now</th><th scope="col">Ambulance</th><th scope="col">Arrives in about</th></tr></thead>
               <tbody>
                 {incoming.map(({ id, type, severity, confirmed, status, ambulance, arrivalSeconds }) => (
-                  <tr key={id}>
+                  <tr key={id} className={alerts.includes(id) ? 'new-critical' : undefined}>
                     <th scope="row">{TYPES[type]}</th>
                     <td><Severity level={severity} />{confirmed && <span className="muted">set by the crew</span>}</td>
                     <td>{STATUSES[status]}</td>
@@ -170,12 +202,12 @@ export default function HospitalPage() {
 
         <section>
           <h3>Drivers</h3>
-          {login && <NewPassword {...login} onClose={() => setLogin(null)} />}
+          {login && <NewPassword {...login} receiver="the driver" onClose={() => setLogin(null)} />}
           {drivers.length === 0 && <p>Add a driver for each ambulance. Without one, an ambulance gets no calls.</p>}
           <ul className="rows two">
-            {drivers.map(({ id, username, ambulance, disabled }) => (
+            {drivers.map(({ id, username, ambulance, disabled, assessed, critical }) => (
               <li key={id} className={disabled ? 'disabled' : undefined}>
-                <span><strong>{username}</strong><br /><span className="muted">{ambulance ?? 'Ambulance retired'}{disabled && ', disabled'}</span></span>
+                <span><strong>{username}</strong><br /><span className="muted">{ambulance ?? 'Ambulance retired'}{disabled && ', disabled'}{assessed !== undefined && <><br />{describeCritical({ assessed, critical }, countedDays)}</>}</span></span>
                 <span className="buttons">
                   <RemoveButton label="Reset password" onConfirm={() => makeLogin(() => resetDriverPassword(id))} />
                   {disabled
@@ -185,6 +217,9 @@ export default function HospitalPage() {
               </li>
             ))}
           </ul>
+          {countedDays && drivers.length > 0 && (
+            <p className="muted">These counts are for information and do not prove misuse. Some drivers get more critical patients than others, and confirming a patient who was reported as critical counts too.</p>
+          )}
           <form
             className="add-form"
             onSubmit={(event) => {

@@ -34,6 +34,11 @@ export default function LoginPage({ message, onLogIn }) {
           <p id="keep-help" className="muted">{text.keepLoginInfo}</p>
         </div>
         <button type="submit" className="primary" disabled={sending}>{sending ? 'Logging in…' : 'Log in'}</button>
+        <details className="muted">
+          <summary>Forgot password?</summary>
+          <p lang={language}>{text.forgotDriver}</p>
+          <p>Hospitals: ask the administrator who approved your registration. You get a new password, and old logins end.</p>
+        </details>
         <a href="#/register">Register a hospital</a>
         <details className="muted">
           <summary>Where do I find an account?</summary>

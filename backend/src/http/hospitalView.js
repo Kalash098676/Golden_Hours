@@ -1,6 +1,7 @@
 // What a hospital may see: its own ambulances, and patients on the way to it.
 // Like ws/visibility.js, this lists what IS allowed, so nothing new leaks by accident.
 
+import { CRITICAL } from '../core/condition.js';
 import { compareUrgency } from '../core/dispatch.js';
 import { canDispatch, isLost } from '../core/duty.js';
 import { ON_SCENE_SECONDS } from '../core/engine.js';
@@ -46,6 +47,26 @@ export function hospitalOverview(graph, world, hospitalId) {
 }
 
 export const ownAmbulances = (world, hospitalId) => world.ambulances.filter((ambulance) => ambulance.hospitalId === hospitalId);
+
+/**
+ * For each driver: how many patients they assessed since then, and for how many of them they chose critical at
+ * least once. Confirming a reported "critical" counts too. A patient counts once for each driver.
+ * @returns {Map<string, { assessed: number, critical: number }>}  by username
+ */
+export function countAssessments(emergencies, usernames, since) {
+  const counts = new Map(usernames.map((name) => [name, { assessed: 0, critical: 0 }]));
+  const from = since.toISOString();
+  for (const { severityLog } of emergencies) {
+    const recent = severityLog.filter(({ at }) => at >= from);
+    for (const name of new Set(recent.map(({ by }) => by))) {
+      const count = counts.get(name);
+      if (!count) continue;
+      count.assessed += 1;
+      if (recent.some(({ by, to }) => by === name && to === CRITICAL)) count.critical += 1;
+    }
+  }
+  return counts;
+}
 
 const LOG_LINES = 20;
 

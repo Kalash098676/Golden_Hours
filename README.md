@@ -270,6 +270,7 @@ Anyone can open **Register your hospital** (`#/register`) and send a hospital wi
 4. The hospital logs in and adds its drivers. An ambulance gets its first call after its driver has gone on duty.
 
 The hospital chooses its own password. Only a salted hash is stored, and it leaves the request once an admin decides.
+If the hospital forgets it, an admin resets it under **Manage > Hospitals**. The new one is shown once, and old logins end.
 The private address is also stored only as a hash. At most 20 requests can wait, and at most 20 can be sent per hour.
 Places must be in Indiranagar. The planned waiting spots stay at six, because they were calculated for six ambulances.
 
@@ -280,6 +281,9 @@ Places must be in Indiranagar. The planned waiting spots stay at six, because th
   ambulance brings a patient, its code and driver are not shown.
 - **Manage drivers:** each driver gets an own random password. It is shown once and saved only as a hash. Disabling a driver or
   resetting a password ends open logins at once. The simulator finishes the trip of a disabled driver, and then the ambulance waits for another driver.
+- **Notice critical patients:** a new critical patient is shown in a red box, with a sound if the hospital switched it on.
+- **See how often each driver chose critical** in the last 30 days, out of all patients the driver assessed. This is information, not
+  proof of misuse: some drivers get more critical patients, and confirming a reported "critical" counts too.
 - **Choose a demo plan. No payment, nothing is sold.** A plan only limits how many ambulances the hospital can add. An expired
   plan blocks new ambulances, but never a trip or a login.
 
@@ -422,7 +426,7 @@ Password hashing uses `scrypt`, which is built into Node.
 - The Hindi and Kannada texts have not been checked by a native speaker yet.
 - A token stays valid for up to 8 hours, or 7 days for a driver who chose "Keep me logged in on this phone". Logging out removes it
   from the phone, but does not cancel it on the server. Disabling a driver or resetting a password cancels it, but changing a role in the database does not.
-- A hospital that forgets its password cannot reset it itself. The six drivers from `npm run seed` still share one password.
+- A hospital that forgets its password has to ask an admin for a new one. No email is sent. The six drivers from `npm run seed` still share one password.
 - Failed logins are counted per visitor and username. On Render the visitor's address is read from `X-Forwarded-For`, from the right,
   and only past private and Cloudflare addresses, because the left part can be faked. An attacker with many addresses gets more tries.
 - Trips for patients found by a driver are left out of the average times, because nobody had to wait for the ambulance.

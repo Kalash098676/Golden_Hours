@@ -12,7 +12,7 @@ import { createEmergency, createWorld, ON_SCENE_SECONDS, tick } from '../src/cor
 import { choosePlan, isExpired, PLANS, requirePlanRoom, startPlan } from '../src/core/plans.js';
 import { newPassword } from '../src/http/accounts.js';
 import { createApp } from '../src/http/app.js';
-import { hospitalOverview, severityLogView } from '../src/http/hospitalView.js';
+import { countAssessments, hospitalOverview, severityLogView } from '../src/http/hospitalView.js';
 import { createSimRunner } from '../src/sim/simRunner.js';
 import { memoryNamed, memoryUsers, squareGraph } from './helpers.js';
 
@@ -24,7 +24,7 @@ const run = (world, seconds) => {
   return world;
 };
 
-let server, runner, saved, sessions, ended, asked;
+let server, runner, saved, sessions, ended, asked, logs;
 const login = {};
 beforeEach(async () => {
   server?.close();
@@ -45,11 +45,12 @@ beforeEach(async () => {
     }),
   });
   ended = [];
+  logs = [];
   sessions = createSessions({ tokens: createTokens('x'.repeat(40)), onEnd: (id) => ended.push(id) });
   for (const id of ['h1', 'h2']) login[id] = sessions.sign({ id: `account-${id}`, username: id, role: 'hospital', hospitalId: id });
   server = createServer(createApp({
     graph, runner, sessions, allowedOrigins: [], pingDb: async () => {}, ...saved,
-    emergencies: { listAssessed: async (query) => { asked = query; return []; } },
+    emergencies: { listAssessed: async (query) => { asked = query; return []; }, listLogsBy: async () => logs },
   }));
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 });
@@ -177,6 +178,43 @@ test('a new password ends the old login', async () => {
   assert.equal((await send('GET', '/driver/ambulance', undefined, token)).status, 401);
   assert.equal((await logIn(username, password)).status, 401);
   assert.equal((await logIn(username, body.password)).status, 200);
+});
+
+test('an admin gives a hospital a new password, and the old logins end at once', async () => {
+  const admin = sessions.sign({ id: 'boss', username: 'boss', role: 'admin' });
+  await saved.users.insert({ username: 'hospital9', role: 'hospital', hospitalId: 'h1', disabled: true, passwordHash: 'old' });
+  await saved.users.insert({ username: 'hospital1', role: 'hospital', hospitalId: 'h1', passwordHash: await hashPassword('first-password') });
+  const { token } = (await logIn('hospital1', 'first-password')).body;
+  const { status, body } = await send('POST', '/hospitals/h1/password', {}, admin);
+  assert.deepEqual([status, body.username], [200, 'hospital1']);
+  assert.ok(!JSON.stringify(saved.users.list).includes(body.password));
+  assert.equal((await send('GET', '/hospital', undefined, token)).status, 401);
+  assert.equal((await logIn('hospital1', 'first-password')).status, 401);
+  assert.equal((await logIn('hospital1', body.password)).status, 200);
+  assert.equal(saved.users.list[0].passwordHash, 'old', 'a disabled login stays as it was');
+  assert.equal((await send('POST', '/hospitals/h2/password', {}, admin)).status, 404, 'no login');
+  assert.equal((await send('POST', '/hospitals/gone/password', {}, admin)).status, 404);
+  assert.equal((await send('POST', '/hospitals/h1/password', { password: 'my-own-choice' }, admin)).status, 400);
+});
+
+test('a hospital sees how often each of its drivers chose critical', async () => {
+  const since = new Date('2026-12-01T00:00:00Z');
+  const line = (by, to, at = '2026-12-10T10:00:00.000Z') => ({ by, to, at });
+  const patients = [
+    { severityLog: [line('one', 1), line('one', 3), line('one', 1)] }, // one patient, however often it changed
+    { severityLog: [line('one', 3), line('two', 1)] },
+    { severityLog: [line('one', 1, '2026-11-30T23:59:59.000Z'), line('one', 2)] }, // the choice of critical is too old
+    { severityLog: [line('stranger', 1)] },
+  ];
+  assert.deepEqual([...countAssessments(patients, ['one', 'two', 'new'], since)], [
+    ['one', { assessed: 3, critical: 1 }], ['two', { assessed: 1, critical: 1 }], ['new', { assessed: 0, critical: 0 }],
+  ]);
+
+  const { username } = await addDriver();
+  logs = [{ severityLog: [line(username, 1, new Date().toISOString()), line('stranger', 1, new Date().toISOString())] }];
+  const own = await account();
+  assert.deepEqual([own.countedDays, own.drivers[0].assessed, own.drivers[0].critical], [30, 1, 1]);
+  assert.ok(!JSON.stringify(own).includes('stranger'));
 });
 
 test('no hospital can touch the drivers or ambulances of another one', async () => {

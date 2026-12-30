@@ -46,6 +46,16 @@ export function createUserRepository(db) {
       return document && toPublic(document);
     },
 
+    /** Gives a hospital a new password, and ends its logins. Null if it has no login. */
+    async updateHospitalAccount(hospitalId, changes) {
+      const document = await collection.findOneAndUpdate(
+        { hospitalId, role: 'hospital', disabled: { $ne: true } }, // a reused record can still have disabled ones
+        { $set: changes, $inc: { version: 1 } },
+        { returnDocument: 'after', projection: NO_HASH },
+      );
+      return document && toPublic(document);
+    },
+
     /** Disables everyone who still belongs to a hospital or an ambulance whose record is used again. */
     async disableFor({ hospitalId = null, ambulanceIds }) {
       const filter = { $or: [{ ambulanceId: { $in: ambulanceIds } }, ...(hospitalId ? [{ hospitalId }] : [])] };

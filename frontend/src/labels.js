@@ -99,3 +99,12 @@ export function formatSimTime(seconds) {
   const parts = [Math.floor(whole / 3600), Math.floor(whole / 60) % 60, whole % 60];
   return parts.map((part) => String(part).padStart(2, '0')).join(':');
 }
+
+/** What someone needs to log in, as a text to send. */
+export const describeLogin = ({ username, password, address }) => `GoldenHour login\nUsername: ${username}\nPassword: ${password}\nLog in at: ${address}`;
+
+/** Only a count. It does not say if the choices were right. */
+export function describeCritical({ critical, assessed }, days) {
+  if (assessed === 0) return `No patients assessed in the last ${days} days`;
+  return `Chose critical for ${critical} of ${assessed} assessed ${assessed === 1 ? 'patient' : 'patients'} in the last ${days} days`;
+}

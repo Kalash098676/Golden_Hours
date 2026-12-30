@@ -9,10 +9,11 @@ import { choosePlan, isExpired, PLANS, requirePlanRoom } from '../../core/plans.
 import { createNextAmbulance, createNextUser, newPassword } from '../accounts.js';
 import { allow } from '../auth.js';
 import { HttpError } from '../errors.js';
-import { hospitalOverview, ownAmbulances, severityLogView } from '../hospitalView.js';
+import { countAssessments, hospitalOverview, ownAmbulances, severityLogView } from '../hospitalView.js';
 import { invalidInput, requireNodeNear, requireObject } from '../validate.js';
 
 const MAX_DRIVERS = 40; // disabled ones count too
+const COUNTED_DAYS = 30;
 
 export function hospitalRoutes({ graph, runner, hospitals, ambulances, users, emergencies, sessions }) {
   const router = Router();
@@ -41,13 +42,17 @@ export function hospitalRoutes({ graph, runner, hospitals, ambulances, users, em
       users.listDrivers(hospital.id),
       emergencies.listAssessed({ hospitalId: hospital.id, ambulanceIds: fleet.map(({ id }) => id), since: new Date(hospital.joinedAt), limit: 20 }),
     ]);
+    const since = new Date(Date.now() - COUNTED_DAYS * 24 * 3600 * 1000);
+    const usernames = drivers.map(({ username }) => username);
+    const counts = countAssessments(await emergencies.listLogsBy({ usernames, since }), usernames, since);
     const codes = new Map(fleet.map(({ id, code }) => [id, code]));
     res.json({
       username: req.user.username,
       plan: { ...hospital.plan, expired: isExpired(hospital.plan, Date.now()) },
       plans: PLANS,
+      countedDays: COUNTED_DAYS,
       drivers: drivers.map(({ id, username, ambulanceId, disabled = false }) => (
-        { id, username, ambulanceId, ambulance: codes.get(ambulanceId) ?? null, disabled }
+        { id, username, ambulanceId, ambulance: codes.get(ambulanceId) ?? null, disabled, ...counts.get(username) }
       )),
       severityLog: severityLogView(assessed, fleet),
     });

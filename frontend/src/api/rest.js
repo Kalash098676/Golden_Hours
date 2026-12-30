@@ -73,6 +73,8 @@ export const getHospitals = () => get('/hospitals');
 export const addHospital = (hospital) => request('POST', '/hospitals', hospital);
 export const updateHospital = (id, changes) => request('PATCH', `/hospitals/${id}`, changes);
 export const removeHospital = (id) => request('DELETE', `/hospitals/${id}`);
+/** Answers with the username and a new password, once. */
+export const resetHospitalPassword = (id) => request('POST', `/hospitals/${id}/password`, {});
 /** For a hospital account. The server knows which hospital it is from the login. */
 export const getOwnHospital = () => get('/hospital');
 export const getHospitalAccount = () => get('/hospital/account');

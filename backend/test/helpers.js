@@ -50,6 +50,10 @@ export function memoryUsers(list = []) {
       const user = list.filter(isDriverOf(hospitalId)).find((item) => item.id === id);
       return user ? Object.assign(user, changes, { version: (user.version ?? 0) + 1 }) : null;
     },
+    async updateHospitalAccount(hospitalId, changes) {
+      const user = list.find((item) => item.role === 'hospital' && item.hospitalId === hospitalId && !item.disabled);
+      return user ? Object.assign(user, changes, { version: (user.version ?? 0) + 1 }) : null;
+    },
     async disableFor({ hospitalId = null, ambulanceIds }) {
       const found = list.filter((user) => ambulanceIds.includes(user.ambulanceId) || (hospitalId && user.hospitalId === hospitalId));
       return found.map((user) => Object.assign(user, { disabled: true, version: (user.version ?? 0) + 1 }));

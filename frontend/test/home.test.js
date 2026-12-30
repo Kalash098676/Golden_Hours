@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { FEATURES, JOURNEY, NEXT_PAGES, PHOTOS, PROBLEMS, SIGNAL_HELP } from '../src/components/home/content.js';
 import { curvePath, lengthAtHeight } from '../src/components/home/curve.js';
 import { FLOWS } from '../src/components/home/flows.js';
-import { MOVED, PUBLIC_PAGES, readPath } from '../src/publicPages.js';
+import { APP_PATHS, isKnown, MOVED, PUBLIC_PAGES, readPath } from '../src/publicPages.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url));
 
@@ -56,6 +56,14 @@ test('an old address is replaced, and every other address stays', (t) => {
   assert.deepEqual(replaced, ['#/results', '#/about/faq']);
   for (const path of ['', 'home', 'home/how', 'about', 'register/abc', 'constructor']) assert.equal(open(`#/${path}`), path);
   assert.equal(replaced.length, 2);
+});
+
+test('an unknown address is not found, and never shows the login', () => {
+  const app = read('src/App.jsx').toString();
+  assert.deepEqual([...app.matchAll(/\{ path: '(\w+)'/g)].map(([, path]) => path), APP_PATHS);
+  assert.ok(app.indexOf('<NotFoundPage') < app.indexOf('<LoginPage'));
+  for (const path of ['', 'login', 'demo', 'home/how', 'about/faq', 'register', 'register/abc', 'phone/abc', ...APP_PATHS]) assert.equal(isKnown(path), true, path);
+  for (const path of ['nothing', 'demo/x', 'live/x', 'phone', 'phone/', 'constructor', 'Home', '/']) assert.equal(isKnown(path), false, path);
 });
 
 test('home has at most five sections, and its zigzag has the eight steps with one branch', () => {

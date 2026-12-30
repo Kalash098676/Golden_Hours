@@ -2,10 +2,12 @@
 // database (for the next start) and the live simulation (for right now).
 
 import { Router } from 'express';
+import { hashPassword } from '../../auth/passwords.js';
 import { repositionAmbulance } from '../../core/engine.js';
 import {
   addAmbulance, addHospital, moveAmbulance, removeAmbulance, removeHospital, updateHospital,
 } from '../../core/fleet.js';
+import { newPassword } from '../accounts.js';
 import { allow } from '../auth.js';
 import { HttpError } from '../errors.js';
 import {
@@ -14,7 +16,7 @@ import {
 
 const notFound = (what) => new HttpError(404, 'NOT_FOUND', `No active ${what} has that id`);
 
-export function fleetRoutes({ graph, runner, ambulances, hospitals }) {
+export function fleetRoutes({ graph, runner, ambulances, hospitals, users, sessions }) {
   const router = Router();
   const adminOnly = allow('admin');
 
@@ -88,6 +90,17 @@ export function fleetRoutes({ graph, runner, ambulances, hospitals }) {
     const { id } = requireLive('hospitals', req.params.id, 'hospital');
     runner.change((world) => updateHospital(world, id, changes));
     res.json(await hospitals.update(id, changes));
+  });
+
+  // For a hospital that forgot its password. Its open logins end at once.
+  router.post('/hospitals/:id/password', adminOnly, async (req, res) => {
+    requireObject(req.body, []);
+    const { id } = requireLive('hospitals', req.params.id, 'hospital');
+    const password = newPassword();
+    const account = await users.updateHospitalAccount(id, { passwordHash: await hashPassword(password) });
+    if (!account) throw new HttpError(404, 'NOT_FOUND', 'This hospital has no login');
+    sessions.end(account);
+    res.json({ username: account.username, password }); // shown once, because only the hash is saved
   });
 
   router.delete('/hospitals/:id', adminOnly, async (req, res) => {

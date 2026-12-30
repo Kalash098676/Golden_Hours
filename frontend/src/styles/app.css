@@ -201,6 +201,8 @@ th:first-child { text-align: left; }
 
 /* Public registration */
 .register { display: grid; gap: 16px; width: min(520px, 100%); margin: 24px 0; padding: 28px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); line-height: 1.5; }
+.register a.button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border: 1px solid var(--line); border-radius: 6px; color: var(--text); text-decoration: none; }
+.register a.button.primary { border-color: var(--accent); background: var(--accent); color: #04121a; font-weight: 600; }
 .register h1 { font: 600 1.8rem/1.15 var(--condensed); }
 .register form { display: grid; gap: 14px; }
 .register h2 { margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 1.0625rem; }
@@ -438,6 +440,11 @@ button.link:hover { text-decoration: underline; }
 .rows.two > li { grid-template-columns: minmax(0, 1fr) auto; }
 .rows .disabled { color: var(--muted); }
 .new-password { display: grid; gap: 8px; justify-items: start; margin-bottom: 14px; padding: 14px 16px; border: 2px solid var(--accent); border-radius: 10px; }
+.rows .new-password { grid-column: 1 / -1; margin: 0; }
+.copy { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.critical-alert { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 12px 0; padding: 14px 16px; border: 2px solid #ff5a52; border-radius: 10px; background: #ff5a5229; }
+.critical-alert strong { font-size: 1.125rem; }
+.new-critical { background: #ff5a5224; }
 .password, .big-name { font: 600 1.6rem/1.2 ui-monospace, Consolas, monospace; user-select: all; overflow-wrap: anywhere; }
 .tag { margin-left: 8px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); font-size: 0.8125rem; font-weight: 400; }
 .plans { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 12px 0; }

@@ -85,7 +85,7 @@ const ROUTES = [
   ['PATCH', `/ambulances/${ID}`, ['admin']], ['DELETE', `/ambulances/${ID}`, ['admin']],
   ['POST', `/ambulances/${ID}/reposition`, STAFF], ['GET', '/coverage', STAFF],
   ['GET', '/hospitals', STAFF], ['POST', '/hospitals', ['admin']],
-  ['PATCH', `/hospitals/${ID}`, ['admin']], ['DELETE', `/hospitals/${ID}`, ['admin']],
+  ['PATCH', `/hospitals/${ID}`, ['admin']], ['DELETE', `/hospitals/${ID}`, ['admin']], ['POST', `/hospitals/${ID}/password`, ['admin']],
   ['GET', '/registrations', ['admin']], ['POST', `/registrations/${ID}/approve`, ['admin']],
   ['POST', `/registrations/${ID}/reject`, ['admin']],
   ['GET', '/signals', STAFF], ['PATCH', '/signals/J1', ['admin']], ['GET', '/signal-decisions', STAFF],

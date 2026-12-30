@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getPlaces, getRegistrationStatus, registerHospital } from '../api/rest.js';
+import CopyButton from '../components/CopyButton.jsx';
 import { NumberField, PlaceField, SpecialtyFields } from '../components/HospitalFields.jsx';
 import Logo from '../components/Logo.jsx';
 import { useAttempt } from '../hooks/useAttempt.js';
 
 const MAX_AMBULANCES = 5;
+const CHECK_EVERY_MS = 30_000;
 
 function RegisterForm() {
   const [places, setPlaces] = useState(null);
@@ -78,6 +80,14 @@ function RegistrationStatus({ code }) {
   const load = useCallback(() => attempt(async () => setRegistration(await getRegistrationStatus(code))), [attempt, code]);
   useEffect(() => { load(); }, [load]);
 
+  const waiting = registration?.status === 'PENDING';
+  useEffect(() => {
+    if (!waiting) return undefined;
+    // A failed check is tried again later without a message. The button below shows problems.
+    const timer = setInterval(() => getRegistrationStatus(code).then(setRegistration, () => {}), CHECK_EVERY_MS);
+    return () => clearInterval(timer);
+  }, [waiting, code]);
+
   if (!registration) {
     return (
       <>
@@ -94,9 +104,11 @@ function RegistrationStatus({ code }) {
         <>
           <h1>Waiting for approval</h1>
           <p role="status">{name} was sent with {ambulanceCount} {ambulanceCount === 1 ? 'ambulance' : 'ambulances'}. An administrator has to approve it.</p>
-          <p><strong>Save the address of this page now.</strong> It is the only way to see the answer, and anyone who has it can see it too.</p>
+          <p><strong>Save the private link of this page now.</strong> It is the only way to see the answer, and anyone who has it can see it too.</p>
+          <CopyButton label="Copy private link" className="primary" text={window.location.href} />
+          <p className="muted">While this page is open, it checks for an answer every 30 seconds.</p>
           {error && <p className="error" role="alert">{error}</p>}
-          <button type="button" className="primary" onClick={load}>Check again</button>
+          <button type="button" onClick={load}>Check now</button>
         </>
       )}
       {status === 'APPROVED' && (

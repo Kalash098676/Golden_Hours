@@ -43,6 +43,14 @@ export function createEmergencyRepository(db) {
       return documents.map(toPublic);
     },
 
+    /** Only the severity logs of patients whose severity was set by one of these drivers since then. */
+    async listLogsBy({ usernames, since }) {
+      const documents = await collection
+        .find({ severityLog: { $elemMatch: { by: { $in: usernames }, at: { $gte: since.toISOString() } } } }, { projection: { severityLog: 1 } })
+        .toArray();
+      return documents.map(toPublic);
+    },
+
     async findById(id) {
       const document = await collection.findOne({ _id: new ObjectId(id) });
       return document && toPublic(document);

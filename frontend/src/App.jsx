@@ -3,12 +3,13 @@ import { getRegistrations } from './api/rest.js';
 import { endSession, getSession, onStorageChange, saveSession, whenSessionEnds } from './api/session.js';
 import Logo from './components/Logo.jsx';
 import StatusBadge from './components/StatusBadge.jsx';
-import { PUBLIC_PAGES, readPath } from './publicPages.js';
+import { isKnown, PUBLIC_PAGES, readPath } from './publicPages.js';
 
 // Each page is a separate download, so the home page does not load the map library.
 const DemoPage = lazy(() => import('./pages/DemoPage.jsx'));
 const PhonePage = lazy(() => import('./pages/PhonePage.jsx'));
 const RegisterPage = lazy(() => import('./pages/RegisterPage.jsx'));
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage.jsx'));
 const LoginPage = lazy(() => import('./pages/LoginPage.jsx'));
 
 // Hiding a page is only for convenience. The server checks every request.
@@ -73,12 +74,15 @@ export default function App() {
   const phoneCode = path.startsWith('phone/') ? path.slice('phone/'.length) : null;
 
   let title = 'Log in';
-  if (PublicPage) title = PUBLIC_PAGES[publicArea].title;
+  if (!isKnown(path)) title = 'Page not found';
+  else if (PublicPage) title = PUBLIC_PAGES[publicArea].title;
   else if (path === 'demo') title = 'Live simulation';
   else if (area === 'register') title = 'Register your hospital';
   else if (phoneCode) title = 'Share location';
   else if (user) title = page.label;
   useEffect(() => { document.title = `${title} | GoldenHour`; }, [title]);
+
+  if (!isKnown(path)) return <Suspense fallback={<Loading />}><NotFoundPage /></Suspense>;
 
   if (PublicPage) return <Suspense fallback={<Loading />}><PublicPage user={user} section={section} /></Suspense>;
 

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   addAmbulance, addHospital, approveRegistration, getAmbulances, getHospitals, getNetwork, getRegistrations, getSignals,
-  moveAmbulance, rejectRegistration, removeAmbulance, removeHospital, updateHospital, updateSignal,
+  moveAmbulance, rejectRegistration, removeAmbulance, removeHospital, resetHospitalPassword, updateHospital, updateSignal,
 } from '../api/rest.js';
 import { NumberField, PlaceField, SpecialtyFields } from '../components/HospitalFields.jsx';
+import NewPassword from '../components/NewPassword.jsx';
 import RemoveButton from '../components/RemoveButton.jsx';
 import Tabs from '../components/Tabs.jsx';
 import { useAttempt } from '../hooks/useAttempt.js';
@@ -11,6 +12,7 @@ import { useAttempt } from '../hooks/useAttempt.js';
 export default function AdminPage({ onRequests }) {
   const [data, setData] = useState(null);
   const [done, setDone] = useState('');
+  const [login, setLogin] = useState(null); // a password that was just made
   const { error, attempt } = useAttempt();
 
   const load = useCallback(async () => {
@@ -31,6 +33,13 @@ export default function AdminPage({ onRequests }) {
     });
     if (worked) setDone(message);
     return worked;
+  }
+
+  async function resetPassword(id) {
+    setDone('');
+    setLogin(null);
+    const answer = await attempt(() => resetHospitalPassword(id));
+    if (answer) setLogin({ ...answer, id });
   }
 
   /** Makes a submit handler that reads the form's values by name. */
@@ -74,7 +83,7 @@ export default function AdminPage({ onRequests }) {
     <section>
       <p className="muted">Specialties and bed counts are made up for this simulation.</p>
       <ul className="rows">
-        {hospitals.map(({ id, name, specialties, totalBeds, freeBeds }) => (
+        {hospitals.map(({ id, name, specialties, totalBeds, freeBeds, plan }) => (
           <li key={id}>
             <span><strong>{name}</strong><br /><span className="muted">{specialties.join(', ')}</span></span>
             <form
@@ -87,7 +96,11 @@ export default function AdminPage({ onRequests }) {
               <NumberField label="Free beds" name="freeBeds" min="0" max="500" defaultValue={freeBeds} />
               <button type="submit">Save</button>
             </form>
-            <RemoveButton label="Close" onConfirm={() => change(`${name} closed.`, () => removeHospital(id))} />
+            <span className="buttons">
+              {plan && <RemoveButton label="Reset password" onConfirm={() => resetPassword(id)} />}
+              <RemoveButton label="Close" onConfirm={() => change(`${name} closed.`, () => removeHospital(id))} />
+            </span>
+            {login?.id === id && <NewPassword {...login} receiver="the hospital" onClose={() => setLogin(null)} />}
           </li>
         ))}
       </ul>
@@ -161,6 +174,7 @@ export default function AdminPage({ onRequests }) {
 
       <Tabs
         label="What to manage"
+        first={requests.length > 0 ? 'requests' : undefined}
         tabs={[
           { key: 'ambulances', label: 'Ambulances', count: ambulances.length, content: ambulanceForms },
           { key: 'hospitals', label: 'Hospitals', count: hospitals.length, content: hospitalForms },
