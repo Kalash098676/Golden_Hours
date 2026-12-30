@@ -40,6 +40,7 @@ export default function LoginPage({ message, onLogIn }) {
           <p>Hospitals: ask the administrator who approved your registration. You get a new password, and old logins end.</p>
         </details>
         <a href="#/register">Register a hospital</a>
+        <a href="#/guide">New here? Watch the video guide</a>
         <details className="muted">
           <summary>Where do I find an account?</summary>
           <p>Setup creates the accounts <strong>admin</strong>, <strong>dispatcher</strong> and <strong>driver1</strong> to <strong>driver6</strong>. Their passwords are in <code>backend/.env</code>, on the lines that start with SEED_.</p>

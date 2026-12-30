@@ -382,6 +382,10 @@ It starts its own servers on ports 4100 and 5174, with new random passwords, and
 keeps its data in memory. On GitHub it uses an empty MongoDB that exists only for that run. `E2E_MONGODB_URI` accepts only a
 database on the same computer, because the test deletes the database `goldenhour_e2e` before it starts.
 
+**Video guide:** the page `#/guide` shows seven short videos of the real app, one for each kind of user. After the app has changed,
+film them again with `npm run guide` in `e2e`. It takes about four minutes, uses the same storage in memory, and writes the videos to
+`frontend/public/guide` and the steps to `frontend/src/data/guide.json`. What is clicked and explained is in `e2e/guide/chapters.js`.
+
 `npm run import:osm` (in backend) downloads
 the roads again, but you do not need it: `graph.json` is already saved. If you
 do run it, run `npm run seed` afterwards so all locations match the new roads.

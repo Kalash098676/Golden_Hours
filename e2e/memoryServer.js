@@ -10,8 +10,9 @@ import { buildSeedData } from '../backend/src/core/seedData.js';
 import { createApp } from '../backend/src/http/app.js';
 import { loadGraphWithPredictions, readDataFile } from '../backend/src/loadGraph.js';
 import { createPhones } from '../backend/src/sim/phones.js';
+import { createRaceRunner } from '../backend/src/sim/raceRunner.js';
 import { createSimRunner } from '../backend/src/sim/simRunner.js';
-import { eventMessage, snapshotMessage, stateMessage } from '../backend/src/ws/messages.js';
+import { eventMessage, publicResult, raceStateMessage, snapshotMessage, stateMessage } from '../backend/src/ws/messages.js';
 import { createHub } from '../backend/src/ws/hub.js';
 import { memoryNamed, memoryUsers } from '../backend/test/helpers.js';
 
@@ -71,6 +72,22 @@ const runner = createSimRunner({
   onError(error) { throw error; },
 });
 
+// Like server.js, but a finished race is not saved.
+const finishedRace = ({ id, info, race: { results: { normal, corridor } } }) => ({
+  id, ...info, status: 'FINISHED', normal: publicResult(normal), corridor: publicResult(corridor),
+  savedSeconds: Math.round((normal.totalSeconds - corridor.totalSeconds) * 10) / 10,
+});
+const raceRunner = createRaceRunner({
+  graph,
+  onUpdate: (entry) => hub.sendToRace(entry.id, raceStateMessage(graph, entry)),
+  onFinish: (entry) => hub.sendToRace(entry.id, { type: 'race.finished', payload: finishedRace(entry) }),
+  onError(error) { throw error; },
+});
+function getRaceMessages(id) {
+  const entry = raceRunner.get(id);
+  return entry ? [raceStateMessage(graph, entry)] : [];
+}
+
 const allowedOrigins = [ALLOWED_ORIGINS];
 const sessions = createSessions({ tokens: createTokens(randomBytes(32).toString('hex')), onEnd: (id) => hub.endSession(id) });
 const none = async () => [];
@@ -79,13 +96,13 @@ const server = createServer(createApp({
   pingDb: async () => {},
   recordCongestion() {},
   phones: createPhones({ onChange: (phones) => hub?.broadcast({ type: 'phones.updated', payload: { phones } }) }),
-  raceRunner: { get: () => undefined },
+  raceRunner,
   races: { listRecent: none },
   signals: { list: async () => seed.signals },
   decisions: { listRecent: none },
   analytics: {},
 }));
 server.listen(Number(PORT), '127.0.0.1', () => {
-  hub = createHub({ server, allowedOrigins, verifyToken: sessions.verify, getSnapshot, getRaceMessages: none });
+  hub = createHub({ server, allowedOrigins, verifyToken: sessions.verify, getSnapshot, getRaceMessages });
   runner.start();
 });

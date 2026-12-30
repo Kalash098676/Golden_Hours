@@ -588,7 +588,7 @@
 .severity-cards dd span { color: var(--muted); font: 400 0.9375rem Barlow, sans-serif; }
 .home #severity .centred { max-width: 86ch; margin-inline: auto; }
 
-.next-pages { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.next-pages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
 .home .next-pages a { display: grid; align-content: start; gap: 6px; height: 100%; padding: 24px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); color: var(--text); text-decoration: none; transition: border-color 0.2s; }
 .home .next-pages a:hover { border-color: var(--key); }
 .next-pages .icon { width: 32px; height: 32px; color: var(--key); }
@@ -636,3 +636,34 @@
   .closing { padding-block: 52px; }
   .home-foot { padding-block: 32px 24px; }
 }
+
+/* Video guide */
+.guide { overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: var(--card); }
+.guide-chapters { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
+.home .guide-chapters button { display: grid; gap: 2px; min-height: 60px; padding: 10px 14px; border: 0; border-radius: 0; background: none; text-align: left; }
+.home .guide-chapters button + button { border-left: 1px solid var(--line); }
+.home .guide-chapters button:hover { background: var(--raised); }
+.home .guide-chapters button[aria-pressed='true'] { background: var(--key); color: var(--navy); }
+.home .guide :focus-visible { outline-offset: -4px; }
+.guide-chapters strong { font-weight: 600; }
+.guide-chapters span { font-size: 0.875rem; opacity: 0.8; font-variant-numeric: tabular-nums; }
+.guide-body { display: grid; grid-template-columns: minmax(0, 1fr) 320px; }
+.guide video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: var(--navy); }
+.guide-steps { position: relative; min-height: 0; } /* as high as the video: the list scrolls inside */
+.guide-steps > p { position: absolute; inset: 14px 18px auto; }
+.guide-steps ol { position: absolute; inset: 42px 0 0; overflow-y: auto; padding: 0 10px 12px; }
+.guide-steps li { padding: 4px 8px 10px; border-radius: 12px; }
+.guide-steps li[aria-current] { background: var(--raised); }
+.home .guide-steps button { display: grid; grid-template-columns: 26px minmax(0, 1fr); align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; text-align: left; }
+.guide-steps button span { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #33405f; color: #fff; font-size: 0.875rem; font-weight: 600; }
+.guide-steps li[aria-current] button span { background: var(--key); color: var(--navy); }
+.guide-steps strong { font-weight: 600; line-height: 1.25; }
+.guide-steps li p { padding-left: 36px; color: var(--muted); font-size: 0.9375rem; line-height: 1.4; }
+@media (max-width: 1080px) {
+  .guide-chapters { display: flex; overflow-x: auto; }
+  .home .guide-chapters button { flex: none; }
+  .guide-body { grid-template-columns: minmax(0, 1fr); }
+  .guide-steps > p, .guide-steps ol { position: static; }
+  .guide-steps > p { padding: 14px 18px 4px; }
+}
+@media (min-width: 761px) and (max-width: 1080px) { .next-pages { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

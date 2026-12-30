@@ -26,6 +26,7 @@ const PUBLIC = {
   home: lazy(() => import('./pages/HomePage.jsx')),
   solution: lazy(() => import('./pages/SolutionPage.jsx')),
   results: lazy(() => import('./pages/ResultsPage.jsx')),
+  guide: lazy(() => import('./pages/GuidePage.jsx')),
   hospitals: lazy(() => import('./pages/HospitalsPage.jsx')),
   about: lazy(() => import('./pages/AboutPage.jsx')),
 };

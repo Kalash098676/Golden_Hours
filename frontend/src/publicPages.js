@@ -4,6 +4,7 @@ export const PUBLIC_PAGES = {
   home: { name: 'Home', title: 'Smarter ambulance response, simulated' },
   solution: { name: 'Solution', title: 'Solution' },
   results: { name: 'Results', title: 'Results' },
+  guide: { name: 'Video guide', title: 'Video guide' },
   hospitals: { name: 'For Hospitals', title: 'For hospitals' },
   about: { name: 'About', title: 'About' },
 };

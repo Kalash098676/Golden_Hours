@@ -21,6 +21,7 @@ export const JOURNEY = [
 
 /** The three cards on the home page. */
 export const NEXT_PAGES = [
+  ['guide', 'play', 'Video guide', 'Watch where to click and what happens, for visitors, dispatchers, hospitals and drivers.'],
   ['solution', 'pin', 'Solution', 'Better waiting spots and green lights: see how both ideas work on a real map.'],
   ['results', 'data', 'Results', 'The same patients, handled in four ways. Also what got worse, and what we assumed.'],
   ['hospitals', 'hospital', 'For Hospitals', 'See patients before they arrive, and manage your own ambulances and drivers.'],

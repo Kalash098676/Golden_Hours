@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { FEATURES, JOURNEY, NEXT_PAGES, PHOTOS, PROBLEMS, SIGNAL_HELP } from '../src/components/home/content.js';
+import { stepAt, subtitles } from '../src/components/home/guide.js';
 import { curvePath, lengthAtHeight } from '../src/components/home/curve.js';
 import { FLOWS } from '../src/components/home/flows.js';
 import { APP_PATHS, isKnown, MOVED, PUBLIC_PAGES, readPath } from '../src/publicPages.js';
@@ -25,7 +26,7 @@ test('the preview picture has the size that the page promises', () => {
   assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630]);
 });
 
-const PAGE_FILES = { home: 'HomePage', solution: 'SolutionPage', results: 'ResultsPage', hospitals: 'HospitalsPage', about: 'AboutPage' };
+const PAGE_FILES = { home: 'HomePage', solution: 'SolutionPage', results: 'ResultsPage', guide: 'GuidePage', hospitals: 'HospitalsPage', about: 'AboutPage' };
 const pageSource = (key) => read(`src/pages/${PAGE_FILES[key]}.jsx`).toString();
 
 test('every picture exists', () => {
@@ -44,6 +45,23 @@ test('every page of the menu exists, and old links lead to a part that exists', 
     assert.ok(!id || pageSource(page).includes(`id="${id}"`), target);
   }
   for (const [page] of NEXT_PAGES) assert.ok(PUBLIC_PAGES[page], page);
+});
+
+test('every chapter of the video guide has a video, a picture and steps in order', () => {
+  const guide = JSON.parse(read('src/data/guide.json'));
+  assert.equal(new Set(guide.map(({ key }) => key)).size, guide.length);
+  for (const { key, name, who, seconds, steps } of guide) {
+    assert.equal(read(`public/guide/${key}.webm`).readUInt32BE(0), 0x1a45dfa3, key); // how each WebM file starts
+    assert.ok(read(`public/guide/${key}.jpg`).length > 0 && name && who, key);
+    assert.ok(steps.length >= 4 && steps[0].at < 1 && steps.at(-1).at < seconds, key);
+    steps.forEach(({ at, title, text }, i) => assert.ok(title && text && (i === 0 || at > steps[i - 1].at), `${key}: ${title}`));
+  }
+});
+
+test('the step next to the video follows its time', () => {
+  const steps = [{ at: 0.2, title: 'A', text: 'a.' }, { at: 5, title: 'B', text: 'b.' }];
+  assert.deepEqual([0, 0.2, 4.9, 5, 60].map((second) => stepAt(steps, second)), [0, 0, 0, 1, 1]);
+  assert.deepEqual(subtitles({ steps, seconds: 9 }), [{ from: 0, to: 5, text: 'A. a.' }, { from: 5, to: 9, text: 'B. b.' }]);
 });
 
 test('an old address is replaced, and every other address stays', (t) => {
