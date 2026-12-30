@@ -17,6 +17,8 @@ export function createDemand(graph, demand) {
     zones: demand.zones,
     /** Expected calls per hour in the whole city. */
     callsPerHour: ({ dayType, hours }) => demand.zones.reduce((sum, zone) => sum + average(zone, dayType, hours), 0),
+    /** Expected calls per hour in each area. */
+    expected: ({ dayType, hours }) => demand.zones.map((zone) => ({ position: zone.position, callsPerHour: average(zone, dayType, hours) })),
     /** Possible patients: some places of every zone, which share the expected calls of the zone. */
     patients: ({ dayType, hours, every = 12 }) => demand.zones.flatMap((zone) => {
       const places = zone.nodeIds.filter((_, i) => i % every === 0);

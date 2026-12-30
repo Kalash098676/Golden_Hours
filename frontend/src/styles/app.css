@@ -391,13 +391,41 @@ button.link:hover { text-decoration: underline; }
 @keyframes notice { from { opacity: 0; transform: translateY(-6px); } }
 .map-legend { position: absolute; z-index: 900; bottom: 12px; left: 12px; }
 .map-legend summary { padding: 9px 12px; cursor: pointer; }
-.map-legend ul { display: grid; gap: 8px; padding: 2px 12px 12px; list-style: none; }
-.map-legend li { display: grid; grid-template-columns: 42px 1fr; align-items: center; gap: 8px; }
-.map-legend li > :first-child { justify-self: center; }
+.map-legend[open] { max-width: min(330px, calc(100% - 24px)); max-height: calc(100% - 100px); overflow-y: auto; }
+.map-legend ul { display: grid; gap: 2px; padding: 2px 12px 8px; list-style: none; }
+.map-legend label { display: grid; grid-template-columns: 20px 84px 1fr; align-items: center; gap: 8px; min-height: 36px; cursor: pointer; }
+.map-legend .symbol { display: grid; justify-items: center; }
+.map-legend p { padding: 0 12px 10px; font-size: 0.8125rem; }
+.mark-row { display: flex; gap: 2px; }
+.expected-mark { width: 28px; height: 28px; border-radius: 50%; background: rgb(255 122 198 / 0.5); }
+
+/* The trip of the followed ambulance */
+.route-card { position: absolute; z-index: 900; right: 12px; bottom: 28px; width: min(290px, calc(100% - 24px)); padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: rgb(13 18 32 / 0.95); font-size: 0.875rem; }
+.route-card h2 { font-size: 1rem; }
+.route-card button { min-width: 40px; min-height: 36px; margin: -6px -8px 0 0; padding: 0; font-size: 1.1rem; }
+.route-card dl { display: grid; grid-template-columns: 84px 1fr; gap: 4px 8px; margin: 8px 0 0; }
+.route-card dt { color: var(--muted); }
+.route-card dd { margin: 0; }
+.route-eta strong { font: 600 1.7rem/1.2 var(--condensed); font-variant-numeric: tabular-nums; }
+.route-card dl + .muted, .route-jam + .muted { margin-top: 8px; }
+.leaflet-heat-pane { filter: blur(12px); }
+.route-jam { margin-top: 8px; padding-left: 8px; border-left: 3px solid #ffc83d; }
 .map-legend .ambulance-marker { width: 34px; height: 24px; }
 .map-legend .hospital-marker, .map-legend .emergency-marker { width: 26px; height: 26px; }
 .signal-pair { display: flex; gap: 3px; }
 .emergency-marker.still::after { content: none; }
+.marker-eta { position: absolute; top: calc(100% + 2px); left: 50%; padding: 0 4px; transform: translateX(-50%); border-radius: 3px; background: rgb(8 11 20 / 0.85); color: var(--text); font-size: 0.7rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.marker-eta:empty { display: none; }
+.ambulance-marker { position: relative; }
+.ambulance-marker.busy { border: 2px solid var(--vehicle); background: #0b2733; color: var(--text); }
+.ambulance-marker.off { background: #55607a; color: var(--text); box-shadow: none; }
+.group-marker { display: grid; place-items: center; width: 100%; height: 100%; border: 2px solid var(--bg); border-radius: 50%; font-size: 0.9rem; font-weight: 700; }
+.group-ambulances { border-radius: 10px; background: var(--vehicle); color: #04121a; box-shadow: 0 0 0 2px var(--vehicle); }
+.group-patients { background: var(--text); color: var(--bg); box-shadow: 0 0 0 2px var(--text); }
+.expected-label { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; background: #ff7ac6; color: #2a0a1c; font-weight: 700; }
+.overview-button.overview-button { display: grid; place-items: center; width: 30px; min-height: 30px; padding: 0; border: 0; border-radius: 2px; background: var(--surface); color: var(--text); font-size: 1.1rem; }
+.map-farthest .marker-eta { display: none; }
+.map-far .signal-light { width: 8px; height: 8px; margin: 2px; border-width: 1px; } /* zoomed out there is little space */
 .followed .ambulance-marker { outline: 2px solid var(--text); outline-offset: 2px; }
 
 /* The experiment's chart and numbers */
@@ -419,7 +447,14 @@ button.link:hover { text-decoration: underline; }
   .experiment { grid-template-columns: minmax(0, 1fr); }
   .map-hint { top: auto; bottom: 12px; max-width: calc(100% - 130px); left: auto; right: 12px; transform: none; }
   .race-side .map { height: 300px; }
-  .map-legend { bottom: 30px; }
+  /* On a phone they stand under the map, because they would cover most of it. */
+  .layout:has(.map-legend) { grid-template-rows: auto auto; }
+  .map-area:has(.map-legend) { display: flex; flex-direction: column; }
+  .map-area:has(.map-legend) .map { flex: none; height: 55dvh; }
+  .route-card, .map-legend, .map-legend[open] { position: static; order: 1; width: auto; max-width: none; max-height: none; border-width: 1px 0 0; border-radius: 0; }
+  .map-legend { order: 2; }
+  .map-legend summary { min-height: 44px; padding-block: 12px; }
+  .map-area:has(.map-legend) .map-hint { top: calc(55dvh - 64px); bottom: auto; }
 }
 
 /* Coverage: the same colours as COVERAGE_STYLES in cityMap.js */

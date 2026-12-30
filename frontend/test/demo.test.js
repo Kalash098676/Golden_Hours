@@ -187,3 +187,14 @@ test('the visitor can compare routes and choose one', () => {
   }
   assert.fail('no junction had two routes');
 });
+
+test('the map gets the areas with the most expected calls first', () => {
+  const { sim } = openSim();
+  const night = (sim.run('updateSimulation', { hour: 3 }), sim.run('expectedCalls'));
+  const evening = (sim.run('updateSimulation', { hour: 18 }), sim.run('expectedCalls'));
+  assert.deepEqual([night.from, night.to, evening.from, evening.to], [0, 4, 16, 20]);
+  assert.ok(evening.callsPerHour > night.callsPerHour);
+  const calls = evening.areas.map(({ callsPerHour }) => callsPerHour);
+  assert.deepEqual(calls, calls.toSorted((a, b) => b - a));
+  assert.ok(Math.abs(calls.reduce((sum, value) => sum + value, 0) - evening.callsPerHour) < 1e-9);
+});

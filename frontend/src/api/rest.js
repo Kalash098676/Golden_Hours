@@ -36,6 +36,7 @@ export const getFinishedEmergencies = () => get('/emergencies?status=COMPLETED&l
 export const getSignalDecisions = () => get('/signal-decisions?limit=5');
 export const getTrafficLevels = () => get('/traffic/levels');
 export const getCoverage = () => get('/coverage');
+export const getExpectedCalls = () => get('/coverage/expected');
 export const repositionAmbulance = (id, nodeId) => request('POST', `/ambulances/${id}/reposition`, { nodeId });
 export const createEmergency = (emergency) => request('POST', '/emergencies', emergency);
 /** The ambulances that could take a call, fastest first. */

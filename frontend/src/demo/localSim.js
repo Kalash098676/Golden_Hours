@@ -11,7 +11,7 @@ import { createGraph } from '../../../backend/src/core/routing/graph.js';
 import { buildSeedData } from '../../../backend/src/core/seedData.js';
 import { cityFromSeed, compareStory, FIRST, withSpots } from '../../../backend/src/core/story.js';
 import { predictionsByEdge } from '../../../backend/src/core/traffic/travelTimes.js';
-import { createCoverage } from '../../../backend/src/http/coverageView.js';
+import { createCoverage, createExpectedCalls } from '../../../backend/src/http/coverageView.js';
 import { networkView, routeOptionsView, streetsView, trafficLevels } from '../../../backend/src/http/cityView.js';
 import { roadShapes } from '../../../backend/src/http/roadShapes.js';
 import { requireNodeNear } from '../../../backend/src/http/validate.js';
@@ -29,6 +29,7 @@ export function createLocalSim({ graphData, predictions, hospitals, story, deman
   const graph = createGraph(graphData, predictionsByEdge(predictions));
   const roads = roadShapes(graph);
   const coverage = createCoverage(graph, roads, demand);
+  const expectedCalls = createExpectedCalls(graph, demand);
   const planner = createPlanner(graph, demand, { saved: waitingSpots });
   const city = cityFromSeed(buildSeedData(graph, hospitals, CITY_SEED));
   let runner;
@@ -88,6 +89,7 @@ export function createLocalSim({ graphData, predictions, hospitals, story, deman
     'story.pause': ({ paused }) => player?.setPaused(paused),
     updateSimulation: (changes) => runner.updateSettings(changes),
     trafficLevels: () => trafficLevels(graph, roads, (player ?? runner).getWorld()),
+    expectedCalls: () => expectedCalls((player ?? runner).getWorld()),
     coverage: () => coverage((player ?? runner).getWorld()),
     repositionAmbulance: ({ id, nodeId }) => runner.change((world) => repositionAmbulance(graph, world, id, nodeId)),
     assignmentOptions: ({ id }) => assignmentOptions(graph, runner.getWorld(), id),

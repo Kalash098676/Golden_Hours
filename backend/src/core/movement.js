@@ -58,6 +58,11 @@ export function secondsRemaining(graph, { edgeIds, edgeIndex, offset }, cost = f
   return seconds;
 }
 
+/** How far it still is. */
+export const metersRemaining = (graph, { edgeIds, edgeIndex, offset }) => (
+  edgeIds.slice(edgeIndex).reduce((sum, id) => sum + graph.edges.get(id).length, 0) - offset
+);
+
 /**
  * Where a new route can start. A moving ambulance has to finish the road it is
  * on before it can turn.

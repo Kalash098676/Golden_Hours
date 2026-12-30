@@ -283,6 +283,8 @@ None of this exists yet. Steps 4 and 5 must work before the first real signal ch
 - Dijkstra and A* with a hand-written priority queue, compared side by side
 - Dispatch by road travel time, with a queue ordered by severity and waiting time
 - Dispatchers see how long each free ambulance needs, can send another one, compare up to three routes, and cancel a call
+- Map filters for each kind of symbol, free and busy ambulances with their arrival times, and one marker with a count where several overlap
+- Heatmap of where calls are expected in this part of the day (learned from simulated calls), and a panel with the trip of a chosen ambulance
 - Coverage map, planned waiting spots, and a suggested move when ambulances are busy
 - Signals that always pass through yellow and all-red, with ranked conflicts
 - Predicted traffic, congestion added by an admin, and rerouting

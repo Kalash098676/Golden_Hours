@@ -1,7 +1,7 @@
 // What the coverage map shows. Pure like cityView.js, so the server and the
 // public demo share it.
 
-import { blockOf, createDemand, hoursOf } from '../core/demand.js';
+import { BLOCK_HOURS, blockOf, createDemand, hoursOf } from '../core/demand.js';
 import { canDispatch } from '../core/duty.js';
 import {
   averageDrive, chooseSpots, COVERAGE_LIMITS, coverageShares, demandAt, driveTimes, suggestMove, waitingSpot,
@@ -75,3 +75,19 @@ function positionOf(graph, nodeId) {
 }
 
 const roadName = (graph, nodeId) => graph.outgoing.get(nodeId).find(({ name }) => name)?.name ?? 'a main road';
+
+/** Returns a function: world -> where calls are expected in this part of the day, the busiest area first. */
+export function createExpectedCalls(graph, demandData) {
+  const demand = createDemand(graph, demandData);
+  return (world) => {
+    const block = blockOf(hourOfDay(world));
+    const areas = demand.expected({ dayType: world.clock.dayType, hours: hoursOf(block) }).toSorted((a, b) => b.callsPerHour - a.callsPerHour);
+    return {
+      from: block * BLOCK_HOURS,
+      to: (block + 1) * BLOCK_HOURS,
+      radiusMeters: demandData.zoneMeters / 2,
+      callsPerHour: areas.reduce((sum, { callsPerHour }) => sum + callsPerHour, 0),
+      areas,
+    };
+  };
+}

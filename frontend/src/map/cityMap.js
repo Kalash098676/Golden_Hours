@@ -2,7 +2,9 @@
 // 60 position changes per second never cause a React re-render.
 
 import L from 'leaflet';
+import { formatDuration } from '../labels.js';
 import { mayMoveMap } from './autoView.js';
+import { groupNear } from './groups.js';
 import { addSample, positionAt, RENDER_DELAY_MS } from './interpolation.js';
 import { streetLabels } from './streets.js';
 
@@ -51,17 +53,23 @@ const FIRST_NAMES_ZOOM = 14;
 const ALL_NAMES_ZOOM = 15;
 const SEVERITY_MARKS = { 1: 'C', 2: 'S', 3: 'N' }; // letters, so colour is not the only sign
 
+const GROUP_PIXELS = 34; // about one marker wide
+const FAR_ZOOM = 14; // from here outwards there is little space
+const MANY_CALLS = 0.2; // per hour in one area; this and more has the strongest colour
+
 const METERS_PER_DEGREE = 111_320; // of latitude
 
-/**
- * @param {() => void} [options.onFollowEnd]  called when the user drags the map away from a followed ambulance
- * @param {boolean} [options.drawn]  true: draw only our own roads, without tiles from a map service
- */
 const ambulancePopup = (code, location) => popupText(code, [
   location === 'GPS' || location === 'LOST' ? 'Moves with the phone of its driver' : 'Simulated ambulance',
 ]);
 
-export function createCityMap(container, { onClick, onFollowEnd = () => {}, zoom = 15, wheelZoom = true, drawn = false }) {
+/**
+ * @param {() => void} [options.onFollowEnd]  called when the user drags the map away from a followed ambulance
+ * @param {(id: string) => void} [options.onAmbulance]  called for a click on an ambulance, instead of a small text
+ * @param {boolean} [options.overview]  true: a button that shows the whole city
+ * @param {boolean} [options.drawn]  true: draw only our own roads, without tiles from a map service
+ */
+export function createCityMap(container, { onClick, onAmbulance, overview = false, onFollowEnd = () => {}, zoom = 15, wheelZoom = true, drawn = false }) {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const map = L.map(container, { center: CENTER, zoom, minZoom: 13, maxZoom: 19, scrollWheelZoom: wheelZoom });
   const attribution = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
@@ -73,6 +81,10 @@ export function createCityMap(container, { onClick, onFollowEnd = () => {}, zoom
   roadPane.style.zIndex = 350;
   roadPane.style.pointerEvents = 'none';
   const canvas = L.canvas({ pane: 'roads' }); // one canvas is much lighter than thousands of SVG elements
+  const heatPane = map.createPane('heat'); // its own canvas, because the whole pane is blurred
+  heatPane.style.zIndex = 355;
+  heatPane.style.pointerEvents = 'none';
+  const heatCanvas = L.canvas({ pane: 'heat' });
   const namePane = map.createPane('names');
   namePane.style.zIndex = 360;
   namePane.style.pointerEvents = 'none';
@@ -85,7 +97,9 @@ export function createCityMap(container, { onClick, onFollowEnd = () => {}, zoom
   const routeLayer = L.layerGroup().addTo(map);
   const trafficLayer = L.layerGroup().addTo(map);
   const coverageLayer = L.layerGroup().addTo(map);
+  const expectedLayer = L.layerGroup().addTo(map);
   const congestionLayer = L.layerGroup().addTo(map);
+  const groupLayer = L.layerGroup().addTo(map);
   const compareLayer = L.layerGroup().addTo(map);
   const junctions = new Map(); // id -> { ring, lights: [{ element, phase }], last }
   const ambulances = new Map(); // id -> { marker, samples }
@@ -97,6 +111,8 @@ export function createCityMap(container, { onClick, onFollowEnd = () => {}, zoom
   let followed = null; // id of the ambulance that stays in the middle
   let zooming = false;
   let roadShapes = [];
+  const hidden = new Set(); // kinds of things that the visitor switched off
+  const layers = { hospitals: hospitalLayer, signals: signalLayer, routes: routeLayer, jams: congestionLayer };
 
   map.on('click', ({ latlng }) => onClick([latlng.lat, latlng.lng]));
   map.on('zoomstart', () => { zooming = true; });
@@ -116,6 +132,108 @@ export function createCityMap(container, { onClick, onFollowEnd = () => {}, zoom
   container.addEventListener('touchmove', ({ touches }) => { if (touches.length > 1) visitorMoved(); }, { passive: true });
   container.addEventListener('keydown', ({ key }) => { if (/^(Arrow|[-+=_]$)/.test(key)) visitorMoved(); });
   map.zoomControl.getContainer().addEventListener('click', visitorMoved);
+
+  if (overview) {
+    const control = L.control({ position: 'topleft' });
+    control.onAdd = () => {
+      const bar = L.DomUtil.create('div', 'leaflet-bar');
+      const button = L.DomUtil.create('button', 'overview-button', bar);
+      button.type = 'button';
+      button.title = 'Show the whole city';
+      button.setAttribute('aria-label', button.title);
+      button.textContent = '⤢';
+      L.DomEvent.disableClickPropagation(bar);
+      button.addEventListener('click', () => {
+        visitorMoved();
+        if (followed !== null) { follow(null); onFollowEnd(); }
+        showCity();
+      });
+      return bar;
+    };
+    control.addTo(map);
+  }
+
+  const showDistance = () => {
+    container.classList.toggle('map-far', map.getZoom() <= FAR_ZOOM);
+    container.classList.toggle('map-farthest', map.getZoom() < FAR_ZOOM);
+  };
+  map.on('zoomend', () => { showDistance(); arrange(); });
+  showDistance();
+
+  /** Shows or hides ambulances and patients, and puts those that cover each other behind one number. */
+  let lastGroups = '';
+  function arrange() {
+    const wanted = new Map(); // marker -> may be shown
+    const parked = [];
+    const add = (list, id, marker, position) => {
+      const { x, y } = map.latLngToLayerPoint(position);
+      list.push({ id, x, y, marker, position });
+    };
+    for (const [id, { marker, samples, busy }] of ambulances) {
+      const visible = id === followed || !hidden.has(busy ? 'busy' : 'free');
+      wanted.set(marker, visible);
+      // Only waiting ambulances are grouped. One with a patient always stays in sight.
+      if (visible && !busy && id !== followed) add(parked, id, marker, samples.at(-1).position);
+    }
+    const patients = [];
+    for (const [id, marker] of emergencies) {
+      const visible = !hidden.has('patients');
+      wanted.set(marker, visible);
+      if (visible) add(patients, id, marker, marker.getLatLng());
+    }
+    const groups = [];
+    for (const [kind, list] of [['ambulances', parked], ['patients', patients]]) {
+      const byId = new Map(list.map((item) => [item.id, item]));
+      for (const ids of groupNear(list, GROUP_PIXELS)) {
+        const members = ids.map((id) => byId.get(id));
+        members.forEach(({ marker }) => wanted.set(marker, false));
+        groups.push({ kind, members });
+      }
+    }
+    for (const [marker, visible] of wanted) {
+      if (visible === map.hasLayer(marker)) continue;
+      if (visible) marker.addTo(map);
+      else marker.remove();
+    }
+    const key = JSON.stringify([map.getZoom(), groups.map(({ members }) => members.map(({ id, position }) => [id, position]))]);
+    if (key === lastGroups) return;
+    lastGroups = key;
+    groupLayer.clearLayers();
+    for (const { kind, members } of groups) {
+      const bounds = L.latLngBounds(members.map(({ position }) => position));
+      const title = `${members.length} ${kind} close together`;
+      const names = members.map(({ marker }) => marker.options.title ?? marker.options.alt);
+      const marker = L.marker(bounds.getCenter(), {
+        icon: labelIcon(`group-marker group-${kind}`, String(members.length), [34, 34]), title, alt: title, zIndexOffset: 900,
+      }).addTo(groupLayer);
+      marker.on('click', () => {
+        if (map.getZoom() < map.getMaxZoom() && !bounds.getSouthWest().equals(bounds.getNorthEast(), 1e-5)) {
+          visitorMoved();
+          map.fitBounds(bounds, { padding: [80, 80], maxZoom: map.getMaxZoom(), animate: !reducedMotion.matches });
+        } else L.popup().setLatLng(bounds.getCenter()).setContent(popupText(title, names)).openOn(map); // zooming in would not separate them
+      });
+    }
+  }
+
+  /** Solid: free. Outlined: busy, with the minutes until it arrives. Grey: cannot get a call. */
+  function showAvailability(ambulance, { status, free, etaSeconds, emergencyId, location }) {
+    ambulance.busy = status !== undefined && status !== 'AVAILABLE';
+    const state = ambulance.busy ? 'busy' : free === false ? 'off' : '';
+    const eta = emergencyId && etaSeconds != null && location !== 'LOST' ? formatDuration(etaSeconds) : '';
+    if (ambulance.state !== state) {
+      ambulance.state = state;
+      ambulance.element.className = `ambulance-marker ${state}`;
+    }
+    if (ambulance.eta !== eta) {
+      ambulance.eta = eta;
+      ambulance.etaElement.textContent = eta;
+    }
+  }
+
+  function showCity(bottomSpace = 0) {
+    const points = [...ambulances.values(), ...hospitals.values()].map(({ marker }) => marker.getLatLng());
+    if (points.length > 0) fit(points, bottomSpace, { paddingTopLeft: [30, 30], paddingBottomRight: [30, 30 + bottomSpace] });
+  }
 
   function drawStreets(roads, streets) {
     streetLayer.clearLayers();
@@ -153,6 +271,7 @@ export function createCityMap(container, { onClick, onFollowEnd = () => {}, zoom
     ambulances.get(followed)?.marker.getElement()?.classList.remove('followed');
     const ambulance = ambulances.get(id);
     followed = ambulance ? id : null;
+    arrange(); // a followed ambulance is never hidden or grouped
     if (!ambulance) return;
     ambulance.marker.getElement()?.classList.add('followed');
     map.setView(ambulance.marker.getLatLng(), Math.max(map.getZoom(), zoom), { animate: false });
@@ -192,11 +311,12 @@ export function createCityMap(container, { onClick, onFollowEnd = () => {}, zoom
       emergencies.get(id).setIcon(icon); // the driver may have changed the severity
     } else if (visible) {
       const marker = L.marker(position, { icon, alt: 'Emergency', interactive: false, keyboard: false, zIndexOffset: 500 });
-      emergencies.set(id, marker.addTo(map));
+      emergencies.set(id, marker);
     } else if (!visible && emergencies.has(id)) {
       emergencies.get(id).remove();
       emergencies.delete(id);
     }
+    arrange();
   }
 
   const hospitalPopup = ({ name, specialties, freeBeds, totalBeds }) => popupText(name, [
@@ -269,14 +389,23 @@ export function createCityMap(container, { onClick, onFollowEnd = () => {}, zoom
       for (const { id, freeBeds } of beds) this.setFreeBeds(id, freeBeds);
       for (const { marker } of ambulances.values()) marker.remove();
       ambulances.clear();
-      for (const { id, code, position, route, location } of list) {
+      for (const state of list) {
+        const { id, code, position, route, location } = state;
         const icon = labelIcon('ambulance-marker', code.replace('AMB-', 'A'), [34, 24]);
-        const marker = L.marker(position, { icon, title: code, alt: `Ambulance ${code}`, zIndexOffset: 1000 })
-          .bindPopup(ambulancePopup(code, location))
-          .addTo(map);
-        ambulances.set(id, { marker, code, location, samples: [{ time: performance.now(), position }] });
+        const element = icon.options.html;
+        const etaElement = document.createElement('span');
+        etaElement.className = 'marker-eta';
+        etaElement.setAttribute('aria-hidden', 'true'); // the lists next to the map say it too
+        element.append(etaElement);
+        const marker = L.marker(position, { icon, title: code, alt: `Ambulance ${code}`, zIndexOffset: 1000 });
+        if (onAmbulance) marker.on('click', () => onAmbulance(id));
+        else marker.bindPopup(ambulancePopup(code, location));
+        const ambulance = { marker, element, etaElement, code, location, samples: [{ time: performance.now(), position }] };
+        ambulances.set(id, ambulance);
+        showAvailability(ambulance, state);
         setRoute(id, route);
       }
+      arrange();
       if (followed !== null) follow(followed);
     },
 
@@ -347,7 +476,6 @@ export function createCityMap(container, { onClick, onFollowEnd = () => {}, zoom
       }).addTo(map);
     },
 
-    /** Draws the compare tool's points and, when known, its route. */
     /** The routes a dispatcher compares. The current one is drawn already, so it only gets its number. */
     setRouteOptions(options) {
       compareLayer.clearLayers();
@@ -358,6 +486,7 @@ export function createCityMap(container, { onClick, onFollowEnd = () => {}, zoom
       });
     },
 
+    /** Draws the compare tool's points and, when known, its route. */
     setComparison(points, path = null) {
       compareLayer.clearLayers();
       if (path) L.polyline(path, { className: 'compare-line', interactive: false }).addTo(compareLayer);
@@ -376,14 +505,45 @@ export function createCityMap(container, { onClick, onFollowEnd = () => {}, zoom
     applyState({ ambulances: list, signals }) {
       showSignals(signals);
       const time = performance.now();
-      for (const { id, position, location } of list) {
+      for (const state of list) {
+        const { id, position, location } = state;
         const ambulance = ambulances.get(id);
         if (!ambulance) continue;
+        showAvailability(ambulance, state);
         ambulance.samples = addSample(ambulance.samples, { time, position });
         if (ambulance.location === location) continue;
         ambulance.location = location;
-        ambulance.marker.setPopupContent(ambulancePopup(ambulance.code, location));
+        if (!onAmbulance) ambulance.marker.setPopupContent(ambulancePopup(ambulance.code, location));
       }
+      arrange();
+    },
+
+    /** Switches one kind of thing on or off: free, busy, patients, hospitals, signals, routes or jams. */
+    setVisible(kind, visible) {
+      if (visible) hidden.delete(kind);
+      else hidden.add(kind);
+      if (!layers[kind]) arrange();
+      else if (visible) layers[kind].addTo(map);
+      else layers[kind].remove();
+      if (kind !== 'signals' || !visible) return;
+      for (const junction of junctions.values()) junction.last = ''; // Leaflet drew the rings again, without their state
+      showSignals(latestSignals);
+    },
+
+    /** Where calls are expected, stronger colour for more. Pass null to hide it. */
+    setExpectedCalls(expected) {
+      expectedLayer.clearLayers();
+      if (!expected) return;
+      expected.areas.forEach(({ position, callsPerHour }, i) => {
+        L.circle(position, {
+          renderer: heatCanvas, pane: 'heat', radius: expected.radiusMeters * 1.2, stroke: false, interactive: false,
+          fillColor: '#ff7ac6', fillOpacity: 0.04 + 0.66 * Math.min(1, callsPerHour / MANY_CALLS),
+        }).addTo(expectedLayer);
+        if (i >= 3) return;
+        L.marker(position, {
+          icon: labelIcon('expected-label', `${i + 1}`, [24, 24]), alt: `Area ${i + 1} by expected calls`, interactive: false, keyboard: false,
+        }).addTo(expectedLayer);
+      });
     },
 
     showRoads(visible) {
@@ -398,10 +558,7 @@ export function createCityMap(container, { onClick, onFollowEnd = () => {}, zoom
     showPoints: (points, bottomSpace = 0) => fit(points, bottomSpace),
 
     /** Shows every ambulance and hospital. */
-    showCity(bottomSpace = 0) {
-      const points = [...ambulances.values(), ...hospitals.values()].map(({ marker }) => marker.getLatLng());
-      if (points.length > 0) fit(points, bottomSpace, { paddingTopLeft: [30, 30], paddingBottomRight: [30, 30 + bottomSpace] });
-    },
+    showCity,
 
     /** Shows a patient and the ambulance that was sent, unless the visitor is looking at something else. */
     showTrip({ position, ambulanceId }) {

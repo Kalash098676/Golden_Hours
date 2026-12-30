@@ -1,7 +1,7 @@
 // Shapes the messages sent to browsers. They contain only what the UI needs.
 
 import { canDispatch, isLost } from '../core/duty.js';
-import { secondsRemaining } from '../core/movement.js';
+import { metersRemaining, secondsRemaining } from '../core/movement.js';
 import { pathGeometry } from '../core/routing/graph.js';
 import { junctionsAhead } from '../core/signals/corridor.js';
 import { priorityFor } from '../core/signals/policy.js';
@@ -61,6 +61,7 @@ export function stateMessage(graph, world, settings) {
         location: isLost(ambulance) ? 'LOST' : ambulance.mode, // DEMO, GPS, LOST or null
         free: canDispatch(ambulance),
         etaSeconds: ambulance.route && Math.ceil(secondsRemaining(graph, ambulance.route, cost)),
+        metersLeft: ambulance.route && Math.round(metersRemaining(graph, ambulance.route)),
       })),
       // Short on purpose, as this is sent 5 times a second:
       // [junction id, green or changing phase, state, ambulance being helped]

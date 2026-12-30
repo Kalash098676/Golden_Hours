@@ -1,17 +1,54 @@
-/** Explains the map's symbols. Closed at first, so it does not hide the map. */
-export default function MapLegend() {
+const LAYERS = [
+  ['free', 'Free ambulance', <span className="ambulance-marker">A1</span>],
+  ['busy', 'Busy ambulance, with its arrival time', <span className="ambulance-marker busy">A1</span>],
+  ['patients', 'Patient: Critical, Serious or Normal', (
+    <span className="mark-row">
+      <span className="emergency-marker still severity-1">C</span>
+      <span className="emergency-marker still severity-2">S</span>
+      <span className="emergency-marker still severity-3">N</span>
+    </span>
+  )],
+  ['hospitals', 'Hospital, click for beds', <span className="hospital-marker">H</span>],
+  ['signals', 'Signal, dashed ring: held for an ambulance', (
+    <span className="signal-pair"><i className="signal-light signal-red" /><i className="signal-light signal-yellow" /><i className="signal-light signal-green" /></span>
+  )],
+  ['routes', 'Route of an ambulance', <svg width="34" height="8" aria-hidden="true"><path className="route-line" d="M0 4h34" /></svg>],
+  ['jams', 'Traffic jam', <svg width="26" height="26" aria-hidden="true"><circle className="congestion-area" cx="13" cy="13" r="11" /></svg>],
+];
+
+/**
+ * Explains the symbols, and switches each kind on or off. Closed at first, so it does not hide the map.
+ * @param {{ shown: object, show: (layer: string, visible: boolean) => void }} layers  from useMapLayers
+ * @param {{ data: object|null, shown: boolean, setShown: Function }} expected  from useExpectedCalls
+ */
+export default function MapLegend({ layers, expected }) {
+  const hidden = LAYERS.filter(([key]) => !layers.shown[key]).length;
   return (
     <details className="map-legend">
-      <summary>Map key</summary>
+      <summary>Map key and filters{hidden > 0 && ` (${hidden} hidden)`}</summary>
       <ul>
-        <li><span className="ambulance-marker">A1</span>Ambulance and its route</li>
-        <li><span className="emergency-marker still severity-1">C</span>Critical patient</li>
-        <li><span className="emergency-marker still severity-2">S</span>Serious patient</li>
-        <li><span className="emergency-marker still severity-3">N</span>Normal patient</li>
-        <li><span className="hospital-marker">H</span>Hospital, click for beds</li>
-        <li><span className="signal-pair"><i className="signal-light signal-red" /><i className="signal-light signal-yellow" /><i className="signal-light signal-green" /></span>Signal</li>
-        <li><svg width="26" height="26" aria-hidden="true"><circle className="corridor-ring active" cx="13" cy="13" r="10" /></svg>Held for an ambulance</li>
+        {LAYERS.map(([key, text, symbol]) => (
+          <li key={key}>
+            <label>
+              <input type="checkbox" checked={layers.shown[key]} onChange={(event) => layers.show(key, event.target.checked)} />
+              <span className="symbol" aria-hidden="true">{symbol}</span>{text}
+            </label>
+          </li>
+        ))}
+        <li>
+          <label>
+            <input type="checkbox" checked={expected.shown} onChange={(event) => expected.setShown(event.target.checked)} />
+            <span className="symbol" aria-hidden="true"><span className="expected-mark" /></span>Where calls are expected
+          </label>
+        </li>
       </ul>
+      {expected.shown && expected.data && (
+        <p className="muted">
+          About {expected.data.callsPerHour.toFixed(1)} calls an hour from {expected.data.from}:00 to {expected.data.to}:00. The three busiest
+          areas have a number. Learned from made-up calls.
+        </p>
+      )}
+      <p className="muted">A number on an ambulance or patient means that several are close together. Click it to zoom in.</p>
     </details>
   );
 }

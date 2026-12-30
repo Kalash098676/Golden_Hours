@@ -20,6 +20,8 @@ const ORIGIN = 'http://localhost:5173';
 const graph = squareGraph();
 const tokens = createTokens('x'.repeat(40));
 const ID = 'a'.repeat(24);
+const everyHour = Array(24).fill(0.1);
+const demand = { zoneMeters: 300, zones: [{ id: '0-0', position: [0, 0], nodeIds: [...graph.nodes.keys()], weekday: everyHour, weekend: everyHour }] };
 let server;
 let hub;
 let runner;
@@ -39,7 +41,7 @@ before(async () => {
   const passwordHash = await hashPassword('right-password');
   const empty = async () => [];
   const app = createApp({
-    graph, runner, tokens,
+    graph, runner, tokens, demand,
     phones: createPhones({ onChange: (phones) => hub.broadcast({ type: 'phones.updated', payload: { phones } }) }),
     raceRunner: { canStart: () => false, get: () => undefined },
     allowedOrigins: [ORIGIN],
@@ -84,7 +86,7 @@ const ROUTES = [
   ['GET', '/network', ['admin', 'dispatcher', 'driver', 'hospital']],
   ['GET', '/ambulances', STAFF], ['POST', '/ambulances', ['admin']],
   ['PATCH', `/ambulances/${ID}`, ['admin']], ['DELETE', `/ambulances/${ID}`, ['admin']],
-  ['POST', `/ambulances/${ID}/reposition`, STAFF], ['GET', '/coverage', STAFF],
+  ['POST', `/ambulances/${ID}/reposition`, STAFF], ['GET', '/coverage', STAFF], ['GET', '/coverage/expected', STAFF],
   ['GET', '/hospitals', STAFF], ['POST', '/hospitals', ['admin']],
   ['PATCH', `/hospitals/${ID}`, ['admin']], ['DELETE', `/hospitals/${ID}`, ['admin']], ['POST', `/hospitals/${ID}/password`, ['admin']],
   ['GET', '/registrations', ['admin']], ['POST', `/registrations/${ID}/approve`, ['admin']],

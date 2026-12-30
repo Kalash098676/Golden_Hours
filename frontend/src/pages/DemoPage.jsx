@@ -6,6 +6,7 @@ import FleetList from '../components/FleetList.jsx';
 import Logo from '../components/Logo.jsx';
 import MapForm from '../components/MapForm.jsx';
 import MapLegend from '../components/MapLegend.jsx';
+import RouteCard from '../components/RouteCard.jsx';
 import MoveSuggestion from '../components/MoveSuggestion.jsx';
 import Notices from '../components/Notices.jsx';
 import SimControls from '../components/SimControls.jsx';
@@ -16,6 +17,8 @@ import TrafficPanel from '../components/TrafficPanel.jsx';
 import { openLocalSim } from '../demo/client.js';
 import { useAttempt } from '../hooks/useAttempt.js';
 import { useCoverage } from '../hooks/useCoverage.js';
+import { useExpectedCalls } from '../hooks/useExpectedCalls.js';
+import { useMapLayers } from '../hooks/useMapLayers.js';
 import { SEVERITIES, TYPES } from '../labels.js';
 import { updateMap } from '../map/applyMessage.js';
 import { createTripWatcher } from '../map/autoView.js';
@@ -32,6 +35,7 @@ export default function DemoPage() {
   const cityMap = useRef(null);
   const sim = useRef(null);
   const handleMapClick = useRef(null);
+  const handleAmbulance = useRef(null);
   const [live, dispatch] = useReducer(liveReducer, initialState);
   const [status, setStatus] = useState('loading'); // 'loading' | 'ready' | 'failed'
   // 'welcome' (first choice) | 'explore' | 'story' | 'result'
@@ -55,6 +59,8 @@ export default function DemoPage() {
     const map = createCityMap(mapElement.current, {
       onClick: (position) => handleMapClick.current(position),
       onFollowEnd: () => setFollowed(null),
+      onAmbulance: (id) => handleAmbulance.current(id),
+      overview: true,
       zoom: window.innerWidth < 760 ? 14 : 15,
       drawn: true,
     });
@@ -102,11 +108,15 @@ export default function DemoPage() {
   }), []);
   const loadCoverage = useCallback(() => sim.current.send('coverage'), []);
   const coverage = useCoverage({ live, cityMap, load: loadCoverage, active: exploring && status === 'ready', setError });
+  const loadExpected = useCallback(() => sim.current.send('expectedCalls'), []);
+  const expected = useExpectedCalls({ live, cityMap, load: loadExpected, active: exploring && status === 'ready', setError });
+  const layers = useMapLayers(cityMap);
   const send = (command, payload) => attempt(() => sim.current.send(command, payload));
 
   useEffect(() => { cityMap.current.setPin(place); }, [place]);
   useEffect(() => {
     // Check the place first, so nobody fills in a form for a spot without roads.
+    handleAmbulance.current = (id) => exploring && follow(id);
     handleMapClick.current = async (position) => {
       if (!exploring || disabled) return;
       setPlace((await send('checkPlace', { position })) ? position : null);
@@ -134,6 +144,8 @@ export default function DemoPage() {
     setError('');
     toggleTraffic(false);
     coverage.setView('off');
+    expected.setShown(false);
+    layers.showAll(); // the story needs everything
     setMode('emergency');
     setPlace(null);
     setFollowed(null);
@@ -177,6 +189,7 @@ export default function DemoPage() {
     setFollowed(next);
     cityMap.current.follow(next);
   }
+  const followedAmbulance = live.ambulances.find(({ id }) => id === followed);
 
   const removeNotice = useCallback((id) => dispatch({ type: 'notice.expired', payload: id }), []);
   function showCoverage(view) {
@@ -211,7 +224,10 @@ export default function DemoPage() {
             </div>
           )}
           {exploring && <Notices notices={live.notices} onExpire={removeNotice} />}
-          {exploring && <MapLegend />}
+          {exploring && <MapLegend layers={layers} expected={expected} />}
+          {exploring && followedAmbulance && !place && (
+          <RouteCard ambulance={followedAmbulance} emergencies={live.emergencies} junctions={junctions} onClose={() => follow(null)} />
+        )}
           {place && (
             <MapForm
               key={mode}

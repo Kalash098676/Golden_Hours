@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import {
-  addCongestion, assignAmbulance, cancelEmergency, compareRoutes, createEmergency, chooseRoute, getAssignmentOptions, getCoverage, getRouteOptions, getFinishedEmergencies, getHospitals, getNetwork, getPhones,
+  addCongestion, assignAmbulance, cancelEmergency, compareRoutes, createEmergency, chooseRoute, getAssignmentOptions, getCoverage, getExpectedCalls, getRouteOptions, getFinishedEmergencies, getHospitals, getNetwork, getPhones,
   getSignalDecisions, getTrafficLevels, removeCongestion, repositionAmbulance, updateSimulation,
 } from '../api/rest.js';
 import { openSocket } from '../api/socket.js';
@@ -10,6 +10,7 @@ import EmergencyList from '../components/EmergencyList.jsx';
 import FleetList from '../components/FleetList.jsx';
 import MapForm from '../components/MapForm.jsx';
 import MapLegend from '../components/MapLegend.jsx';
+import RouteCard from '../components/RouteCard.jsx';
 import MoveSuggestion from '../components/MoveSuggestion.jsx';
 import Notices from '../components/Notices.jsx';
 import PhonePanel from '../components/PhonePanel.jsx';
@@ -19,6 +20,8 @@ import Tabs from '../components/Tabs.jsx';
 import TrafficPanel from '../components/TrafficPanel.jsx';
 import { useAttempt } from '../hooks/useAttempt.js';
 import { useCoverage } from '../hooks/useCoverage.js';
+import { useExpectedCalls } from '../hooks/useExpectedCalls.js';
+import { useMapLayers } from '../hooks/useMapLayers.js';
 import { SEVERITIES, TYPES } from '../labels.js';
 import { updateMap } from '../map/applyMessage.js';
 import { createCityMap } from '../map/cityMap.js';
@@ -33,6 +36,7 @@ export default function LivePage({ user, onConnection }) {
   const mapElement = useRef(null);
   const cityMap = useRef(null);
   const handleMapClick = useRef(null);
+  const handleAmbulance = useRef(null);
   const [live, dispatch] = useReducer(liveReducer, initialState);
   const [connection, setConnection] = useState('connecting');
   const [city, setCity] = useState(null);
@@ -48,12 +52,16 @@ export default function LivePage({ user, onConnection }) {
   const [phones, setPhones] = useState([]); // real phones that share their movement
   const offline = connection !== 'live' || !live.sim;
   const coverage = useCoverage({ live, cityMap, load: getCoverage, active: !offline, setError });
+  const expected = useExpectedCalls({ live, cityMap, load: getExpectedCalls, active: !offline, setError });
+  const layers = useMapLayers(cityMap);
 
   useEffect(() => {
     // The map is created once, so its click handler looks up the latest function.
     const map = createCityMap(mapElement.current, {
       onClick: (position) => handleMapClick.current(position),
       onFollowEnd: () => setFollowed(null),
+      onAmbulance: (id) => handleAmbulance.current(id),
+      overview: true,
     });
     cityMap.current = map;
     let active = true;
@@ -147,6 +155,7 @@ export default function LivePage({ user, onConnection }) {
   }
 
   useEffect(() => {
+    handleAmbulance.current = follow;
     handleMapClick.current = (position) => {
       if (mode === 'compare') chooseComparePoint(position);
       else setPlace(position);
@@ -183,6 +192,7 @@ export default function LivePage({ user, onConnection }) {
     setFollowed(next);
     cityMap.current.follow(next);
   }
+  const followedAmbulance = live.ambulances.find(({ id }) => id === followed);
 
   const showRoutes = useCallback((options) => cityMap.current?.setRouteOptions(options), []);
   const removeNotice = useCallback((id) => dispatch({ type: 'notice.expired', payload: id }), []);
@@ -210,7 +220,10 @@ export default function LivePage({ user, onConnection }) {
           </div>
         )}
         <Notices notices={live.notices} onExpire={removeNotice} />
-        <MapLegend />
+        <MapLegend layers={layers} expected={expected} />
+        {followedAmbulance && !place && (
+          <RouteCard ambulance={followedAmbulance} emergencies={live.emergencies} junctions={city?.junctions ?? []} onClose={() => follow(null)} />
+        )}
         {place && (
           <MapForm
             key={mode}

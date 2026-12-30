@@ -3,7 +3,7 @@
 
 import { isLost } from '../duty.js';
 import { RuleError } from '../errors.js';
-import { departure, secondsRemaining } from '../movement.js';
+import { departure, metersRemaining, secondsRemaining } from '../movement.js';
 import { signalDelay } from '../signals/delay.js';
 import { priorityFor } from '../signals/policy.js';
 import { travelTimesNow } from '../traffic/travelTimes.js';
@@ -50,7 +50,7 @@ export function routeOptions(graph, world, emergencyId) {
     return {
       via, edgeIds,
       seconds: secondsRemaining(graph, route, cost),
-      meters: edgeIds.reduce((sum, id) => sum + graph.edges.get(id).length, 0) - route.offset,
+      meters: metersRemaining(graph, route),
       jam: edgeIds.some((id) => jammed.has(id)),
       signals: signalDelay(graph, world.signals, edgeIds, priority),
     };
