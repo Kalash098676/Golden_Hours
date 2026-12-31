@@ -238,6 +238,7 @@ export function tick(graph, world, { isolate = false } = {}) {
     ...(world.ownOnly && { ownOnly: true }),
     ...(world.shadow && { shadow: true }),
     ...(world.mustAccept && { mustAccept: true }), // crews have to say that they take a call, see offers.js
+    ...(world.withdrawn && { withdrawn: world.withdrawn }), // cancelled signal requests
     corridor: world.corridor,
     clock: world.clock,
     congestion: world.congestion,
@@ -348,6 +349,7 @@ function collectRequests(graph, world, cost) {
     if (!ambulance.route || !ambulance.emergencyId || isLost(ambulance)) continue; // green lights are only for patients
     const { severity } = world.emergencies.find(({ id }) => id === ambulance.emergencyId);
     for (const ahead of junctionsAhead(graph, ambulance.route, world.corridor.thresholdSeconds, cost)) {
+      if (world.withdrawn?.includes(`${ambulance.id} ${ahead.junctionId} ${ambulance.emergencyId}`)) continue; // a dispatcher cancelled this one
       const request = {
         ambulanceId: ambulance.id,
         code: ambulance.code,

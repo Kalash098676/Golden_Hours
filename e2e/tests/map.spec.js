@@ -134,5 +134,29 @@ test('a critical call asks the simulated signals, and the page says that they ar
   await page.getByRole('tab', { name: 'Signals' }).click();
   await expect(page.getByText('SIMULATION MODE')).toBeVisible();
   await expect(page.getByText(/PRIORITY REQUEST SENT|REQUEST ACKNOWLEDGED|PRIORITY APPROVED|GREEN PRIORITY ACTIVE/).first()).toBeVisible({ timeout: 40_000 });
+  await page.getByRole('button', { name: 'Pause' }).click(); // so that the request stays
+  await page.getByRole('button', { name: 'Cancel request' }).first().click();
+  await expect(page.getByText('REQUEST CANCELLED').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Resume' }).click();
   await page.getByRole('button', { name: '1x', exact: true }).click(); // the tests share one simulation
+});
+
+test('a wrong place is corrected without a new call', async ({ page }) => {
+  await page.goto('/#/demo');
+  await page.getByRole('button', { name: 'Explore on my own' }).click();
+  await page.getByRole('tab', { name: 'Dispatch' }).click();
+  await page.getByRole('button', { name: 'Add at map centre' }).click();
+  await page.getByRole('button', { name: 'Send ambulance' }).click();
+  await expect(page.locator('.route-arrow').first()).toBeAttached();
+  const marker = page.locator('.map .emergency-marker');
+  await page.getByRole('button', { name: 'Correct location' }).click();
+  await expect(page.getByText('Click the right place of the patient')).toBeVisible();
+  const map = await page.locator('.map').boundingBox();
+  await expect(async () => {
+    await page.mouse.click(map.x + map.width * 0.6, map.y + map.height * 0.35);
+    await page.getByRole('button', { name: 'Move the call here' }).click({ timeout: 700 });
+  }).toPass();
+  await expect(page.getByText('Location of the patient corrected')).toBeVisible();
+  await expect(marker).toHaveCount(1);
+  await expect(page.locator('.call')).toHaveCount(1);
 });

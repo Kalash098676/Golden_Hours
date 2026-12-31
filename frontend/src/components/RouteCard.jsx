@@ -37,6 +37,7 @@ export default function RouteCard({ ambulance, emergencies, junctions, onClose, 
         {signal && <><dt>Next signal</dt><dd>{signal}, in {nextSignal[1]} s</dd></>}
         {emergency?.offer && status === 'TO_PATIENT' && <><dt>Crew</dt><dd>{emergency.offer.acceptedAt === undefined ? 'Has not answered yet' : `Accepted by ${emergency.offer.acceptedBy}`}</dd></>}
         {street && <><dt>{ambulance.location === 'LOST' ? 'Last near' : 'Near'}</dt><dd>{street}</dd></>}
+        {!isUnknown && position && <><dt>Position</dt><dd>{position.map((value) => value.toFixed(5)).join(', ')}</dd></>}
         {speed != null && <><dt>Speed</dt><dd>{Math.round(speed)} km/h{gps?.heading != null && speed >= 5 && `, to the ${describeDirection(gps.heading)}`}</dd></>}
         {gps && <><dt>Exact to</dt><dd>About {gps.accuracy} m</dd></>}
       </dl>

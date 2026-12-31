@@ -18,7 +18,7 @@ export function takeSnapshot({ tick, simTime, realTime = false, clock, corridor,
     ambulances: ambulances.map(({ id, status, emergencyId, mode, nodeId, position, route }) => (
       mode === 'GPS' ? { id, status, emergencyId } : { id, status, emergencyId, nodeId, position, route }
     )),
-    hospitals: hospitals.map(({ id, freeBeds, bedsFreeAt, bedsAt }) => ({ id, freeBeds, bedsFreeAt, ...(bedsAt !== undefined && { bedsAt }) })),
+    hospitals: hospitals.map(({ id, freeBeds, bedsFreeAt, bedsAt, freeIcuBeds }) => ({ id, freeBeds, bedsFreeAt, ...(bedsAt !== undefined && { bedsAt }), ...(freeIcuBeds != null && { freeIcuBeds }) })),
     emergencies,
   };
 }
@@ -28,6 +28,7 @@ function newestOf(inSnapshot, stored) {
   if (!stored) return inSnapshot;
   if (!PROGRESS.includes(stored.status)) return null;
   if (!inSnapshot) return stored;
+  if ((stored.placeChanges?.length ?? 0) > (inSnapshot.placeChanges?.length ?? 0)) return stored; // never back to a wrong place
   const ahead = PROGRESS.indexOf(stored.status) - PROGRESS.indexOf(inSnapshot.status);
   return ahead > 0 || (ahead === 0 && stored.ambulanceId !== inSnapshot.ambulanceId) ? stored : inSnapshot;
 }
@@ -65,7 +66,7 @@ export function restoreWorld(graph, world, snapshot, stored) {
       const saved = savedHospitals.get(hospital.id);
       if (!saved) return { ...hospital };
       const freeBeds = Math.min(hospital.totalBeds, saved.freeBeds);
-      return { ...hospital, freeBeds, bedsFreeAt: saved.bedsFreeAt, ...(world.realTime && saved.bedsAt !== undefined && { bedsAt: saved.bedsAt }) };
+      return { ...hospital, freeBeds, bedsFreeAt: saved.bedsFreeAt, ...(world.realTime && saved.bedsAt !== undefined && { bedsAt: saved.bedsAt }), ...(world.realTime && saved.freeIcuBeds != null && { freeIcuBeds: saved.freeIcuBeds }) };
     }),
     ambulances: world.ambulances.map((ambulance) => placeOf(graph, ambulance, savedAmbulances.get(ambulance.id))),
     emergencies: [],

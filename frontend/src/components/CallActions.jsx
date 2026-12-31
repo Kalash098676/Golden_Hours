@@ -11,7 +11,7 @@ const REFRESH_MS = 3000; // ambulances move, so the times do too
  *   from the server or the demo
  * @param {(options: object[]) => void} onRoutes  draws routes on the map, an empty list removes them
  */
-export default function CallActions({ calls, emergency: { id, ambulanceId, status }, disabled, onRoutes, realOnly = false, shadow = false }) {
+export default function CallActions({ calls, emergency: { id, ambulanceId, status }, disabled, onRoutes, onCorrect, realOnly = false, shadow = false }) {
   const format = realOnly ? formatEstimate : formatDuration;
   const [open, setOpen] = useState(null); // 'assign' | 'routes' | 'cancel'
   const [options, setOptions] = useState(null);
@@ -58,6 +58,7 @@ export default function CallActions({ calls, emergency: { id, ambulanceId, statu
           </button>
         )}
         {!shadow && atWork && <button type="button" disabled={disabled} aria-expanded={open === 'routes'} onClick={() => show('routes')}>Compare routes</button>}
+        {!shadow && onCorrect && status !== 'TO_HOSPITAL' && <button type="button" disabled={disabled} onClick={() => { show(null); onCorrect(id); }}>Correct location</button>}
         {status !== 'TO_HOSPITAL' && <button type="button" disabled={disabled} aria-expanded={open === 'cancel'} onClick={() => show('cancel')}>Cancel call</button>}
       </div>
       {(open === 'assign' || open === 'routes') && !options && !error && <p className="muted" role="status">Loading…</p>}

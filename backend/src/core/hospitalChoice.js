@@ -53,7 +53,7 @@ export function answerPatient(world, { emergencyId, hospitalId, accept, reason, 
 
   const refusals = [...others, { hospitalId, hospitalName: old.hospitalName, reason, ...said }];
   const reserved = world.hospitals.find(({ id }) => id === hospitalId);
-  const isFull = reason === 'no_bed' && { freeBeds: 0, bedsAt: world.simTime };
+  const isFull = reason === 'no_bed' && { freeBeds: 0, freeIcuBeds: null, bedsAt: world.simTime };
   if (old.status === 'TO_HOSPITAL') {
     const emergency = { ...old, refusals, hospitalAnswer: { accepted: false, reason, ...said }, ...(isFull && { bedUnconfirmed: true }) };
     return replace(world, { emergency, hospitals: isFull ? [{ ...reserved, ...isFull }] : [] });

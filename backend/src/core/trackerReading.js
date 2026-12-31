@@ -42,6 +42,7 @@ export function readTrackerMessage(body, now) {
   if (ageSeconds < -CLOCK_AHEAD_SECONDS) return { trackerId, parked, ignored: 'CLOCK' };
   // Its time is also its number: a stored place that is sent later has a lower one.
   return { trackerId, parked, position: [latitude, longitude], quality: {
+    source: 'TRACKER',
     accuracy: accuracyOf(position), capturedAt, sequence: capturedAt, ageSeconds, heardAt: Math.min(now, capturedAt),
     speedKmh: isNumber(position.speed) && position.speed >= 0 && position.speed < 200 ? position.speed * KMH_PER_KNOT : null,
     heading: isNumber(position.course) && position.course >= 0 && position.course <= 360 ? position.course : null,

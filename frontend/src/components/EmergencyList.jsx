@@ -24,7 +24,7 @@ function Trip({ ambulance, realOnly }) {
 }
 
 /** @param {object} calls  what a dispatcher can do with a call, see CallActions.jsx */
-export default function EmergencyList({ calls, emergencies, finished, interrupted = [], realOnly = false, shadow = false, ambulances, onShow, onAdd, onAddRandom, disabled, onRoutes }) {
+export default function EmergencyList({ calls, emergencies, finished, interrupted = [], realOnly = false, shadow = false, ambulances, onShow, onAdd, onAddRandom, disabled, onRoutes, onCorrect }) {
   const ambulanceOf = (id) => ambulances.find((ambulance) => ambulance.id === id);
   const urgentFirst = [...emergencies].sort((a, b) => a.severity - b.severity);
 
@@ -59,7 +59,7 @@ export default function EmergencyList({ calls, emergencies, finished, interrupte
               <button type="button" className="link" onClick={() => onShow(pin ?? position)}>Show on map</button>
             </span>
             {calls.close && <CloseTrip onClose={(outcome, reason) => calls.close(id, outcome, reason)} status={status} lost={ambulanceOf(ambulanceId)?.location === 'LOST'} hospital={hospitalName} disabled={disabled} realOnly={realOnly} />}
-            {status !== 'ON_SCENE' && !(shadow && status === 'TO_HOSPITAL') && <CallActions shadow={shadow} key={status} calls={calls} emergency={{ id, ambulanceId, status }} disabled={disabled} onRoutes={onRoutes} realOnly={realOnly} />}
+            {status !== 'ON_SCENE' && !(shadow && status === 'TO_HOSPITAL') && <CallActions shadow={shadow} key={status} calls={calls} emergency={{ id, ambulanceId, status }} disabled={disabled} onRoutes={onRoutes} onCorrect={onCorrect} realOnly={realOnly} />}
           </li>
         ))}
       </ul>

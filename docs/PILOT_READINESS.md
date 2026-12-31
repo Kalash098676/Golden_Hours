@@ -277,3 +277,11 @@ I can build the interface and a clearly labelled fake for these, not the real th
 5. Monthly budget, and who is on call at night?
 
 "Not decided yet" is a fine answer. Stage A used today's map as the area. Stage B made the answer to 4 a setting.
+
+## Added on 2026-12-31: corrections by a dispatcher
+
+| Danger | What protects now | Test |
+|---|---|---|
+| The caller gave a wrong place | "Correct location" on the call. The ambulance gets a new route, the driver sees a warning, and a restart keeps the correction. **The crew still has to be phoned**, because an open navigation app does not hear of it | `placeCorrection.test.js` |
+| ICU beds look free but the number is old | A hospital can report them with its free beds. After 2 hours they are unknown. Nothing is decided with them, so a dispatcher has to ask | `realBeds.test.js` |
+| A dispatcher believes that a signal request is cancelled | "Cancelled" needs a yes of the controller, otherwise it says offline. Simulated only | `priorityDesk.test.js` |

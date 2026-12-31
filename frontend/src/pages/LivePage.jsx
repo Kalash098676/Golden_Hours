@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import {
   addCongestion, assignAmbulance, cancelEmergency, changeHospital, getHospitalOptions, closeTrip, compareRoutes, createEmergency, chooseRoute, enterAccepted, explainDecision, getAssignmentOptions, getCoverage, getExpectedCalls, getRouteOptions, getFinishedEmergencies, getHospitals, getInterrupted, getNetwork, getPhones,
-  erasePatientPlace, getPatientPlace, getSignalDecisions, getSignalPriority, getTrafficLevels, removeCongestion, repositionAmbulance, updateSimulation,
+  correctPlace, erasePatientPlace, getPatientPlace, getSignalDecisions, getSignalPriority, getTrafficLevels, removeCongestion, repositionAmbulance, updateSimulation,
 } from '../api/rest.js';
 import { openSocket } from '../api/socket.js';
 import CorridorPanel from '../components/CorridorPanel.jsx';
@@ -53,11 +53,12 @@ export default function LivePage({ user, onConnection }) {
   const [followed, setFollowed] = useState(null); // id of the ambulance the map stays on
   const [showRoads, setShowRoads] = useState(false);
   const { error, setError, attempt } = useAttempt();
-  // What a click on the map does: 'emergency' | 'congestion' | 'compare'
+  // What a click on the map does: 'emergency' | 'congestion' | 'compare' | 'correct'
   const [mode, setMode] = useState('emergency');
   const [place, setPlace] = useState(null); // the clicked place, while its form is open
   const [nearby, setNearby] = useState([]); // open calls close to the new one
   const request = useRef(null); // the key of the new call: a retry sends the same one, so it stays one call
+  const [correcting, setCorrecting] = useState(null); // id of the call whose place was wrong
   const [comparePoints, setComparePoints] = useState([]);
   const [showTraffic, setShowTraffic] = useState(false);
   const [comparison, setComparison] = useState(null);
@@ -199,6 +200,10 @@ export default function LivePage({ user, onConnection }) {
   }
 
   async function submitPlace(details) {
+    if (mode === 'correct') {
+      if (await attempt(() => correctPlace(correcting, { ...details, position: place }))) changeMode('emergency');
+      return;
+    }
     // The result comes back over the socket, like for every other client.
     const send = mode === 'congestion' ? addCongestion : createEmergency;
     const isRealCall = mode !== 'congestion' && realOnly;
@@ -252,6 +257,7 @@ export default function LivePage({ user, onConnection }) {
   const hint = place ? '' : {
     emergency: live.sim && live.emergencies.length === 0 ? 'Click the map where the patient is' : '',
     congestion: 'Click the map where traffic should slow down',
+    correct: 'Click the right place of the patient',
     compare: ['Click the start of the route', 'Now click the end'][comparePoints.length] ?? '',
   }[mode];
 
@@ -281,10 +287,10 @@ export default function LivePage({ user, onConnection }) {
         {place && (
           <MapForm
             key={mode}
-            title={mode === 'congestion' ? 'Add congestion' : 'New emergency'}
-            fields={mode === 'congestion' ? CONGESTION_FIELDS : realOnly ? [...EMERGENCY_FIELDS, ...PLACE_FIELDS] : EMERGENCY_FIELDS}
-            submitLabel={mode === 'congestion' ? 'Slow traffic here' : nearby.length > 0 ? (shadow ? 'It is another patient, record' : 'It is another patient, send') : shadow ? 'Record call' : 'Send ambulance'}
-            warning={nearby.length > 0 && <NearbyCalls calls={nearby} />}
+            title={{ congestion: 'Add congestion', correct: 'Correct the location' }[mode] ?? 'New emergency'}
+            fields={mode === 'congestion' ? CONGESTION_FIELDS : mode === 'correct' ? (realOnly ? PLACE_FIELDS : []) : realOnly ? [...EMERGENCY_FIELDS, ...PLACE_FIELDS] : EMERGENCY_FIELDS}
+            submitLabel={mode === 'congestion' ? 'Slow traffic here' : mode === 'correct' ? 'Move the call here' : nearby.length > 0 ? (shadow ? 'It is another patient, record' : 'It is another patient, send') : shadow ? 'Record call' : 'Send ambulance'}
+            warning={mode === 'correct' ? <p className="muted">{realOnly ? 'Leave the address empty to keep the old one. Phone the crew too.' : 'An ambulance on its way gets a new route.'}</p> : nearby.length > 0 && <NearbyCalls calls={nearby} />}
             disabled={offline}
             onSubmit={submitPlace}
             onCancel={() => changeMode('emergency')}
@@ -309,6 +315,7 @@ export default function LivePage({ user, onConnection }) {
                   <EmergencyList
                     calls={canAdmin ? ADMIN_CALLS : CALLS}
                     onRoutes={showRoutes}
+                    onCorrect={(id) => { changeMode('correct'); setCorrecting(id); }}
                     emergencies={live.emergencies}
                     finished={live.finished}
                     interrupted={live.interrupted}

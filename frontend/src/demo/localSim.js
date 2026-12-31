@@ -2,6 +2,7 @@
 // the server's messages, so the map and the lists do not know the difference.
 // It has no timer of its own: whoever owns it calls step().
 
+import { correctPlace } from '../../../backend/src/core/placeCorrection.js';
 import { assignmentOptions, cancelEmergency, reassign } from '../../../backend/src/core/assignment.js';
 import { SPECIALTY_FOR_TYPE } from '../../../backend/src/core/dispatch.js';
 import { createWorld, repositionAmbulance } from '../../../backend/src/core/engine.js';
@@ -96,6 +97,7 @@ export function createLocalSim({ graphData, predictions, hospitals, story, deman
     assignAmbulance: ({ id, from, to }) => runner.change((world) => reassign(graph, world, { emergencyId: id, from, to, by: 'visitor' })),
     routeOptions: ({ id }) => routeOptionsView(graph, runner.getWorld(), id),
     chooseRoute: ({ id, via }) => runner.change((world) => chooseRoute(graph, world, { emergencyId: id, via, by: 'visitor' })),
+    correctPlace: ({ id, position }) => runner.change((world) => correctPlace(graph, world, { emergencyId: id, pin: position, nodeId: requireNodeNear(graph, position, 'position').id, by: 'visitor' })),
     cancelEmergency: ({ id, reason }) => runner.change((world) => cancelEmergency(graph, world, { emergencyId: id, reason, by: 'visitor' })),
     removeCongestion: ({ id }) => runner.removeCongestion(id),
     checkPlace: ({ position }) => { requireNodeNear(graph, position, 'position'); },

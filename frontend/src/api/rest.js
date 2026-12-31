@@ -65,6 +65,8 @@ export const changeHospital = (id, change) => request('POST', `/emergencies/${id
 /** The route of its ambulance and other ways, with their shapes. */
 export const getRouteOptions = (id) => get(`/emergencies/${id}/routes`);
 export const chooseRoute = (id, via) => request('POST', `/emergencies/${id}/route`, { via });
+export const correctPlace = (id, place) => request('POST', `/emergencies/${id}/place`, place);
+export const cancelSignalRequest = (id) => request('POST', `/signal-priority/${id}/cancel`, {});
 export const cancelEmergency = (id, reason) => request('POST', `/emergencies/${id}/cancel`, { reason });
 /** Ends a trip by hand. See CLOSE_OUTCOMES and CLOSE_REASONS in labels.js. A reason is needed if the trip seems normal. */
 export const closeTrip = (id, outcome, reason) => request('POST', `/emergencies/${id}/close`, { outcome, reason });
@@ -124,7 +126,7 @@ export const resetHospitalPassword = (id) => request('POST', `/hospitals/${id}/p
 export const getOwnHospital = () => get('/hospital');
 export const getHospitalAccount = () => get('/hospital/account');
 /** How many beds are free for new patients. Only with real ambulances. */
-export const reportBeds = (freeBeds) => request('POST', '/hospital/beds', { freeBeds });
+export const reportBeds = (freeBeds, freeIcuBeds) => request('POST', '/hospital/beds', { freeBeds, freeIcuBeds });
 /** reason: see REFUSAL_REASONS in labels.js, only for a refusal */
 export const answerPatient = (id, accept, reason) => request('POST', `/hospital/patients/${id}/answer`, { accept, reason });
 export const choosePlan = (plan) => request('POST', '/hospital/plan', { plan });

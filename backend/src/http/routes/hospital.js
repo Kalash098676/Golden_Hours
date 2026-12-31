@@ -66,11 +66,13 @@ export function hospitalRoutes({ realOnly = false, graph, runner, hospitals, amb
 
   // Also with an unchanged number: it then counts as confirmed again.
   router.post('/beds', (req, res) => {
-    const freeBeds = requireWholeNumber(requireObject(req.body, ['freeBeds']).freeBeds, 'freeBeds', BEDS);
+    const body = requireObject(req.body, ['freeBeds', 'freeIcuBeds']);
+    const freeBeds = requireWholeNumber(body.freeBeds, 'freeBeds', BEDS);
+    const freeIcuBeds = body.freeIcuBeds == null ? null : requireWholeNumber(body.freeIcuBeds, 'freeIcuBeds', BEDS);
     const { hospitalId } = req.user;
     if (!runner.getWorld().hospitals.some(({ id }) => id === hospitalId)) throw closed();
-    describe(res, null, { freeBeds });
-    runner.change((world) => reportBeds(world, hospitalId, freeBeds));
+    describe(res, null, { freeBeds, ...(freeIcuBeds !== null && { freeIcuBeds }) });
+    runner.change((world) => reportBeds(world, hospitalId, freeBeds, freeIcuBeds));
     res.status(204).end();
   });
 

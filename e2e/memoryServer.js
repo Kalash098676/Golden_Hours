@@ -118,7 +118,7 @@ const allowedOrigins = [ALLOWED_ORIGINS];
 const sessions = createSessions({ tokens: createTokens(randomBytes(32).toString('hex')), onEnd: (id) => hub.endSession(id) });
 const none = async () => [];
 const priorityDesk = createPriorityDesk({
-  controller: createSimulatedController({ getWorld: runner.getWorld }),
+  controller: createSimulatedController({ getWorld: runner.getWorld, change: runner.change }),
   getNeeded: () => neededSignals(graph, runner.getWorld()),
   onChange: (requests) => hub?.broadcast({ type: 'priority.updated', payload: { requests } }),
 });

@@ -49,5 +49,11 @@ export function signalRoutes({ signals, decisions, runner, priorityDesk = NO_DES
     res.status(isNew ? 201 : 200).json(request);
   });
 
+  router.post('/signal-priority/:id/cancel', allow('admin', 'dispatcher'), async (req, res) => {
+    const request = await priorityDesk.cancel(req.params.id);
+    describe(res, `${request.code}, ${request.junctionName}`, { state: request.state });
+    res.json(request);
+  });
+
   return router;
 }

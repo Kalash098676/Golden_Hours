@@ -52,6 +52,7 @@ export default function DemoPage() {
   const [junctions, setJunctions] = useState([]);
   const [city, setCity] = useState(null); // for the search
   const [mode, setMode] = useState('emergency'); // what a click on the map adds
+  const [correcting, setCorrecting] = useState(null); // id of the call whose place was wrong
   const [place, setPlace] = useState(null);
   const [followed, setFollowed] = useState(null);
   const [showTraffic, setShowTraffic] = useState(false);
@@ -181,6 +182,10 @@ export default function DemoPage() {
   }
 
   async function submitPlace(details) {
+    if (mode === 'correct') {
+      if (await send('correctPlace', { id: correcting, position: place })) changeMode('emergency');
+      return;
+    }
     const command = mode === 'congestion' ? 'addCongestion' : 'createEmergency';
     if (await send(command, { ...details, position: place })) changeMode('emergency');
   }
@@ -211,7 +216,8 @@ export default function DemoPage() {
   const change = (changes) => send('updateSimulation', changes);
   let hint = '';
   if (exploring && !place) {
-    if (mode === 'congestion') hint = 'Click the map where traffic should slow down';
+    if (mode === 'correct') hint = 'Click the right place of the patient';
+    else if (mode === 'congestion') hint = 'Click the map where traffic should slow down';
     else if (live.emergencies.length === 0) hint = 'Click the map where the patient is';
   }
 
@@ -230,7 +236,7 @@ export default function DemoPage() {
           {hint && !error && (
             <div className="map-hint" role="status">
               {hint}
-              {mode === 'congestion' && <button type="button" onClick={() => changeMode('emergency')}>Cancel</button>}
+              {mode !== 'emergency' && <button type="button" onClick={() => changeMode('emergency')}>Cancel</button>}
             </div>
           )}
           {exploring && <MapTools cityMap={cityMap} city={city} ambulances={live.ambulances} emergencies={live.emergencies} onAmbulance={(id) => { if (id !== followed) follow(id); }} onLeave={leave} />}
@@ -242,9 +248,9 @@ export default function DemoPage() {
           {place && (
             <MapForm
               key={mode}
-              title={mode === 'congestion' ? 'Add a traffic jam' : 'New emergency'}
-              fields={mode === 'congestion' ? CONGESTION_FIELDS : EMERGENCY_FIELDS}
-              submitLabel={mode === 'congestion' ? 'Slow traffic here' : 'Send ambulance'}
+              title={{ congestion: 'Add a traffic jam', correct: 'Correct the location' }[mode] ?? 'New emergency'}
+              fields={{ congestion: CONGESTION_FIELDS, correct: [] }[mode] ?? EMERGENCY_FIELDS}
+              submitLabel={{ congestion: 'Slow traffic here', correct: 'Move the call here' }[mode] ?? 'Send ambulance'}
               disabled={disabled}
               onSubmit={submitPlace}
               onCancel={() => changeMode('emergency')}
@@ -316,6 +322,7 @@ export default function DemoPage() {
                         <EmergencyList
                           calls={calls}
                           onRoutes={showRoutes}
+                          onCorrect={(id) => { changeMode('correct'); setCorrecting(id); }}
                           emergencies={live.emergencies}
                           finished={live.finished}
                           ambulances={live.ambulances}

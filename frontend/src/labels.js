@@ -75,12 +75,14 @@ export const describeDirection = (heading) => DIRECTIONS[Math.round(heading / 45
 const placeAge = (seconds) => (seconds < 60 ? `${seconds} s ago` : seconds < 3600 ? `${Math.floor(seconds / 60)} min ago` : 'more than an hour ago');
 
 /** Where the place on the map comes from, and if it can be trusted. A simulated place is never called live. */
-export function describeTracking({ location, gps }) {
+export function describeTracking({ location, gps, duty, status }) {
+  if (duty === 'OFF' && status === 'AVAILABLE') return { text: 'OFF DUTY', tone: '', detail: 'It gets no calls. Its place on the map can be old.' };
+  const from = { PHONE: 'By the phone of its driver. ', TRACKER: 'By the GPS tracker in the vehicle. ' }[gps?.source] ?? '';
   if (location === 'LOST') return { text: 'GPS SIGNAL LOST', tone: 'badge-red', detail: `${gps ? `Last place ${placeAge(gps.ageSeconds)}. ` : ''}Do not rely on the place on the map. Phone the crew.` };
   if (location !== 'GPS') return { text: 'SIMULATED', tone: '', detail: 'A made-up ambulance. No real vehicle is here.' };
   if (!gps) return { text: 'GPS', tone: 'badge-blue', detail: 'How old this place is, is not known.' };
-  if (gps.ageSeconds > LIVE_SECONDS) return { text: 'LAST LOCATION RECEIVED', tone: 'badge-amber', detail: `${placeAge(gps.ageSeconds)}. The vehicle can be somewhere else by now.` };
-  return { text: 'LIVE GPS', tone: 'badge-green', detail: `Received ${placeAge(gps.ageSeconds)}` };
+  if (gps.ageSeconds > LIVE_SECONDS) return { text: 'STALE LOCATION', tone: 'badge-amber', detail: `Last received ${placeAge(gps.ageSeconds)}. The vehicle can be somewhere else by now.` };
+  return { text: gps.source === 'PHONE' ? 'PHONE GPS' : 'LIVE GPS', tone: 'badge-green', detail: `${from}Received ${placeAge(gps.ageSeconds)}` };
 }
 
 /** What an ambulance is doing, or why it cannot get a call. */
@@ -103,6 +105,7 @@ export const PRIORITY_STATES = {
   OFFLINE: ['CONTROLLER OFFLINE', 'badge-red'],
   EXPIRED: ['REQUEST EXPIRED', 'badge-amber'],
   PASSED: ['NORMAL OPERATION', ''],
+  CANCELLED: ['REQUEST CANCELLED', ''],
 };
 export const PRIORITY_REASONS = {
   SWITCHED_OFF: 'Priority is switched off', UNKNOWN_JUNCTION: 'The controller does not know this junction',
@@ -157,13 +160,13 @@ export function describeHospitalAnswer({ hospitalName, hospitalAnswer, bedUnconf
 }
 
 /** The free beds of a hospital. bedsAt is only there for real hospitals: the second (UTC) in which a person reported the number. */
-export function describeBeds({ freeBeds, totalBeds, bedsAt, bedsHidden = false }, now = Date.now()) {
+export function describeBeds({ freeBeds, freeIcuBeds, totalBeds, bedsAt, bedsHidden = false }, now = Date.now()) {
   if (bedsHidden) return 'Ask that hospital';
   if (bedsAt === undefined) return `${freeBeds} of ${totalBeds} free`;
   if (bedsAt === null) return 'Unknown, nobody has reported them';
   const age = describeAge(Math.max(0, now / 1000 - bedsAt));
   const isOld = freeBeds === null || now / 1000 - bedsAt > BEDS_VALID_SECONDS; // the map may not have heard of it yet
-  return isOld ? `Unknown, last report ${age}` : `${freeBeds} of ${totalBeds} free, reported ${age}`;
+  return isOld ? `Unknown, last report ${age}` : `${freeBeds} of ${totalBeds} free${freeIcuBeds == null ? '' : `, ${freeIcuBeds} of them ICU`}, reported ${age}`;
 }
 
 /** 1 -> "1 second", 48.2 -> "48 seconds", 75 -> "1:15 minutes" */

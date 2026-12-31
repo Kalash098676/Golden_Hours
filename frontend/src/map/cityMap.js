@@ -4,6 +4,7 @@
 import { tilesFrom } from './tiles.js';
 import L from 'leaflet';
 import { describeBeds, formatDuration, minutesOf } from '../labels.js';
+import { arrowsAlong } from './arrows.js';
 import { mayMoveMap } from './autoView.js';
 import { groupNear } from './groups.js';
 import { createMapTools } from './mapTools.js';
@@ -114,7 +115,10 @@ export function createCityMap(container, { onClick, onAmbulance, overview = fals
   const namePane = map.createPane('names');
   namePane.style.zIndex = 360;
   namePane.style.pointerEvents = 'none';
+  map.createPane('arrows').style.zIndex = 410; // above the routes, below every marker
+  map.getPane('arrows').style.pointerEvents = 'none';
   const streetLayer = L.layerGroup().addTo(map);
+  const borderLayer = L.layerGroup().addTo(map);
   const firstNames = L.layerGroup();
   const otherNames = L.layerGroup();
   const roadLayer = L.layerGroup();
@@ -341,7 +345,12 @@ export function createCityMap(container, { onClick, onAmbulance, overview = fals
     routes.delete(ambulanceId);
     if (!route || route.length < 2) return;
     const lines = ['route-glow', 'route-line'].map((className) => L.polyline(route, { className, interactive: false }));
-    routes.set(ambulanceId, L.layerGroup(lines).addTo(routeLayer));
+    const arrows = arrowsAlong(route).map(({ position, angle }) => {
+      const icon = labelIcon('route-arrow', '', [12, 12]);
+      icon.options.html.style.transform = `rotate(${angle}deg)`;
+      return L.marker(position, { icon, pane: 'arrows', interactive: false, keyboard: false, alt: '' });
+    });
+    routes.set(ambulanceId, L.layerGroup([...lines, ...arrows]).addTo(routeLayer));
   }
 
   function setEmergency({ id, pin, position: crossing, severity, status }) {
@@ -350,6 +359,7 @@ export function createCityMap(container, { onClick, onAmbulance, overview = fals
     const visible = ['WAITING', 'TO_PATIENT', 'ON_SCENE'].includes(status);
     const icon = withTag(labelIcon(`emergency-marker severity-${severity}`, SEVERITY_MARKS[severity], [26, 26]), SEVERITY_NAMES[severity]);
     if (visible && emergencies.has(id)) {
+      emergencies.get(id).setLatLng(position); // a dispatcher may have corrected it
       emergencies.get(id).setIcon(icon); // the driver may have changed the severity
     } else if (visible) {
       const marker = L.marker(position, { icon, alt: 'Emergency', interactive: false, keyboard: false, zIndexOffset: 500 });
@@ -384,6 +394,8 @@ export function createCityMap(container, { onClick, onAmbulance, overview = fals
       signalLayer.clearLayers();
       junctions.clear();
       roadShapes = roads;
+      borderLayer.clearLayers();
+      if (overview) L.rectangle(L.latLngBounds(roads.flat()), { className: 'area-border', fill: false, interactive: false }).addTo(borderLayer);
       if (drawn) drawStreets(roads, streets);
       L.polyline(roads, { renderer: canvas, pane: 'roads', color: '#6d87a8', weight: 1.5, interactive: false }).addTo(roadLayer);
       for (const { id, name, position, approaches } of list) {
@@ -417,10 +429,10 @@ export function createCityMap(container, { onClick, onAmbulance, overview = fals
       }
     },
 
-    setBeds({ id, freeBeds, bedsAt, bedsHidden }) {
+    setBeds({ id, freeBeds, freeIcuBeds, bedsAt, bedsHidden }) {
       const entry = hospitals.get(id);
       if (!entry) return;
-      entry.hospital = { ...entry.hospital, freeBeds, bedsAt, bedsHidden };
+      entry.hospital = { ...entry.hospital, freeBeds, freeIcuBeds, bedsAt, bedsHidden };
       entry.marker.setPopupContent(() => hospitalPopup(entry.hospital));
     },
 
@@ -611,6 +623,13 @@ export function createCityMap(container, { onClick, onAmbulance, overview = fals
 
     /** Shows every ambulance and hospital. */
     showCity,
+
+    /** Every open call, and the ambulances that are busy with them. */
+    showEmergencies() {
+      const busy = [...ambulances.values()].filter((ambulance) => ambulance.busy);
+      const points = [...emergencies.values(), ...busy.map(({ marker }) => marker)].map((marker) => marker.getLatLng());
+      if (points.length > 0) fit(points, 0);
+    },
 
     /** Shows a patient and the ambulance that was sent, unless the visitor is looking at something else. */
     showTrip({ position, ambulanceId }) {

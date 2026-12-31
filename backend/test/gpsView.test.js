@@ -20,6 +20,7 @@ test('a real place comes with its age, a simulated one with nothing', () => {
   assert.deepEqual(view(world, 53_000)[0].gps, { accuracy: 8, ageSeconds: 3, speedKmh: 32, heading: 91 });
   assert.equal('gps' in view(world, 53_000)[1], false);
   // A reading that is not used does not make the old place look newer.
+  assert.equal(view(startGps(graph, start, 'a1', [lat, lon], quality({ source: 'PHONE' })).world, 53_000)[0].gps.source, 'PHONE');
   const bad = moveByGps(graph, world, 'a1', [lat, lon], quality({ accuracy: 900, sequence: 2, capturedAt: 9000, heardAt: 58_000 })).world;
   assert.equal(view(bad, 60_000)[0].gps.ageSeconds, 10);
   const older = startGps(graph, start, 'a1', [lat, lon], quality({ heardAt: undefined })).world;

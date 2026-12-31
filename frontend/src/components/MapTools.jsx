@@ -94,6 +94,7 @@ export default function MapTools({ cityMap, city, ambulances, emergencies, onAmb
       <div className="map-buttons">
         <button type="button" onClick={findMe} disabled={asking}>{asking ? 'Asking…' : 'My location'}</button>
         <button type="button" onClick={() => { onLeave(); cityMap.current.showCity(); }}>All vehicles</button>
+        <button type="button" disabled={emergencies.length === 0} onClick={() => { onLeave(); cityMap.current.showEmergencies(); }}>Emergencies</button>
         <button type="button" onClick={toggleRuler} aria-pressed={ruler !== null}>Measure</button>
       </div>
       {open && list.length > 0 && (

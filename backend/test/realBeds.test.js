@@ -108,7 +108,22 @@ test('a hospital reports only its own beds', async (t) => {
   const own = { role: 'hospital', hospitalId: 'h1' };
   assert.equal(await post({ freeBeds: 4 }, own), 204);
   assert.deepEqual([bedsOf(runner.getWorld(), 'h1'), bedsOf(runner.getWorld(), 'h2')], [4, null]);
-  for (const body of [{}, { freeBeds: -1 }, { freeBeds: 1.5 }, { freeBeds: '3' }, { freeBeds: 2, hospitalId: 'h2' }]) assert.equal(await post(body, own), 400);
+  assert.equal(await post({ freeBeds: 4, freeIcuBeds: 2 }, own), 204);
+  assert.equal(bedView(runner.getWorld(), runner.getWorld().hospitals[0]).freeIcuBeds, 2);
+  assert.equal(await post({ freeBeds: 1, freeIcuBeds: 2 }, own), 409);
+  for (const body of [{ freeBeds: 4, freeIcuBeds: -1 }, {}, { freeBeds: -1 }, { freeBeds: 1.5 }, { freeBeds: '3' }, { freeBeds: 2, hospitalId: 'h2' }]) assert.equal(await post(body, own), 400);
   assert.equal(await post({ freeBeds: 6 }, own), 409);
   assert.equal(await post({ freeBeds: 1 }, { role: 'driver', ambulanceId: 'amb' }), 403);
+});
+
+test('ICU beds are shown only while the hospital stands by the number', () => {
+  const { world } = reportBeds(city(), 'h1', 3, 1);
+  const view = (now) => bedView(now, now.hospitals[0]).freeIcuBeds;
+  assert.equal(view(world), 1);
+  assert.equal(view(after(world, BEDS_VALID_SECONDS + 1)), null, 'too old is unknown');
+  assert.equal(view(reportBeds(world, 'h1', 2).world), undefined, 'a report without ICU beds does not confirm the old number');
+  assert.equal(view(updateHospital(world, 'h1', { freeBeds: 4 }).world), undefined);
+  assert.throws(() => reportBeds(city(), 'h1', 1, 2), /cannot be more/);
+  const saved = JSON.parse(JSON.stringify(takeSnapshot(world)));
+  assert.equal(view(restoreWorld(graph, city(), saved, []).world), 1, 'it survives a restart');
 });

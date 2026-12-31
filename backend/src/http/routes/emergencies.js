@@ -6,6 +6,7 @@ import { ownAmbulances } from '../hospitalView.js';
 import { changeHospital, hospitalOptions } from '../../core/hospitalChoice.js';
 import { ambulanceChoices, DISAGREE_REASONS, explainDecision, hideSuggestion, hospitalChoices, MISSED_REASONS, OUTSIDE, recordAmbulance, recordHospital } from '../../core/shadow.js';
 import { hidePatient, patientPlaceOf } from '../../core/patientData.js';
+import { correctPlace } from '../../core/placeCorrection.js';
 import { chooseRoute } from '../../core/routing/alternatives.js';
 import { answerOffer } from '../../core/offers.js';
 import { describe } from '../audit.js';
@@ -166,6 +167,17 @@ export function emergencyRoutes({ graph, runner, emergencies, audit, missedCalls
     const codeOf = (id) => runner.getWorld().ambulances.find((item) => item.id === id)?.code ?? (id === OUTSIDE ? 'another vehicle' : 'none');
     describe(res, emergencyId, { from: codeOf(from), to: codeOf(to) });
     runner.change((world) => (shadow ? recordAmbulance : reassign)(graph, world, { emergencyId, from, to, by: req.user.username, ...(shadow && { late }) }));
+    res.status(204).end();
+  });
+
+  // The place was wrong. The ambulance that is on its way gets a new route.
+  router.post('/:id/place', (req, res) => {
+    const emergencyId = requireId(req.params.id);
+    const body = requireObject(req.body, ['position', ...Object.keys(PLACE_FIELDS)]);
+    const node = requireNodeNear(graph, body.position, 'position');
+    const place = requirePlace(body);
+    describe(res, emergencyId);
+    runner.change((world) => correctPlace(graph, world, { emergencyId, pin: body.position, nodeId: node.id, place, by: req.user.username }));
     res.status(204).end();
   });
 

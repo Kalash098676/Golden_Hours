@@ -150,7 +150,7 @@ export default function HospitalPage() {
         <div><dt>Ambulances on duty</dt><dd>{onDuty} <span>of {ambulances.length}</span></dd></div>
       </dl>
 
-      {realOnly && <BedReport beds={live} onReport={(number) => change('Free beds reported.', () => reportBeds(number))} />}
+      {realOnly && <BedReport beds={live} onReport={(free, icu) => change('Free beds reported.', () => reportBeds(free, icu))} />}
 
       <section>
         <h2>Incoming patients</h2>

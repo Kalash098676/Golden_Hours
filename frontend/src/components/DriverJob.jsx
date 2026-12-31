@@ -30,6 +30,7 @@ export default function DriverJob({ text, job, ambulance, stale, realOnly = fals
           </span>
           <TripSteps status={status === 'DONE' ? 'TO_HOSPITAL' : status} labels={text.statuses} />
           {(status === 'TO_PATIENT' || status === 'ON_SCENE') && <PatientPlace emergency={job} labels={text.place} describeWalk={text.pinWalk} />}
+          {status === 'TO_PATIENT' && job.placeChanges && <strong role="alert">{text.placeCorrected}</strong>}
           <span className="muted">{job.hospitalName ?? text.waitingForBed}</span>
           {!stale && ambulance?.etaSeconds != null && (
             <span>{realOnly ? text.arrivingEstimate(minutesOf(ambulance.etaSeconds)) : ambulance.atRed ? text.waitingAtRed : text.arriving(formatDuration(ambulance.etaSeconds), ambulance.speedKmh)}</span>

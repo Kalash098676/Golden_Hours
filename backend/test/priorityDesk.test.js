@@ -10,9 +10,9 @@ import { loadGraph } from '../src/loadGraph.js';
 
 const item = { ambulanceId: 'a', junctionId: 'j', emergencyId: 'e', phase: 0, etaSeconds: 20, severity: 1 };
 
-function setUp({ send = () => ({ accepted: true }), observe = () => ({ decision: null }), ...options } = {}) {
+function setUp({ send = () => ({ accepted: true }), cancel, observe = () => ({ decision: null }), ...options } = {}) {
   const state = { now: 0, needed: [item], sent: 0, observe, ended: [] };
-  const controller = { kind: 'TEST', send: (request) => { state.sent += 1; return send(request); }, observe: (request) => state.observe(request) };
+  const controller = { kind: 'TEST', send: (request) => { state.sent += 1; return send(request); }, observe: (request) => state.observe(request), cancel };
   const desk = createPriorityDesk({ controller, getNeeded: () => state.needed, now: () => state.now, timeoutMs: 20, onEnd: (request) => state.ended.push(request), ...options });
   return { desk, state, at: () => desk.list()[0] };
 }
@@ -84,6 +84,50 @@ test('without a controller, and for a signal that is not on the way, nothing is 
   const { desk, state } = setUp();
   await assert.rejects(desk.request({ ambulanceId: 'a', junctionId: 'far' }), /does not need/);
   assert.equal(state.sent, 0);
+});
+
+test('a dispatcher cancels: only a confirmed cancel is one, and it is not asked again by itself', async () => {
+  const { desk, state, at } = setUp({ cancel: () => ({ cancelled: true }) });
+  await desk.check();
+  await desk.cancel(at().id);
+  assert.equal(at().state, 'CANCELLED');
+  state.now += 60_000;
+  await desk.check();
+  assert.equal(state.sent, 1);
+  await desk.request(item); // a person changes their mind
+  assert.equal(state.sent, 2);
+  await assert.rejects(desk.cancel('unknown'), /already ended/);
+  const silent = setUp({ cancel: () => null });
+  await silent.desk.check();
+  await silent.desk.cancel(silent.at().id);
+  assert.equal(silent.at().state, 'OFFLINE', 'nobody knows what the light does');
+});
+
+test('in the simulated city, cancelling gives the light back to its normal cycle', async () => {
+  const graph = await loadGraph();
+  const byLatitude = graph.junctions.list.toSorted((a, b) => a.position[0] - b.position[0]);
+  const [from, to] = [byLatitude[0], byLatitude.at(-1)].map(({ position }) => findNearestNode(graph, position).node.id);
+  let world = createEmergency(graph, createWorld(graph, {
+    ambulances: [{ id: 'a', code: 'AMB-1', nodeId: from }], signals: graph.junctions.list.map(({ id }) => ({ junctionId: id })), corridor: { enabled: true, thresholdSeconds: 30 },
+  }), { id: 'e', type: 'other', severity: 1, nodeId: to }).world;
+  const desk = createPriorityDesk({
+    controller: createSimulatedController({ getWorld: () => world, change: (make) => { ({ world } = make(world)); } }), getNeeded: () => neededSignals(graph, world),
+  });
+  const heldAt = (id) => world.signals.find(({ junctionId }) => junctionId === id).corridorFor;
+  for (let i = 0; i < 1500 && !desk.list().some(({ state }) => state === 'ACTIVE'); i++) {
+    world = tick(graph, world).world;
+    await desk.check();
+  }
+  const { id, junctionId } = desk.list().find(({ state }) => state === 'ACTIVE');
+  assert.equal(heldAt(junctionId), 'a');
+  await desk.cancel(id);
+  world = tick(graph, world).world;
+  await desk.check();
+  assert.equal(heldAt(junctionId), null);
+  assert.equal(desk.list().some((request) => request.junctionId === junctionId && request.state === 'ACTIVE'), false);
+  await desk.request({ ambulanceId: 'a', junctionId });
+  world = tick(graph, world).world;
+  assert.equal(heldAt(junctionId), 'a', 'asked again by a person');
 });
 
 test('in the simulated city: a critical call reaches green, a normal one asks for nothing, real ambulances never ask', async () => {

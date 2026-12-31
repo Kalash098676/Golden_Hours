@@ -239,7 +239,7 @@ async function main() {
   const priorityLog = createPriorityRequestRepository(db);
   const priorityRecorder = createRecorder({ save: (request) => priorityLog.save(request) });
   const priorityDesk = createPriorityDesk({
-    controller: realOnly ? null : createSimulatedController({ getWorld: runner.getWorld }),
+    controller: realOnly ? null : createSimulatedController({ getWorld: runner.getWorld, change: runner.change }),
     getNeeded: () => neededSignals(graph, runner.getWorld()),
     onChange: (requests) => hub?.broadcast({ type: 'priority.updated', payload: { requests } }),
     onEnd: priorityRecorder.record,

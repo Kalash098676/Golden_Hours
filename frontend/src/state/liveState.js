@@ -83,6 +83,9 @@ export function liveReducer(state, { type, payload }) {
 function addNotice({ notices, emergencies, ambulances }, emergency) {
   const { id, status, type, severity, ambulanceId, hospitalName } = emergency;
   const known = emergencies.find((item) => item.id === id);
+  if (known && (emergency.placeChanges?.length ?? 0) > (known.placeChanges?.length ?? 0)) {
+    return [...notices, { id: `${id}-place-${emergency.placeChanges.length}`, text: 'Location of the patient corrected' }].slice(-MAX_NOTICES);
+  }
   if (known?.status === status && known.ambulanceId === ambulanceId) return notices;
   const code = ambulances.find((ambulance) => ambulance.id === ambulanceId)?.code;
   const patient = `${SEVERITIES[severity]?.toLowerCase()} ${TYPES[type]?.toLowerCase()} patient`;

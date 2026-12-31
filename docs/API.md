@@ -76,6 +76,7 @@ A failed request answers with a code for programs and a message for people:
 | `POST /api/emergencies/:id/hospital` | Staff | `from`: the hospital that the page showed, or `null`. `to`: the new one. Possible until the patient has arrived |
 | `GET /api/emergencies/:id/routes` | Staff | The route now and up to two others |
 | `POST /api/emergencies/:id/route` | Staff | `via`: the road that belongs to the chosen route |
+| `POST /api/emergencies/:id/place` | Staff | Corrects a wrong place: `position`, and optionally the fields of an address. An ambulance on its way gets a new route. Only until someone has reached the patient, and not in shadow mode |
 | `POST /api/emergencies/:id/cancel` | Staff | `reason`: `duplicate`, `false_alarm` or `not_needed`. Only until someone has reached the patient |
 | `POST /api/emergencies/:id/close` | Staff | `outcome`: `arrived`, `other_vehicle` or `not_needed`. Only after someone has reached the patient, when the phone is silent or no hospital was found. With real ambulances also any other trip, with a `reason`: `phone_left`, `steps_not_pressed`, `plan_changed` or `mistake`. The call ends as `INTERRUPTED` |
 
@@ -116,7 +117,7 @@ Each request is about the hospital's own data.
 |---|---|---|
 | `GET /api/hospital` | Hospital | Beds, ambulances and patients on the way |
 | `POST /api/hospital/patients/:id/answer` | Hospital | `accept`: true, or false with a `reason`: `no_bed`, `no_specialist`, `no_equipment` or `closed`. Only with real ambulances. After a refusal another hospital is suggested; during the drive to the hospital a dispatcher has to decide |
-| `POST /api/hospital/beds` | Hospital | `freeBeds`: free for new patients, without those on the way. Only with real ambulances. The number counts for 2 hours, then `freeBeds` is `null` everywhere: unknown |
+| `POST /api/hospital/beds` | Hospital | `freeBeds`: free for new patients, without those on the way. Optional `freeIcuBeds`: how many of them are ICU beds. It is only shown. Only with real ambulances. The number counts for 2 hours, then `freeBeds` is `null` everywhere: unknown |
 | `GET /api/hospital/account` | Hospital | Drivers, plan, arrived patients and the severity log |
 | `POST /api/hospital/plan` | Hospital | `plan`. A demo, nothing is paid |
 | `POST /api/hospital/ambulances` | Hospital | `position`. Adds an ambulance, if the plan has room |
@@ -139,6 +140,7 @@ Each request is about the hospital's own data.
 | `GET /api/signal-decisions` | Staff | Who got a green light, and why. `limit` |
 | `GET /api/signal-priority` | Staff | `controller`: `SIMULATED`, or `null` with real ambulances. `requests`: open and newest ended ones, each with `state` and every step |
 | `POST /api/signal-priority` | Staff | `ambulanceId`, `junctionId`. Asks again for a signal that this ambulance reaches soon. 200 if it was asked already. 409 `NO_CONTROLLER` with real ambulances. **It never reaches a real traffic light** |
+| `POST /api/signal-priority/:id/cancel` | Staff | The simulated light goes back to its normal cycle. `state` is `CANCELLED` only if the controller confirmed it, otherwise `OFFLINE` |
 | `POST /api/routes/compare` | Staff | `from`, `to`. Dijkstra and A* side by side |
 | `PATCH /api/simulation` | Admin | `paused`, `speed` (1, 5, 10), `hour`, `dayType`, `corridorEnabled`, `corridorThreshold`, `autoMove` |
 

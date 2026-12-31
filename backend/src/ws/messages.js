@@ -42,8 +42,8 @@ const round = (value, digits) => Number(value.toFixed(digits));
 /** How good and how old the place of a real vehicle is. The age is counted here, because the clock of a browser can be wrong. */
 function gpsView({ mode, gps }, now) {
   if (mode !== 'GPS' || !gps?.heardAt) return null;
-  const { accuracy, heardAt, speedKmh, heading } = gps;
-  return { accuracy: Math.round(accuracy), ageSeconds: Math.max(0, Math.round((now - heardAt) / 1000)), speedKmh: speedKmh === null ? null : Math.round(speedKmh), heading: heading === null ? null : Math.round(heading) };
+  const { accuracy, heardAt, speedKmh, heading, source } = gps;
+  return { ...(source && { source }), accuracy: Math.round(accuracy), ageSeconds: Math.max(0, Math.round((now - heardAt) / 1000)), speedKmh: speedKmh === null ? null : Math.round(speedKmh), heading: heading === null ? null : Math.round(heading) };
 }
 
 /** Small and frequent: about 5 per second. */

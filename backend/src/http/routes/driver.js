@@ -43,7 +43,7 @@ function requireQuality({ accuracy, sequence, capturedAt, sentAt, speed = null, 
   if (speed !== null && (!Number.isFinite(speed) || speed < 0 || speed > MAX_SPEED_MPS)) throw invalidInput(`speed must be from 0 to ${MAX_SPEED_MPS} metres a second`);
   if (heading !== null && (!Number.isFinite(heading) || heading < 0 || heading > 360)) throw invalidInput('heading must be from 0 to 360');
   const ageSeconds = (sentAt - capturedAt) / 1000;
-  return { accuracy, sequence, capturedAt, ageSeconds, heardAt: Date.now() - Math.max(0, ageSeconds) * 1000, speedKmh: speed === null ? null : speed * 3.6, heading };
+  return { source: 'PHONE', accuracy, sequence, capturedAt, ageSeconds, heardAt: Date.now() - Math.max(0, ageSeconds) * 1000, speedKmh: speed === null ? null : speed * 3.6, heading };
 }
 
 export function driverRoutes({ graph, runner, emergencies, ambulances, hospitals, phoneStaleMs, serviceArea = serviceAreaOf(graph), trackers, crewContact = {}, realOnly = false, waitUntilSaved = async () => true }) {

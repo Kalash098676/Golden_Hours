@@ -59,7 +59,7 @@ export function updateHospital(world, id, changes) {
     hospitals: world.hospitals.map((item) => {
       if (item.id !== id) return item;
       const next = { ...item, ...changes };
-      if (world.realTime && changes.freeBeds !== undefined) next.bedsAt = world.simTime;
+      if (world.realTime && changes.freeBeds !== undefined) Object.assign(next, { bedsAt: world.simTime, freeIcuBeds: null }); // nobody has confirmed the ICU beds now
       if (next.freeBeds > next.totalBeds) throw new RuleError('Free beds cannot be more than total beds');
       return next;
     }),

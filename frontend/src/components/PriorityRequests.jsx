@@ -1,7 +1,12 @@
+import { cancelSignalRequest } from '../api/rest.js';
+import { useAttempt } from '../hooks/useAttempt.js';
 import { PRIORITY_REASONS, PRIORITY_STATES } from '../labels.js';
 
+const CANCELLABLE = ['ACKNOWLEDGED', 'APPROVED', 'ACTIVE'];
+
 /** What was asked from the signal controller, and what it answered. The newest is first. */
-export default function PriorityRequests({ controller, requests }) {
+export default function PriorityRequests({ controller, requests, disabled }) {
+  const { error, attempt } = useAttempt();
   return (
     <>
       <h3>Requests to signals {controller === 'SIMULATED' && <span className="badge">SIMULATION MODE</span>}</h3>
@@ -16,9 +21,11 @@ export default function PriorityRequests({ controller, requests }) {
             <strong>{code}, {junctionName}</strong>
             {reason && <span>{PRIORITY_REASONS[reason] ?? reason}</span>}
             <span className="muted">Asked at {new Date(steps[0].at).toLocaleTimeString('en-IN')}</span>
+            {CANCELLABLE.includes(state) && <span><button type="button" disabled={disabled} onClick={() => attempt(() => cancelSignalRequest(id))}>Cancel request</button></span>}
           </li>
         ))}
       </ul>
+      {error && <p className="error" role="alert">{error}</p>}
     </>
   );
 }

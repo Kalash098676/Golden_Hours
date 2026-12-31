@@ -48,7 +48,7 @@ test('a place is called live only if it is real and new', () => {
   const text = (ambulance) => describeTracking(ambulance).text;
   const gps = { accuracy: 8, ageSeconds: 3, speedKmh: 30, heading: 90 };
   assert.equal(text({ location: 'GPS', gps }), 'LIVE GPS');
-  assert.equal(text({ location: 'GPS', gps: { ...gps, ageSeconds: 40 } }), 'LAST LOCATION RECEIVED');
+  assert.equal(text({ location: 'GPS', gps: { ...gps, ageSeconds: 40 } }), 'STALE LOCATION');
   assert.equal(text({ location: 'LOST', gps }), 'GPS SIGNAL LOST');
   assert.equal(text({ location: 'DEMO' }), 'SIMULATED');
   assert.equal(text({ location: null }), 'SIMULATED');

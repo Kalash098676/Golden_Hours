@@ -21,5 +21,5 @@ export const canSeeCall = (user, emergency, world) => !scopeOf(user) || isCallOf
 
 /** How many beds another hospital has is not for this dispatcher. */
 export const hideBeds = (user, list, idOf) => list.map((item) => (
-  !scopeOf(user) || idOf(item) === scopeOf(user) ? item : { ...item, freeBeds: null, bedsAt: null, bedsHidden: true }
+  !scopeOf(user) || idOf(item) === scopeOf(user) ? item : { ...item, freeBeds: null, freeIcuBeds: null, bedsAt: null, bedsHidden: true }
 ));

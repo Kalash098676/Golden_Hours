@@ -92,7 +92,7 @@ const ROUTES = [
   ['PATCH', `/hospitals/${ID}`, ['admin']], ['DELETE', `/hospitals/${ID}`, ['admin']], ['POST', `/hospitals/${ID}/password`, ['admin']],
   ['GET', '/registrations', ['admin']], ['POST', `/registrations/${ID}/approve`, ['admin']],
   ['POST', `/registrations/${ID}/reject`, ['admin']],
-  ['GET', '/signals', STAFF], ['PATCH', '/signals/J1', ['admin']], ['GET', '/signal-decisions', STAFF], ['GET', '/signal-priority', STAFF], ['POST', '/signal-priority', STAFF],
+  ['GET', '/signals', STAFF], ['PATCH', '/signals/J1', ['admin']], ['GET', '/signal-decisions', STAFF], ['GET', '/signal-priority', STAFF], ['POST', '/signal-priority', STAFF], ['POST', '/signal-priority/1-1/cancel', STAFF], ['POST', `/emergencies/${ID}/place`, STAFF],
   ['GET', '/emergencies', STAFF], ['POST', '/emergencies', STAFF], ['GET', `/emergencies/${ID}`, STAFF],
   ['GET', `/emergencies/${ID}/options`, STAFF], ['POST', `/emergencies/${ID}/assign`, STAFF], ['POST', `/emergencies/${ID}/cancel`, STAFF],
   ['GET', `/emergencies/${ID}/routes`, STAFF], ['POST', `/emergencies/${ID}/route`, STAFF], ['POST', '/driver/step', ['driver']],

@@ -58,6 +58,7 @@ export default function MapLegend({ layers, expected, realOnly = false, hasBackg
             <span className="symbol" aria-hidden="true"><span className="expected-mark" /></span>Where calls are expected
           </label>
         </li>}
+        <li><span className="key-only"><span /><span className="symbol" aria-hidden="true"><svg width="26" height="26"><rect className="area-border" x="3" y="5" width="20" height="16" fill="none" /></svg></span>Edge of our road map. Routes end here</span></li>
         <li><span className="key-only"><span /><span className="symbol" aria-hidden="true"><span className="own-place" /></span>You, after “My location”</span></li>
       </ul>
       {hasBackground && (

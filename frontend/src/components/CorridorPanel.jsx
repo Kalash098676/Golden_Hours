@@ -77,7 +77,7 @@ export default function CorridorPanel({ ambulances, junctions, sim, canAdmin, de
 
       <Advice ambulances={ambulances} junctions={junctions} />
 
-      {priority && <PriorityRequests {...priority} />}
+      {priority && <PriorityRequests {...priority} disabled={disabled} />}
 
       <h3>Signal conflicts</h3>
       {decisions.length === 0 && <p className="muted">None yet. They appear when two ambulances need different greens.</p>}

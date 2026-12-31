@@ -403,7 +403,7 @@ year. The map library, the engine and the road data load only on pages that need
   a dispatcher has to decide.
 - **Crews answer.** Only when GoldenHour really sends ambulances (`FLEET_MODE=real`, `SHADOW_MODE=off`): the phone of a crew rings, and they accept or say why
   they cannot. After 30 seconds without an answer the next ambulance is asked, up to three. Then a dispatcher has to decide. The dispatcher can change it at any time.
-- **Where a place comes from.** The panel of an ambulance says `LIVE GPS`, `LAST LOCATION RECEIVED`, `GPS SIGNAL LOST` or `SIMULATED`. A made-up place is never called live.
+- **Where a place comes from.** The panel of an ambulance says `LIVE GPS` (a tracker), `PHONE GPS`, `STALE LOCATION`, `GPS SIGNAL LOST`, `OFF DUTY` or `SIMULATED`. A made-up place is never called live.
 - **Requests to signals.** Each request goes from sent to acknowledged, approved and green, or it is rejected, expired or offline. "Green" needs a report from the
   controller about the light itself. The only controller is a simulated one. With real ambulances there is none, and nothing can reach a real traffic light.
 - **No network.** What a driver presses waits on the phone and is sent once, in order, with the time it was pressed.

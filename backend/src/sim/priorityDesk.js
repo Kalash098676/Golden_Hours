@@ -1,5 +1,5 @@
 // Asks traffic signals for priority and writes down what really came back. It talks to any controller that has
-// send() and observe(). Only a simulated one exists. Nothing here can touch a real signal.
+// send(), observe() and cancel(). Only a simulated one exists. Nothing here can touch a real signal.
 //
 // A request is never "green" because we asked for it: only what the controller reports about the light itself counts.
 
@@ -18,8 +18,9 @@ export const STATES = {
   OFFLINE: 'OFFLINE', // no answer in time: nobody knows what the light does
   EXPIRED: 'EXPIRED',
   PASSED: 'PASSED', // no longer needed
+  CANCELLED: 'CANCELLED', // by a dispatcher, and the controller confirmed it
 };
-const ENDED = new Set(['REJECTED', 'EXPIRED', 'PASSED', 'OFFLINE']);
+const ENDED = new Set(['REJECTED', 'EXPIRED', 'PASSED', 'OFFLINE', 'CANCELLED']);
 const KEEP_ENDED = 20;
 const RETRY_MS = 15_000; // a junction that refused or was silent is not asked again at once
 
@@ -38,7 +39,7 @@ export function neededSignals(graph, world) {
 }
 
 /**
- * @param {object | null} options.controller  { kind, send(request), observe(request) }, both may return a promise. Null: there is none
+ * @param {object | null} options.controller  { kind, send(request), observe(request), cancel(request) }, all may return a promise. Null: there is none
  * @param {() => object[]} options.getNeeded  from neededSignals()
  * @param {(requests: object[]) => void} options.onChange
  * @param {(request: object) => void} options.onEnd  for the log. It has every step with its time
@@ -46,6 +47,7 @@ export function neededSignals(graph, world) {
 export function createPriorityDesk({ controller, getNeeded, onChange = () => {}, onEnd = () => {}, now = Date.now, timeoutMs = 3000, lifeMs = 120_000 }) {
   const open = new Map(); // key -> request
   let ended = [];
+  const unwanted = new Set(); // cancelled by a person: not asked again by itself
   let count = 0;
   let checking = false;
   const keyOf = ({ ambulanceId, junctionId, emergencyId }) => `${ambulanceId} ${junctionId} ${emergencyId}`;
@@ -113,7 +115,18 @@ export function createPriorityDesk({ controller, getNeeded, onChange = () => {},
       if (!controller) throw new RuleError('No signal controller is connected', 'NO_CONTROLLER');
       const needed = getNeeded().find((item) => item.ambulanceId === ambulanceId && item.junctionId === junctionId);
       if (!needed) throw new RuleError('This ambulance does not need this signal soon, or its patient is not urgent enough');
+      unwanted.delete(keyOf(needed));
       return submit(needed);
+    },
+    /** Without a clear yes of the controller nobody knows what the light does, so that is what the list says. */
+    async cancel(id) {
+      const request = [...open.values()].find((item) => item.id === id);
+      if (!request) throw new RuleError('This request has already ended');
+      unwanted.add(keyOf(request));
+      if (unwanted.size > 500) unwanted.delete(unwanted.values().next().value);
+      const answer = await ask(() => controller.cancel(request));
+      if (!ENDED.has(request.state)) move(request, answer?.cancelled === true ? STATES.CANCELLED : STATES.OFFLINE);
+      return request;
     },
     /** Called about once a second. */
     async check() {
@@ -126,7 +139,7 @@ export function createPriorityDesk({ controller, getNeeded, onChange = () => {},
           else if (now() >= request.expiresAt) move(request, STATES.EXPIRED);
         }
         const asked = (key) => ended.some((request) => keyOf(request) === key && now() - request.steps.at(-1).at < RETRY_MS);
-        await Promise.all([...needed].map(([key, item]) => (open.has(key) || !asked(key) ? submit(item) : null)));
+        await Promise.all([...needed].map(([key, item]) => (open.has(key) || (!asked(key) && !unwanted.has(key)) ? submit(item) : null)));
         await Promise.all([...open.values()].map(look));
       } finally {
         checking = false;
