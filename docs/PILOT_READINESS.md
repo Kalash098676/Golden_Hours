@@ -1,0 +1,150 @@
+# Pilot readiness
+
+**Goal:** a supervised shadow pilot with one private hospital in Bengaluru. GoldenHour watches real ambulances and suggests.
+People dispatch by their existing process and never depend on it.
+
+**Status, 31 December 2026: Phase 0 (plan). Not ready for real ambulances.** No fix below has been started, and there is no
+partner, no approval and no real data. Checked against commit `c749ea3`.
+
+How each finding was checked:
+
+- **Reproduced:** a script ran the real engine, without a server or a database, and the problem happened.
+- **Read:** seen in the code, not run.
+
+## 1. The ten findings
+
+All ten are right in substance. Three need a correction: 2, 9 and 10.
+
+| # | Finding | Result | Evidence |
+|---|---|---|---|
+| 1 | Time | **Confirmed**, reproduced | A stall of 60 s moved the clock by 0.5 s (`simRunner.js`, `MAX_CATCH_UP_SECONDS`). A restart goes on with the old `simTime` (`restore.js`). The clock always starts on a weekday at 09:00 (`travelTimes.js`, `DEFAULT_CLOCK`). The alert for 5 minutes of waiting uses `simTime` too (`monitor.js`) |
+| 2 | Patient location | **Confirmed**, reproduced | Only the nearest crossing is kept (`emergencies.js`, `requireNodeNear`). For random points on our map it is 40 m away at the median, 172 m at P90, and up to the limit of 300 m. *Correction:* 300 m is the limit, not the usual error |
+| 3 | Duplicate calls | **Confirmed**, reproduced | The same request sent twice sent two ambulances. The server makes the id, and nothing compares calls |
+| 4 | Driver acknowledgement | **Confirmed**, reproduced | A driver who never reacted still had the call after 10 minutes. Nobody else was asked, and no alert exists for it while the phone still sends its location |
+| 5 | GPS quality | **Confirmed**, reproduced | The phone sends only latitude and longitude. **Three single wrong readings turned a new call into "completed" in 0.8 s**: a jump of 698 m counted as arrived, a shift of 78 m as departed, one reading at the hospital as delivered |
+| 6 | Leaving the map | **Confirmed**, read | The page stops sharing outside a box of about 2.2 km around the centre, also during a trip (`shift.js`, `useDriverLocation.js`). The server refuses a place more than 300 m from the nearest crossing |
+| 7 | Beds | **Confirmed**, reproduced | A bed became free by itself (`engine.js`, `BED_STAY_SECONDS`). Only an admin can change beds (`fleet.js`). Nothing says how old a number is, and a hospital cannot refuse a patient |
+| 8 | Simulated data | **Confirmed**, read | In real mode the green corridor is still on, and the driver page still says what the signals do. Traffic comes from a model of made-up traffic |
+| 9 | One bad record | **Confirmed**, reproduced | One call with an unknown place stopped the loop, and a good call beside it stayed without an ambulance. Then the whole server restarts. *Correction:* "No route" cannot happen on today's map, because every crossing can be reached from every other one. It can on a larger map |
+| 10 | Ownership | **Partly** | Dispatch and hospital choice ignore the owner: reproduced, the ambulance of one hospital took its patient to another. *Correction:* hospitals already cannot see or change each other's data, and `hospital.test.js` tests this. What is missing: a policy, and staff accounts limited to one hospital |
+
+The README also contradicts itself, as you said. "Known limits" says that no service sends warnings and that browser errors are not
+collected. Both have worked since `039d94e`.
+
+### Problems that were not in the list
+
+| # | Problem | How checked | Why it matters |
+|---|---|---|---|
+| 11 | The time of a call is the time of its first save (`createdAt` in the emergencies repository) | Read | If the database is down, the call seems to come later than it did |
+| 12 | The dispatcher can change the ambulance, but not the hospital | Read | "The dispatcher can always override" is not true today |
+| 13 | A trip that seems to go on normally cannot be closed by hand (`closeTrip`) | Read | A phone left at the scene keeps the call open |
+| 14 | The page sends its last reading again every 2 s until the phone reports an error, which can take 30 s | Read | An old place looks new |
+| 15 | After two crashes the server starts without the live state | Read | Right for a demo. With real calls, a bad record must be set aside alone (finding 9) |
+| 16 | Calls with exact places are kept forever. Only the activity log expires, after 180 days | Read | Real places of patients need a time limit |
+| 17 | Any dispatcher sees every hospital and patient | Read | Fine with one hospital, not with two |
+
+## 2. Hazards
+
+"Harm" assumes real use without a second process. In a shadow pilot the existing process still protects the patient. The harm there is
+a wrong record or a misleading suggestion. Names of tests are planned, none exists yet.
+
+| ID | Failure | Harm | Protection today | Fix | Test |
+|---|---|---|---|---|---|
+| H1 | Time stops during a stall or restart | Late help looks fast, the alert for waiting comes late | None | UTC time for every step, passed into the core; day and hour of Asia/Kolkata | `realTime`: stall, restart, weekend, midnight, clock moved back |
+| H2 | The crew goes to the crossing, not to the patient | Minutes lost, wrong building | None | Keep pin, address, landmark, floor and access notes; show the pin | `patientPlace`: a pin 250 m from a road reaches the driver unchanged |
+| H3 | A retry creates a second call | Two ambulances for one patient, none for the next | A dispatcher can cancel as duplicate | Key per request; warning for a recent call nearby, never a silent merge | `duplicateCall`: same key, same answer, also after a restart |
+| H4 | The driver does not notice the call | Nobody goes | A dispatcher may notice and reassign | Offered, accepted, declined, timed out; next ambulance, then the dispatcher | `acknowledge`: every path, and two answers at once |
+| H5 | A wrong GPS reading moves the trip on | A patient counts as reached or delivered who is not | A silent phone is noticed after 30 s | Accuracy, time and number of each reading; several good ones in a row | `gpsQuality`: the three readings of finding 5 change nothing |
+| H6 | The ambulance leaves the map | Its place is lost during a trip | Alert "sends no location" | Track everywhere during a trip, say "no route available" | `outsideArea`: leave and return during a trip |
+| H7 | A bed number is wrong or old | The patient is turned away | None | No timer in real mode; age shown, old means unknown; accept or refuse | `realBeds`: unknown is never shown as free |
+| H8 | A simulated value looks real | A crew trusts a green light that does not exist | One line of text on the live map | No corridor in real mode; "estimate" on every ETA | `realLabels`: no signal claims on any page or in any message |
+| H9 | One bad record stops everything | All calls stop | Restart, alert, start without the state after two crashes | Set aside that call only, alert the dispatcher | `badRecord`: the call beside it still goes on |
+| H10 | The wrong hospital or fleet is chosen | Refused patient, dispute | A dispatcher can change the ambulance only | Policy per pilot; override of the hospital | `ownership`: each policy, each role |
+| H11 | The phone locks or loses its battery | Place lost, call unheard | The page keeps the screen on where it can; alert on a trip | Phase 2: native app or vehicle tracker | On real phones, with a written protocol |
+| H12 | No network at the driver | Steps lost or sent twice | An error message on the page | Queue on the phone, sent once and in order | `offlineQueue`: offline, doubled, reordered |
+| H13 | A stolen password | Patient data, false calls | Limited guesses, logins can be ended by an admin | Two-factor login, logout on the server, one account per person | `twoFactor`, `logout` |
+| H14 | Patient data leaks | Harm to the patient, legal risk | Few fields; alerts hold no patients or places | Fewest fields, limited roles, log of views, deletion | `privacy`: a marked fake patient appears in no log or alert |
+| H15 | The database is down | A call is lost at a restart | Warning on the map, retries, alert | Durable before confirming, or a clear degraded mode | `degradedMode` |
+| H16 | The only server is down | No suggestions, no map | Host restarts it, alert | Standby with lease and fencing | `failover` in the middle of a trip |
+| H17 | Two servers run at once | Two decisions for one call | The older one cannot save the live state, but still decides | The fence also covers every call and command | `failover`: the old one can no longer write |
+| H18 | Staff trust a suggestion too much | A worse decision than without us | None | Shadow mode sends nothing to drivers; suggestions are hidden until the real decision is recorded | `shadowMode`: no driver message can leave |
+| H19 | Real calls and demo data mix | Wrong reports, leaked data | Reports skip trips finished by the simulator | Separate server, database and address for the pilot | A pilot server refuses to start with simulated ambulances |
+| H20 | A wrong claim about time saved | Bad decision by the partner | `docs.test.js` checks numbers in the pitch | Sample sizes in every report, no savings claims | `shadowReport`: no result without a sample size |
+
+Every hazard stays **open** until its test passes. Open hazards get a named owner before the pilot. Until you name others, that is you.
+
+## 3. Plan
+
+Each fix starts with a failing test and is one small commit. All backend, frontend and browser tests pass after each phase. The
+simulation, the public demo and the published results stay as they are: a test compares results for fixed seeds before and after.
+
+### One change to your order
+
+A shadow pilot sends nothing to drivers. So a shadow pilot does not need acknowledgement (4), offline steps or a standby server, but it
+cannot start without privacy and login work. I suggest this order. It drops nothing:
+
+| Stage | Contents | Ends when |
+|---|---|---|
+| **A. Correct and honest records** | Findings 1, 2, 3, 5, 6, 8, 9, 11, 13, 14, README | Hazards H1 to H3, H5, H6, H8, H9 have passing tests |
+| **B. Hospital rules** | Findings 7, 10, 12, 17 | H7, H10 |
+| **C. Security and privacy** (your Phase 3) | Two-factor login, logout, accounts, retention (16), data map, scans | H13, H14, and a lawyer has read the notice |
+| **D. Needed for shadow use** (part of Phase 4) | Separate pilot server, tested backup and restore, always-on hosting, map tiles, load test, on-call alerts | H15, H19 |
+| **E. Location source** (part of Phase 2) | Compare app and tracker, you choose, then build | H11 on real vehicles |
+| **F. Shadow mode** (your Phase 5) | Suggestions beside real decisions, reports, CSV import, runbooks | H18, H20. **The shadow pilot can start here** |
+| **G. Before anyone leaves shadow mode** | Finding 4, loud alerts, offline queue, standby | H4, H12, H16, H17 and the go / no-go criteria |
+
+If you prefer your own order, I follow it. The work is the same, but the shadow pilot starts later.
+
+### Steps of stage A
+
+1. Fixed-seed test that guards the simulation and the published results.
+2. Real time: the server passes UTC time into the core. `simTime` stays for the simulation. Old trips stay readable.
+3. A failing call is set aside alone (9, 15).
+4. GPS readings with accuracy, time and number; several good ones in a row (5, 14).
+5. Tracking outside the map during a trip; service area as a setting (6). Measure a larger road map. Today finding the route from a phone
+   takes about 3 ms for 4,695 roads and checks every road, so it needs an index first.
+6. Exact pin, address, landmark, floor, access notes (2).
+7. Key per request and warning for nearby calls (3).
+8. No signal claims, "estimate" on every ETA (8).
+9. Closing any trip by hand, with a reason (13). Time of the call instead of the first save (11).
+10. README corrected.
+
+### Decisions I will bring to you
+
+- **Saving before confirming.** Today an ambulance goes even if the database is down, on purpose. Your Phase 4 wants the opposite. For
+  shadow use the difference is small. For real dispatch I suggest: save first, and if that fails, say so loudly and let the dispatcher
+  use the paper process.
+- **App or tracker** (stage E). Trackers do not depend on a driver's phone, but need the vendor's data feed.
+- **New services** cost money: hosting that never sleeps, map tiles, SMS, a monitoring service. I will compare prices then, not now.
+- **New packages**, if any, one by one with a reason.
+
+## 4. Blocked until someone else acts
+
+I can build the interface and a clearly labelled fake for these, not the real thing.
+
+| What | Who |
+|---|---|
+| Hospital partner, written agreement, contact for each shift | You and the hospital |
+| Real call records, bed numbers, rules for refusing patients | Hospital |
+| Vehicle tracker feed and its documentation | Hospital or tracker vendor |
+| SMS and push accounts | You |
+| Consent texts, India's DPDP Act, medical records, liability | **For a lawyer to confirm** |
+| Hindi and Kannada texts | Native speakers, ideally ambulance crews |
+| Medical review of severity and hospital choice | A doctor of the hospital |
+| Real traffic signals | Out of scope. This project never connects to them |
+
+## 5. What this plan does not prove
+
+- The checks ran on this computer with made-up ambulances. No real phone, vehicle, crew or network was involved.
+- Passing tests show that known failures are handled. They do not show that the system is safe for patients.
+- The ambulance suggestions and ETAs have never been compared with real trips. The shadow pilot exists to find that out.
+
+## 6. Questions before stage A
+
+1. Which hospital, how many ambulances, and what area?
+2. Who takes calls today, and with what tool?
+3. Driver phones, vehicle GPS trackers, or both?
+4. May one hospital's ambulance serve another hospital's patients?
+5. Monthly budget, and who is on call at night?
+
+"Not decided yet" is a fine answer. Stage A needs none of them, except the area for step 5.
