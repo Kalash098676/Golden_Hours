@@ -37,6 +37,7 @@ export function simulationRoutes({ runner, realOnly = false }) {
     const settings = parseSettings(req.body);
     // Real crews and patients do not stop, and the hour is the one in India.
     if (realOnly && (settings.paused || (settings.speed ?? 1) !== 1 || settings.hour !== undefined || settings.dayType !== undefined)) throw new HttpError(409, 'REAL_ONLY', 'Time cannot be changed while real ambulances are used');
+    if (realOnly && (settings.corridorEnabled || settings.corridorThreshold !== undefined)) throw new HttpError(409, 'REAL_ONLY', 'There are no signals while real ambulances are used');
     const answer = runner.updateSettings(settings);
     describe(res, null, req.body); // only checked settings, nothing secret
     res.json(answer);

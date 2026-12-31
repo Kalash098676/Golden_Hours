@@ -99,6 +99,13 @@ export function formatDuration(seconds) {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
 }
 
+/**
+ * For real ambulances: 157 -> "about 3 min". Our times come from made-up traffic, so seconds would promise too much.
+ * Next to it the page says that it is an estimate.
+ */
+export const minutesOf = (seconds) => Math.max(1, Math.round(seconds / 60));
+export const formatEstimate = (seconds) => `about ${minutesOf(seconds)} min`;
+
 /** 1 -> "1 second", 48.2 -> "48 seconds", 75 -> "1:15 minutes" */
 export function formatSeconds(seconds) {
   const whole = Math.round(seconds);

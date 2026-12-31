@@ -16,7 +16,7 @@ import { invalidInput, requireNodeNear, requireObject } from '../validate.js';
 const MAX_DRIVERS = 40; // disabled ones count too
 const COUNTED_DAYS = 30;
 
-export function hospitalRoutes({ graph, runner, hospitals, ambulances, users, emergencies, sessions }) {
+export function hospitalRoutes({ realOnly = false, graph, runner, hospitals, ambulances, users, emergencies, sessions }) {
   const router = Router();
   router.use(allow('hospital'));
   const closed = () => new HttpError(410, 'CLOSED', 'This hospital was closed by an administrator');
@@ -33,7 +33,7 @@ export function hospitalRoutes({ graph, runner, hospitals, ambulances, users, em
   router.get('/', (req, res) => {
     const overview = hospitalOverview(graph, runner.getWorld(), req.user.hospitalId);
     if (!overview) throw closed();
-    res.json(overview);
+    res.json({ ...overview, realOnly });
   });
 
   router.get('/account', async (req, res) => {

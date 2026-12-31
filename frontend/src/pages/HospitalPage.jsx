@@ -10,7 +10,7 @@ import PageHead from '../components/PageHead.jsx';
 import RemoveButton from '../components/RemoveButton.jsx';
 import { createChime, criticalIds, updateAlerts } from '../criticalAlert.js';
 import { useAttempt } from '../hooks/useAttempt.js';
-import { describeChange, describeCritical, formatDuration, SEVERITIES, STATUSES, TYPES } from '../labels.js';
+import { describeChange, describeCritical, formatDuration, formatEstimate, SEVERITIES, STATUSES, TYPES } from '../labels.js';
 
 const LIVE_EVERY_MS = 3000;
 const ACCOUNT_EVERY_MS = 20_000; // the severity log
@@ -118,7 +118,7 @@ export default function HospitalPage() {
     const problem = liveError || error;
     return <main className="page">{problem ? <p className="error" role="alert">{problem}</p> : <p className="muted" role="status">Loading…</p>}</main>;
   }
-  const { name, freeBeds, totalBeds, ambulances, incoming } = live;
+  const { name, freeBeds, totalBeds, ambulances, incoming, realOnly = false } = live;
   const { plan, plans, drivers, severityLog, countedDays, arrived = [] } = account; // an older server sends no arrivals
   const onDuty = ambulances.filter(({ duty }) => duty === 'ON').length;
   const newCritical = incoming.filter(({ id }) => alerts.includes(id));
@@ -126,7 +126,7 @@ export default function HospitalPage() {
 
   return (
     <main className="page">
-      <PageHead title={name}>Patients on their way, your ambulances and your drivers. This is a simulation. No real patients, beds or signals are involved.</PageHead>
+      <PageHead title={name}>Patients on their way, your ambulances and your drivers. {realOnly ? 'This is a test system: times are estimates, and bed numbers are not confirmed.' : 'This is a simulation. No real patients, beds or signals are involved.'}</PageHead>
       {(error || liveError) && <p className="error" role="alert">{error || liveError}</p>}
       <p className="saved" role="status">{done}</p>
 
@@ -166,12 +166,12 @@ export default function HospitalPage() {
                     <td><Severity level={severity} />{confirmed && <span className="muted">set by the crew</span>}</td>
                     <td>{STATUSES[status]}</td>
                     <td>{ambulance ?? 'Not one of yours'}</td>
-                    <td><strong>{arrivalSeconds === null ? 'Unknown, no location' : formatDuration(arrivalSeconds)}</strong></td>
+                    <td><strong>{arrivalSeconds === null ? 'Unknown' : realOnly ? formatEstimate(arrivalSeconds) : formatDuration(arrivalSeconds)}</strong></td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            <p className="muted">In simulated time, without waiting at red lights.</p>
+            <p className="muted">{realOnly ? 'Estimates. The real traffic is not known.' : 'In simulated time, without waiting at red lights.'}</p>
           </div>
         )}
       </section>

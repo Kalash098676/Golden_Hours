@@ -11,7 +11,8 @@ import { secondsOfDay, travelTimesNow } from '../core/traffic/travelTimes.js';
 function signalHelp(world, ambulance) {
   const { id, emergencyId } = ambulance;
   const emergency = emergencyId && world.emergencies.find((item) => item.id === emergencyId);
-  if (!emergency) return { priority: null, signalNow: null };
+  // Our signals are simulated, so real crews hear nothing about them.
+  if (!emergency || world.realTime) return { priority: null, signalNow: null };
   if (isLost(ambulance)) return { priority: 'LOST', signalNow: null };
   let signalNow = null;
   if (world.signals.some(({ corridorFor }) => corridorFor === id)) signalNow = 'HELPS';
@@ -29,8 +30,8 @@ function jamAhead({ congestion }, { route }) {
 const SIGNAL_NEAR_SECONDS = 60;
 
 /** [junction id, seconds] of the next signal on a trip with a patient, or null. */
-function nextSignal(graph, ambulance, cost) {
-  if (!ambulance.route || !ambulance.emergencyId || isLost(ambulance)) return null;
+function nextSignal(graph, world, ambulance, cost) {
+  if (world.realTime || !ambulance.route || !ambulance.emergencyId || isLost(ambulance)) return null;
   const [next] = junctionsAhead(graph, ambulance.route, SIGNAL_NEAR_SECONDS, cost);
   return next ? [next.junctionId, Math.ceil(next.etaSeconds)] : null;
 }
@@ -55,7 +56,7 @@ export function stateMessage(graph, world, settings) {
         speedKmh: ambulance.speedKmh,
         atRed: ambulance.atRed,
         jamAhead: jamAhead(world, ambulance),
-        nextSignal: nextSignal(graph, ambulance, cost),
+        nextSignal: nextSignal(graph, world, ambulance, cost),
         ...signalHelp(world, ambulance),
         duty: ambulance.duty,
         location: isLost(ambulance) ? 'LOST' : ambulance.mode, // DEMO, GPS, LOST or null
@@ -68,7 +69,7 @@ export function stateMessage(graph, world, settings) {
       })),
       // Short on purpose, as this is sent 5 times a second:
       // [junction id, green or changing phase, state, ambulance being helped]
-      signals: world.signals.map((s) => [s.junctionId, s.phase, s.state, s.corridorFor]),
+      signals: world.realTime ? [] : world.signals.map((s) => [s.junctionId, s.phase, s.state, s.corridorFor]),
     },
   };
 }

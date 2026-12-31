@@ -56,7 +56,8 @@ export function restoreWorld(graph, world, snapshot, stored) {
     ? atRealTime(world, Math.max(latest, world.simTime)).world
     : { simTime: tick / TICKS_PER_SECOND, clock: snapshot.clock };
   const next = {
-    ...world, ...time, tick, corridor: snapshot.corridor,
+    // A state of real ambulances always has the corridor off. That says nothing about the simulation.
+    ...world, corridor: snapshot.realTime ? world.corridor : snapshot.corridor, ...time, tick,
     congestion: snapshot.congestion.map((area) => ({ ...area, edgeIds: area.edgeIds.filter((id) => graph.edges.has(id)) })),
     hospitals: world.hospitals.map((hospital) => {
       const saved = savedHospitals.get(hospital.id);

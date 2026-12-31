@@ -23,13 +23,14 @@ const LAYERS = [
  * @param {{ shown: object, show: (layer: string, visible: boolean) => void }} layers  from useMapLayers
  * @param {{ data: object|null, shown: boolean, setShown: Function }} expected  from useExpectedCalls
  */
-export default function MapLegend({ layers, expected }) {
-  const hidden = LAYERS.filter(([key]) => !layers.shown[key]).length;
+export default function MapLegend({ layers, expected, realOnly = false }) {
+  const kinds = realOnly ? LAYERS.filter(([key]) => key !== 'signals') : LAYERS;
+  const hidden = kinds.filter(([key]) => !layers.shown[key]).length;
   return (
     <details className="map-legend">
       <summary>Map key and filters{hidden > 0 && ` (${hidden} hidden)`}</summary>
       <ul>
-        {LAYERS.map(([key, text, symbol]) => (
+        {kinds.map(([key, text, symbol]) => (
           <li key={key}>
             <label>
               <input type="checkbox" checked={layers.shown[key]} onChange={(event) => layers.show(key, event.target.checked)} />

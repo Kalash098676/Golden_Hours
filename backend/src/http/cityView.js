@@ -45,5 +45,7 @@ export function trafficLevels(graph, roads, world) {
 
 /** The possible routes of an ambulance, with their shapes. */
 export const routeOptionsView = (graph, world, emergencyId) => routeOptions(graph, world, emergencyId).map(
-  ({ edgeIds, signals, ...option }) => ({ ...option, signals: signals.signals, signalSeconds: signals.seconds, path: pathGeometry(graph, edgeIds) }),
+  ({ edgeIds, signals, ...option }) => ({
+    ...option, signals: world.realTime ? null : signals.signals, signalSeconds: world.realTime ? null : signals.seconds, path: pathGeometry(graph, edgeIds),
+  }),
 );

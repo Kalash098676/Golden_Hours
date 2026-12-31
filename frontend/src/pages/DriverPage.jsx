@@ -44,7 +44,7 @@ function LocationWarning({ text, location, onTrip, realOnly }) {
   return (
     <div className="notice" role="alert">
       <h3>{text.lostTitle}</h3>
-      <p>{onTrip ? text.lostOnTrip : text.lostFree}</p>
+      <p>{onTrip ? (realOnly ? text.lostOnTripReal : text.lostOnTrip) : text.lostFree}</p>
       {location.problem && <p>{text.locationProblems[location.problem]}</p>}
       {location.error && <p>{text.notSaved} <span lang="en">{location.error}</span></p>}
       {!location.sharing && <button type="button" onClick={location.share}>{text.shareAgain}</button>}
@@ -106,6 +106,8 @@ export default function DriverPage({ onConnection }) {
         if (type === 'snapshot') {
           map.applySnapshot(payload);
           setRealOnly(payload.realOnly === true);
+          map.setEstimates(payload.realOnly === true);
+          if (payload.realOnly) map.setVisible('signals', false);
           setAmbulance(payload.ambulances[0] ?? null);
           current = payload.emergencies[0] ?? null;
           setJob(current);
@@ -215,7 +217,7 @@ export default function DriverPage({ onConnection }) {
         {(job || ready) && (
           <section>
             <h2>{text.currentJob}</h2>
-            {job ? <DriverJob text={text} job={job} ambulance={ambulance} stale={stale} /> : <FoundPatient text={text} />}
+            {job ? <DriverJob text={text} job={job} ambulance={ambulance} stale={stale} realOnly={realOnly} /> : <FoundPatient text={text} />}
           </section>
         )}
         {!job && duty}
@@ -243,7 +245,7 @@ export default function DriverPage({ onConnection }) {
           </section>
         )}
         {job && languages}
-        <section><p className="muted">{text.simulation}</p></section>
+        <section><p className="muted">{realOnly ? text.notEmergency : text.simulation}</p></section>
       </aside>
     </div>
   );

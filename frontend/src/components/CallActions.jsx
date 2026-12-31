@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useAttempt } from '../hooks/useAttempt.js';
-import { CANCEL_REASONS, formatDuration } from '../labels.js';
+import { CANCEL_REASONS, formatDuration, formatEstimate } from '../labels.js';
 
 const REFRESH_MS = 3000; // ambulances move, so the times do too
 
@@ -11,7 +11,8 @@ const REFRESH_MS = 3000; // ambulances move, so the times do too
  *   from the server or the demo
  * @param {(options: object[]) => void} onRoutes  draws routes on the map, an empty list removes them
  */
-export default function CallActions({ calls, emergency: { id, ambulanceId, status }, disabled, onRoutes }) {
+export default function CallActions({ calls, emergency: { id, ambulanceId, status }, disabled, onRoutes, realOnly = false }) {
+  const format = realOnly ? formatEstimate : formatDuration;
   const [open, setOpen] = useState(null); // 'assign' | 'routes' | 'cancel'
   const [options, setOptions] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -65,7 +66,7 @@ export default function CallActions({ calls, emergency: { id, ambulanceId, statu
           {options.map(({ ambulanceId: to, code, seconds, current, recommended }) => (
             <li key={to}>
               <strong>{code}</strong>
-              <span>{seconds === null ? 'Time unknown' : formatDuration(seconds)}{recommended && <span className="muted"> fastest</span>}</span>
+              <span>{seconds === null ? 'Time unknown' : format(seconds)}{recommended && <span className="muted"> fastest</span>}</span>
               {current ? <span className="muted">On its way</span> : (
                 <button type="button" disabled={disabled || busy} onClick={() => act(() => calls.assign(id, { from: ambulanceId, to }))}>Send {code}</button>
               )}
@@ -74,7 +75,7 @@ export default function CallActions({ calls, emergency: { id, ambulanceId, statu
           {!options.some(({ current }) => !current) && <li className="muted">No other ambulance is free now.</li>}
         </ul>
       )}
-      {open === 'assign' && options?.length > 0 && <p className="muted">Driving time in the traffic now, without red lights.</p>}
+      {open === 'assign' && options?.length > 0 && <p className="muted">{realOnly ? 'Estimates. The real traffic is not known.' : 'Driving time in the traffic now, without red lights.'}</p>}
       {routes && (
         <>
           <ul className="options routes">
@@ -82,9 +83,9 @@ export default function CallActions({ calls, emergency: { id, ambulanceId, statu
               <li key={via ?? 'current'}>
                 <strong>{i + 1}</strong>
                 <span>
-                  {formatDuration(seconds)}, {(meters / 1000).toFixed(1)} km
+                  {format(seconds)}, {(meters / 1000).toFixed(1)} km
                   <span className="muted">
-                    {signals === 0 ? 'No signals' : `${signals} ${signals === 1 ? 'signal' : 'signals'}, about ${Math.round(signalSeconds)} s at red`}{jam && ', traffic jam'}
+                    {signals === null ? '' : signals === 0 ? 'No signals' : `${signals} ${signals === 1 ? 'signal' : 'signals'}, about ${Math.round(signalSeconds)} s at red`}{jam && ', traffic jam'}
                   </span>
                 </span>
                 {current ? <span className="muted">Route now</span> : (
@@ -94,7 +95,10 @@ export default function CallActions({ calls, emergency: { id, ambulanceId, statu
             ))}
             {routes.length === 1 && <li className="muted">There is no other sensible route.</li>}
           </ul>
-          <p className="muted">Times are without red lights. The wait at red is an average from the signal timings. A critical patient gets green lights, so none is expected.</p>
+          <p className="muted">
+            {realOnly ? 'Estimates. The real traffic is not known.'
+              : 'Times are without red lights. The wait at red is an average from the signal timings. A critical patient gets green lights, so none is expected.'}
+          </p>
         </>
       )}
       {open === 'cancel' && (

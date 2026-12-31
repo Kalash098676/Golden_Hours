@@ -1,8 +1,8 @@
-import { formatDuration } from '../labels.js';
+import { formatDuration, formatEstimate } from '../labels.js';
 import AmbulanceBadge from './AmbulanceBadge.jsx';
 
 /** Click an ambulance to keep the map on it, and again to stop. */
-export default function FleetList({ ambulances, followed, onFollow }) {
+export default function FleetList({ ambulances, followed, onFollow, realOnly = false }) {
   const free = ambulances.filter((ambulance) => ambulance.free).length;
   return (
     <section>
@@ -13,11 +13,12 @@ export default function FleetList({ ambulances, followed, onFollow }) {
             <button type="button" onClick={() => onFollow(id)} aria-pressed={id === followed} title="Keep the map on this ambulance">
               <strong>{code}</strong>
               <AmbulanceBadge ambulance={{ status, etaSeconds, ...rest }} />
-              <span className="muted">{etaSeconds == null ? '' : formatDuration(etaSeconds)}</span>
+              <span className="muted">{etaSeconds == null ? '' : realOnly ? formatEstimate(etaSeconds) : formatDuration(etaSeconds)}</span>
             </button>
           </li>
         ))}
       </ul>
+      {realOnly && <p className="muted">Times are estimates.</p>}
     </section>
   );
 }

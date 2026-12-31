@@ -2,7 +2,7 @@
 // 60 position changes per second never cause a React re-render.
 
 import L from 'leaflet';
-import { formatDuration } from '../labels.js';
+import { formatDuration, minutesOf } from '../labels.js';
 import { mayMoveMap } from './autoView.js';
 import { groupNear } from './groups.js';
 import { addSample, positionAt, RENDER_DELAY_MS } from './interpolation.js';
@@ -215,11 +215,12 @@ export function createCityMap(container, { onClick, onAmbulance, overview = fals
     }
   }
 
+  let estimates = false; // real ambulances: no times in seconds
   /** Green: free. Outlined: busy, with the minutes until it arrives. Filled blue: with the patient on board. Grey: cannot get a call. */
   function showAvailability(ambulance, { status, free, etaSeconds, emergencyId, location }) {
     ambulance.busy = status !== undefined && status !== 'AVAILABLE';
     const state = ambulance.busy ? `busy${status === 'TO_HOSPITAL' ? ' loaded' : ''}` : free === false ? 'off' : '';
-    const eta = emergencyId && etaSeconds != null && location !== 'LOST' ? formatDuration(etaSeconds) : '';
+    const eta = emergencyId && etaSeconds != null && location !== 'LOST' ? (estimates ? `~${minutesOf(etaSeconds)} min` : formatDuration(etaSeconds)) : '';
     if (ambulance.state !== state) {
       ambulance.state = state;
       ambulance.element.className = `ambulance-marker ${state}`;
@@ -412,6 +413,7 @@ export function createCityMap(container, { onClick, onAmbulance, overview = fals
 
     setRoute,
     setEmergency,
+    setEstimates(on) { estimates = on; },
 
     /** Real phones that share their location. */
     setPhones(list) {

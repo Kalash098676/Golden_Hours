@@ -55,6 +55,7 @@ export default function LivePage({ user, onConnection }) {
   const [showTraffic, setShowTraffic] = useState(false);
   const [comparison, setComparison] = useState(null);
   const [phones, setPhones] = useState([]); // real phones that share their movement
+  const realOnly = live.sim?.realOnly === true;
   const offline = connection !== 'live' || !live.sim;
   const coverage = useCoverage({ live, cityMap, load: getCoverage, active: !offline, setError });
   const expected = useExpectedCalls({ live, cityMap, load: getExpectedCalls, active: !offline, setError });
@@ -107,6 +108,11 @@ export default function LivePage({ user, onConnection }) {
         if (message.type === 'phones.updated') {
           setPhones(message.payload.phones);
           return;
+        }
+        if (message.type === 'snapshot') {
+          const real = message.payload.realOnly === true;
+          map.setEstimates(real);
+          if (real) map.setVisible('signals', false); // ours are simulated, so they are not shown next to real ambulances
         }
         updateMap(map, message);
         dispatch(message);
@@ -182,7 +188,7 @@ export default function LivePage({ user, onConnection }) {
   async function submitPlace(details) {
     // The result comes back over the socket, like for every other client.
     const send = mode === 'congestion' ? addCongestion : createEmergency;
-    const isRealCall = mode !== 'congestion' && live.sim?.realOnly;
+    const isRealCall = mode !== 'congestion' && realOnly;
     if (isRealCall) request.current ??= crypto.randomUUID();
     const done = await attempt(() => send({
       ...details, position: place, ...(isRealCall && { requestKey: request.current, evenIfNearby: nearby.length > 0 }),
@@ -245,15 +251,15 @@ export default function LivePage({ user, onConnection }) {
           </p>
         )}
         <Notices notices={live.notices} onExpire={removeNotice} />
-        <MapLegend layers={layers} expected={expected} />
+        <MapLegend layers={layers} expected={expected} realOnly={realOnly} />
         {followedAmbulance && !place && (
-          <RouteCard ambulance={followedAmbulance} emergencies={live.emergencies} junctions={city?.junctions ?? []} onClose={() => follow(null)} />
+          <RouteCard ambulance={followedAmbulance} emergencies={live.emergencies} junctions={city?.junctions ?? []} onClose={() => follow(null)} realOnly={realOnly} />
         )}
         {place && (
           <MapForm
             key={mode}
             title={mode === 'congestion' ? 'Add congestion' : 'New emergency'}
-            fields={mode === 'congestion' ? CONGESTION_FIELDS : live.sim?.realOnly ? [...EMERGENCY_FIELDS, ...PLACE_FIELDS] : EMERGENCY_FIELDS}
+            fields={mode === 'congestion' ? CONGESTION_FIELDS : realOnly ? [...EMERGENCY_FIELDS, ...PLACE_FIELDS] : EMERGENCY_FIELDS}
             submitLabel={mode === 'congestion' ? 'Slow traffic here' : nearby.length > 0 ? 'It is another patient, send' : 'Send ambulance'}
             warning={nearby.length > 0 && <NearbyCalls calls={nearby} />}
             disabled={offline}
@@ -286,20 +292,21 @@ export default function LivePage({ user, onConnection }) {
                     disabled={offline}
                     onShow={(position) => { setFollowed(null); cityMap.current.follow(null); cityMap.current.showPlace(position); }}
                     onAdd={() => { changeMode('emergency'); setPlace(cityMap.current.getCenter()); }}
-                    onAddRandom={live.sim?.realOnly ? undefined : city && addRandomEmergency}
-                    realOnly={live.sim?.realOnly}
+                    onAddRandom={realOnly ? undefined : city && addRandomEmergency}
+                    realOnly={realOnly}
                   />
-                  <MoveSuggestion suggestion={coverage.data?.suggestion} disabled={offline} onMove={moveAmbulance} />
-                  <FleetList ambulances={live.ambulances} followed={followed} onFollow={follow} />
+                  {/* It follows made-up calls, so it is no advice for real ambulances. */}
+                  {!realOnly && <MoveSuggestion suggestion={coverage.data?.suggestion} disabled={offline} onMove={moveAmbulance} />}
+                  <FleetList ambulances={live.ambulances} followed={followed} onFollow={follow} realOnly={realOnly} />
                   <PhonePanel phones={phones} disabled={offline} onShow={(position) => cityMap.current.showPlace(position)} />
                 </>
               ),
             },
-            {
+            ...(realOnly ? [] : [{
               key: 'signals',
               label: 'Signals',
               content: <CorridorPanel ambulances={live.ambulances} junctions={city?.junctions ?? []} canAdmin={canAdmin} sim={live.sim} decisions={live.decisions} disabled={offline} onChange={change} />,
-            },
+            }]),
             {
               key: 'traffic',
               label: 'Traffic',

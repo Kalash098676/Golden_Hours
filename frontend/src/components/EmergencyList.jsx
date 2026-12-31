@@ -3,16 +3,16 @@ import CloseTrip from './CloseTrip.jsx';
 import EmptyState from './EmptyState.jsx';
 import PatientPlace from './PatientPlace.jsx';
 import TripSteps from './TripSteps.jsx';
-import { CLOSE_OUTCOMES, describeAssessment, describeWalk, formatDuration, PLACE_LABELS, SEVERITIES, STATUSES, TYPES } from '../labels.js';
+import { CLOSE_OUTCOMES, describeAssessment, describeWalk, formatDuration, formatEstimate, PLACE_LABELS, SEVERITIES, STATUSES, TYPES } from '../labels.js';
 
-/** Which ambulance, how long and how far. The numbers come from the simulation. */
-function Trip({ ambulance }) {
+/** Which ambulance, how long and how far. The numbers come from the simulation, or are estimates for a real one. */
+function Trip({ ambulance, realOnly }) {
   if (!ambulance) return null;
   const { code, etaSeconds, metersLeft, noRoute } = ambulance;
   return (
     <dl className="call-trip">
       <div><dt>Ambulance</dt><dd>{code}</dd></div>
-      {etaSeconds != null && <div><dt>Arrives in</dt><dd>{formatDuration(etaSeconds)}</dd></div>}
+      {etaSeconds != null && <div><dt>{realOnly ? 'Estimate' : 'Arrives in'}</dt><dd>{realOnly ? formatEstimate(etaSeconds) : formatDuration(etaSeconds)}</dd></div>}
       {noRoute && <div><dt>Arrives in</dt><dd>No route available</dd></div>}
       {etaSeconds != null && metersLeft != null && <div><dt>Distance</dt><dd>{(metersLeft / 1000).toFixed(1)} km</dd></div>}
     </dl>
@@ -36,11 +36,11 @@ export default function EmergencyList({ calls, emergencies, finished, interrupte
               <span className={`severity severity-${severity}`}>{SEVERITIES[severity]}</span>
             </span>
             {ambulanceId ? <TripSteps status={status} /> : <span className="badge badge-amber">{STATUSES[status]}</span>}
-            {ambulanceId && <Trip ambulance={ambulanceOf(ambulanceId)} />}
+            {ambulanceId && <Trip ambulance={ambulanceOf(ambulanceId)} realOnly={realOnly} />}
             <PatientPlace emergency={{ place, pinMeters }} labels={PLACE_LABELS} describeWalk={describeWalk} />
             {problems?.length > 0 && <p className="notice" role="alert">The system cannot go on with this call by itself. Call the crew, and choose the ambulance yourself or close the call.</p>}
             {severityLog.length > 0 && <span className="muted">{describeAssessment(severityLog.at(-1))}</span>}
-            {reroutes.length > 0 && (
+            {!realOnly && reroutes.length > 0 && (
               <span className="muted">
                 Rerouted {reroutes.length === 1 ? 'once' : `${reroutes.length} times`}, last change saved about{' '}
                 {formatDuration(reroutes.at(-1).savedSeconds)}
@@ -51,7 +51,7 @@ export default function EmergencyList({ calls, emergencies, finished, interrupte
               <button type="button" className="link" onClick={() => onShow(pin ?? position)}>Show on map</button>
             </span>
             {calls.close && <CloseTrip onClose={(outcome) => calls.close(id, outcome)} status={status} lost={ambulanceOf(ambulanceId)?.location === 'LOST'} hospital={hospitalName} disabled={disabled} />}
-            {status !== 'ON_SCENE' && <CallActions key={status} calls={calls} emergency={{ id, ambulanceId, status }} disabled={disabled} onRoutes={onRoutes} />}
+            {status !== 'ON_SCENE' && <CallActions key={status} calls={calls} emergency={{ id, ambulanceId, status }} disabled={disabled} onRoutes={onRoutes} realOnly={realOnly} />}
           </li>
         ))}
       </ul>
@@ -80,7 +80,7 @@ export default function EmergencyList({ calls, emergencies, finished, interrupte
         <>
           <h2>Recently completed</h2>
           <ul className="cards">
-            {finished.map(({ id, type, times, secondsAtRed, finishedBySimulator }) => (finishedBySimulator ? (
+            {finished.map(({ id, type, times, secondsAtRed, finishedBySimulator, realTime, timesEstimated }) => (finishedBySimulator ? (
               <li key={id}>
                 <strong>{TYPES[type]}</strong>
                 <span className="muted">Finished by the simulator, because the phone had no location. Not a real arrival.</span>
@@ -92,7 +92,8 @@ export default function EmergencyList({ calls, emergencies, finished, interrupte
                   Reached in {formatDuration(times.atPatient - times.created)}, total{' '}
                   {formatDuration(times.atHospital - times.created)}
                 </span>
-                {secondsAtRed !== undefined && (
+                {timesEstimated && <span className="muted">These times are not exact.</span>}
+                {secondsAtRed !== undefined && !realTime && (
                   <span className="muted">Waited at red for {formatDuration(secondsAtRed)}</span>
                 )}
               </li>

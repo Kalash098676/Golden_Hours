@@ -59,11 +59,11 @@ export function createWorld(graph, { ambulances, hospitals = [], signals = [], c
 
 /**
  * With real ambulances the server says what time it is, before every tick and every command.
- * A tick then does not move time itself.
+ * A tick then does not move time itself. There are no signals either: ours are simulated, and nobody may take one for real.
  * @param {number} now  UTC, in seconds since 1970
  */
 export function atRealTime(world, now) {
-  const next = { ...world, realTime: true, simTime: now, clock: indiaClock(now) };
+  const next = { ...world, realTime: true, simTime: now, clock: indiaClock(now), corridor: { ...world.corridor, enabled: false } };
   const changed = hourOfDay(next) !== hourOfDay(world) || next.clock.dayType !== world.clock.dayType;
   return { world: next, events: changed ? [trafficEvent(next)] : [] };
 }
@@ -259,7 +259,7 @@ export function tick(graph, world, { isolate = false } = {}) {
 
   releaseBeds(next, changed);
   // Signals first: an ambulance only enters on the light as it is now.
-  next.signals = updateSignals(graph, next, world.signals, changed, cost);
+  next.signals = next.realTime ? world.signals : updateSignals(graph, next, world.signals, changed, cost);
   if (next.queues) next.queues = stepQueues(graph, next, next.signals, next.queues);
   if (!next.fixedTraffic && next.tick % REROUTE_CHECK_TICKS === 0) rerouteAmbulances(graph, next, changed, cost, alone);
   for (const ambulance of next.ambulances) {

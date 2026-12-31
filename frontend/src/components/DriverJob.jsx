@@ -1,5 +1,5 @@
 import { finishStep, setCondition } from '../api/rest.js';
-import { formatDuration } from '../labels.js';
+import { formatDuration, minutesOf } from '../labels.js';
 import { useAttempt } from '../hooks/useAttempt.js';
 import ConditionButtons from './ConditionButtons.jsx';
 import PatientPlace from './PatientPlace.jsx';
@@ -9,7 +9,7 @@ import TripSteps from './TripSteps.jsx';
  * The current trip, most important first: the job, what signals do, and the patient.
  * @param {boolean} stale  there is no connection, so everything that changes by the second is left out
  */
-export default function DriverJob({ text, job, ambulance, stale }) {
+export default function DriverJob({ text, job, ambulance, stale, realOnly = false }) {
   const withPatient = job.status === 'ON_SCENE' || job.status === 'TO_HOSPITAL';
   const confirmed = job.severityLog.length > 0;
   const { error, attempt } = useAttempt();
@@ -26,7 +26,7 @@ export default function DriverJob({ text, job, ambulance, stale }) {
           {job.status !== 'TO_HOSPITAL' && <PatientPlace emergency={job} labels={text.place} describeWalk={text.pinWalk} />}
           <span className="muted">{job.hospitalName ?? text.waitingForBed}</span>
           {!stale && ambulance?.etaSeconds != null && (
-            <span>{ambulance.atRed ? text.waitingAtRed : text.arriving(formatDuration(ambulance.etaSeconds), ambulance.speedKmh)}</span>
+            <span>{realOnly ? text.arrivingEstimate(minutesOf(ambulance.etaSeconds)) : ambulance.atRed ? text.waitingAtRed : text.arriving(formatDuration(ambulance.etaSeconds), ambulance.speedKmh)}</span>
           )}
           {!stale && ambulance?.noRoute && ambulance.location === 'GPS' && <strong role="status">{text.noRoute}</strong>}
           {!stale && ambulance?.jamAhead && <strong role="status">{text.jamAhead}</strong>}
