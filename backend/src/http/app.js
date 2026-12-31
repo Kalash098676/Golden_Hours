@@ -43,7 +43,7 @@ export function createApp(allDeps) {
   app.disable('x-powered-by');
   app.use(securityHeaders({ https: deps.behindProxy }));
   app.use(allowOrigins(deps.allowedOrigins));
-  app.use(limitRequests({ ...deps.requestLimit, behindProxy: deps.behindProxy }));
+  app.use(limitRequests({ ...deps.requestLimit, behindProxy: deps.behindProxy, verify: deps.sessions.verify }));
   app.use(express.json({ limit: '20kb' }));
 
   // Public: nothing else works without a login. A phone needs the secret code of its link.

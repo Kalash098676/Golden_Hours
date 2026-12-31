@@ -77,6 +77,18 @@ test('too many requests of one visitor are stopped, others go on', async () => {
   assert.equal((await ask('203.0.113.6')).status, 200);
 });
 
+test('many phones behind one address do not lock each other out', async () => {
+  await start({ behindProxy: true, requestLimit: { max: 5 } });
+  const ask = (id, token = tokens.sign({ id, username: id, role: 'dispatcher' })) => send('GET', '/simulation', { token, headers: { 'X-Forwarded-For': '203.0.113.5' } });
+  for (let phone = 0; phone < 4; phone++) {
+    for (let i = 0; i < 5; i++) assert.notEqual((await ask(`phone${phone}`)).status, 429);
+  }
+  assert.equal((await ask('phone0')).status, 429, 'one login alone has a limit too');
+  // A made-up token counts for the address, or everybody could ask without a limit.
+  const made = await Promise.all(Array.from({ length: 6 }, (_, i) => ask('', `made.up.${i}`)));
+  assert.deepEqual(made.map(({ status }) => status).sort(), [401, 401, 401, 401, 401, 429]);
+});
+
 test('one visitor cannot try a password with ever new usernames', async () => {
   const login = (username, password = 'guess') => send('POST', '/auth/login', { body: { username, password } });
   // Right logins do not count, so a busy hospital is not locked out.
@@ -172,6 +184,24 @@ test('a visitor cannot open endless sockets or flood one', async () => {
   first.socket.send(JSON.stringify({ type: 'auth', payload: { token: tokenFor('admin') } }));
   for (let i = 0; i < 70; i++) first.socket.send('{}');
   assert.equal(await first.closed, TOO_MANY);
+  // Each login has its own places, so phones behind one address do not take them from each other.
+  const phones = [];
+  for (const role of ['admin', 'dispatcher', 'driver']) {
+    for (let i = 0; i < 2; i++) {
+      const phone = connect();
+      phones.push(phone);
+      await phone.opened;
+      const welcome = new Promise((resolve) => phone.socket.once('message', resolve));
+      phone.socket.send(JSON.stringify({ type: 'auth', payload: { token: tokenFor(role) } }));
+      assert.match(String(await welcome), /auth\.ok/);
+    }
+  }
+  const tooMany = connect();
+  await tooMany.opened;
+  tooMany.socket.send(JSON.stringify({ type: 'auth', payload: { token: tokenFor('admin') } }));
+  assert.equal(await tooMany.closed, TOO_MANY);
+  phones.forEach(({ socket }) => socket.close());
+  await Promise.all(phones.map(({ closed }) => closed));
   const again = connect(); // its place is free again
   await again.opened;
   second.socket.close();

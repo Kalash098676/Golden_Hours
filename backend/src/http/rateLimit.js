@@ -38,19 +38,26 @@ export function createLimiter({ max, windowMs, now = Date.now }) {
   };
 }
 
+/** The address belongs to it too, because visitors of the demo share a login. */
+export const visitorKey = (address, user) => (user ? `${address} ${user.id}` : address);
+
 /**
  * Middleware: a limit for all requests of one visitor. It is far above what the
- * pages need, because everyone in one building can share an address.
+ * pages need. Everyone in one building can share an address, and so can many
+ * phones of one mobile network. So each login there is counted for itself.
+ * @param {(token: string) => { id: string } | null} [options.verify]
  */
-export function limitRequests({ max = 600, windowMs = 60_000, behindProxy = false } = {}) {
+export function limitRequests({ max = 600, windowMs = 60_000, behindProxy = false, verify = () => null } = {}) {
   const limiter = createLimiter({ max, windowMs });
   return (req, res, next) => {
-    const address = clientAddress(req, behindProxy);
-    if (limiter.isBlocked(address)) {
-      res.set('Retry-After', String(limiter.retryAfter(address)));
+    const [scheme, token] = (req.get('authorization') ?? '').split(' ');
+    const user = scheme === 'Bearer' ? verify(token) : null;
+    const visitor = visitorKey(clientAddress(req, behindProxy), user);
+    if (limiter.isBlocked(visitor)) {
+      res.set('Retry-After', String(limiter.retryAfter(visitor)));
       return next(new HttpError(429, 'TOO_MANY_REQUESTS', 'Too many requests. Please wait a minute.'));
     }
-    limiter.add(address);
+    limiter.add(visitor);
     return next();
   };
 }

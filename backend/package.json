@@ -24,6 +24,7 @@
     "backup": "node --env-file-if-exists=.env scripts/backup.js",
     "restore": "node --env-file-if-exists=.env scripts/restore.js",
     "migrate": "node --env-file-if-exists=.env scripts/migrate.js",
+    "test:load": "node scripts/loadTest.js",
     "find:secrets": "node scripts/findSecrets.js",
     "test:alert": "node --env-file-if-exists=.env scripts/testAlert.js",
     "import:osm": "node scripts/importOsm.js",

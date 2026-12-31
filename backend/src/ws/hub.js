@@ -2,7 +2,7 @@
 
 import { WebSocket, WebSocketServer } from 'ws';
 import { clientAddress } from '../http/clientAddress.js';
-import { createLimiter } from '../http/rateLimit.js';
+import { createLimiter, visitorKey } from '../http/rateLimit.js';
 import { scopeOf } from '../http/scope.js';
 import { visibleTo } from './visibility.js';
 
@@ -15,7 +15,7 @@ const MAX_MESSAGES = 60; // in 10 seconds. A page sends a few in its whole life
 
 export function createHub({ server, allowedOrigins, verifyToken, getSnapshot, getRaceMessages, ownerOf, authTimeoutMs = 5000, behindProxy = false, maxPerVisitor = 50 }) {
   const clients = new Map(); // logged-in socket -> { user, raceId, expiry }
-  const open = new Map(); // address -> number of open sockets
+  const open = new Map(); // visitor -> number of open sockets. After the login, each login counts for itself
   const wss = new WebSocketServer({
     server,
     path: '/ws',
@@ -26,13 +26,20 @@ export function createHub({ server, allowedOrigins, verifyToken, getSnapshot, ge
 
   wss.on('connection', (socket, request) => {
     const address = clientAddress(request, behindProxy);
-    open.set(address, (open.get(address) ?? 0) + 1);
-    socket.on('close', () => {
-      if (open.get(address) > 1) open.set(address, open.get(address) - 1);
-      else open.delete(address);
-    });
+    let visitor = address;
+    const enter = (key) => {
+      visitor = key;
+      open.set(key, (open.get(key) ?? 0) + 1);
+      return open.get(key) <= maxPerVisitor;
+    };
+    const leave = () => {
+      if (open.get(visitor) > 1) open.set(visitor, open.get(visitor) - 1);
+      else open.delete(visitor);
+    };
+    const hasRoom = enter(address);
+    socket.on('close', leave);
     socket.on('error', (error) => console.warn('WebSocket error:', error.message));
-    if (open.get(address) > maxPerVisitor) {
+    if (!hasRoom) {
       socket.close(TOO_MANY, 'Too many connections');
       return;
     }
@@ -56,7 +63,7 @@ export function createHub({ server, allowedOrigins, verifyToken, getSnapshot, ge
       const client = clients.get(socket);
       if (!client) {
         clearTimeout(authTimer);
-        logIn(socket, message);
+        logIn(socket, message, (user) => { leave(); return enter(visitorKey(address, user)); });
       } else if (message?.type === 'race.subscribe' && RACE_ROLES.includes(client.user.role) && !scopeOf(client.user)) {
         client.raceId = String(message.payload?.raceId);
         for (const update of getRaceMessages(client.raceId)) send(socket, JSON.stringify(update));
@@ -69,10 +76,14 @@ export function createHub({ server, allowedOrigins, verifyToken, getSnapshot, ge
   });
 
   // The token comes in the first message. In the URL it could end up in logs.
-  function logIn(socket, message) {
+  function logIn(socket, message, countFor) {
     const user = message?.type === 'auth' ? verifyToken(message.payload?.token) : null;
     if (!user) {
       endLogin(socket, 'Invalid or expired login');
+      return;
+    }
+    if (!countFor(user)) {
+      socket.close(TOO_MANY, 'Too many connections');
       return;
     }
     const expiry = setTimeout(() => endLogin(socket, 'Login expired'), user.expiresAt - Date.now());
