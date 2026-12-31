@@ -47,7 +47,7 @@ before(async () => {
     allowedOrigins: [ORIGIN],
     recordCongestion: () => {},
     pingDb: async () => {},
-    users: { findByUsername: async (username) => (username === 'sam' ? { id: 'u', username, role: 'dispatcher', passwordHash } : null), listAll: empty, insert: async (user) => user, updateDispatcher: async () => null },
+    users: { findByUsername: async (username) => (username === 'sam' ? { id: 'u', username, role: 'dispatcher', passwordHash } : null), listAll: empty, insert: async (user) => user, updateStaff: async () => null },
     registrations: { listPending: empty, move: async () => null, findByCodeHash: async () => null },
     ambulances: { listActive: empty, create: async () => null, update: async () => ({}) },
     hospitals: { listActive: empty, create: async () => null, update: async () => ({}) },
@@ -108,7 +108,7 @@ const ROUTES = [
   ['POST', '/hospital/ambulances', ['hospital']], ['POST', '/hospital/drivers', ['hospital']],
   ['PATCH', `/hospital/drivers/${ID}`, ['hospital']], ['POST', `/hospital/drivers/${ID}/password`, ['hospital']],
   ['GET', '/audit', ['admin']], ['GET', '/overview', ['admin']],
-  ['GET', '/users', ['admin']], ['POST', '/users', ['admin']], ['PATCH', `/users/${ID}`, ['admin']], ['POST', `/users/${ID}/password`, ['admin']],
+  ['GET', '/users', ['admin']], ['POST', '/users', ['admin']], ['PATCH', `/users/${ID}`, ['admin']], ['POST', `/users/${ID}/password`, ['admin']], ['DELETE', `/users/${ID}/two-factor`, ['admin']],
   ['GET', '/analytics/summary', STAFF], ['GET', '/analytics/model', STAFF], ['GET', '/analytics/report', STAFF], ['GET', '/analytics/trips', STAFF],
 ];
 

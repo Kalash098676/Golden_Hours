@@ -164,9 +164,9 @@ test('over HTTP a dispatcher of one hospital cannot reach anything of another on
   const made = await send('POST', '/emergencies', own, { position: place('b'), type: 'other', severity: 2, requestKey: 'x'.repeat(20), evenIfNearby: true });
   assert.deepEqual([made.status, made.body.forHospital], [201, 'h1']);
   const admin = { id: 'root', username: 'admin', role: 'admin' };
-  assert.equal((await send('POST', '/users', admin, { hospitalId: 'nobody' })).status, 404);
-  assert.equal((await send('POST', '/users', admin, { hospitalId: 'h2' })).status, 201);
+  assert.equal((await send('POST', '/users', admin, { hospitalId: 'nobody', person: 'Test Person' })).status, 404);
+  assert.equal((await send('POST', '/users', admin, { hospitalId: 'h2', person: 'Test Person' })).status, 201);
   assert.equal(users.list.at(-1).hospitalId, 'h2');
-  assert.equal((await send('POST', '/users', admin, {})).status, 201);
+  assert.equal((await send('POST', '/users', admin, { person: 'Test Person' })).status, 201);
   assert.equal(users.list.at(-1).hospitalId, undefined);
 });

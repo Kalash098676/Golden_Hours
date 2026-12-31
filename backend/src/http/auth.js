@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { hashPassword, verifyPassword } from '../auth/passwords.js';
 import { createSessions } from '../auth/sessions.js';
 import { findStep, newSecret, setupLink } from '../auth/twoFactor.js';
+import { isDemoLogin } from '../core/seedData.js';
 import { clientAddress } from './clientAddress.js';
 import { HttpError } from './errors.js';
 import { scopeOf } from './scope.js';
@@ -67,7 +68,7 @@ export function authRoutes({ users, tokens, sessions = createSessions({ tokens }
     perVisitor.add(visitor);
     const user = await users.findByUsername(name);
     const correct = await verifyPassword(password, user?.passwordHash ?? (await dummyHash));
-    if (!user || !correct || user.disabled) {
+    if (!user || !correct || user.disabled || (realOnly && isDemoLogin(user.username))) {
       note(user, 'login.failed');
       throw new HttpError(401, 'WRONG_LOGIN', 'Wrong username or password'); // does not say which
     }

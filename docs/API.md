@@ -162,9 +162,10 @@ Each request is about the hospital's own data.
 | `GET /api/overview` | Admin | Live and saved numbers, answer time of the database, memory |
 | `GET /api/audit` | Admin | The activity log. `limit`, `before` |
 | `GET /api/users` | Admin | Accounts, never with passwords |
-| `POST /api/users` | Admin | A new dispatcher. The password is shown once. `hospitalId`, optional: this login then reaches only the calls and ambulances of that hospital |
-| `PATCH /api/users/:id` | Admin | `disabled` true or false, dispatchers only |
-| `POST /api/users/:id/password` | Admin | A new password for a dispatcher, shown once |
+| `POST /api/users` | Admin | A new login, one for each person. `role`: `dispatcher` (default), `admin` or `hospital`. `person`: whose it is, needed with `FLEET_MODE=real`. `hospitalId`: needed for hospital staff. A dispatcher with one reaches only the calls and ambulances of that hospital. The password is shown once |
+| `PATCH /api/users/:id` | Admin | `disabled` true or false. Not for drivers, the main login of a hospital, or yourself |
+| `POST /api/users/:id/password` | Admin | A new password, shown once |
+| `DELETE /api/users/:id/two-factor` | Admin | Turns off the second login step of someone who lost the phone |
 | `GET /api/registrations` | Admin | Hospitals that wait for an answer |
 | `POST /api/registrations/:id/approve` | Admin | The hospital and its ambulances join |
 | `POST /api/registrations/:id/reject` | Admin | Forgets the request's password |

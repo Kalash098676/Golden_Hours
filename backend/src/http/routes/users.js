@@ -1,6 +1,6 @@
-// The accounts, for admins. Hospitals manage their own drivers, so an admin
-// can only make and change dispatchers here. Admins themselves are never
-// changed, so nobody can lock everyone out.
+// The accounts, for admins: one for each person, so that the activity log can
+// say who did something. Hospitals manage their own drivers. Admins cannot
+// change their own login here, so nobody can lock everyone out.
 
 import { Router } from 'express';
 import { hashPassword } from '../../auth/passwords.js';
@@ -10,33 +10,51 @@ import { allow } from '../auth.js';
 import { HttpError } from '../errors.js';
 import { invalidInput, requireObject } from '../validate.js';
 
-const MAX_DISPATCHERS = 50;
+const MAX_LOGINS = 50; // of each role
+const NAMES = { dispatcher: 'dispatcher', admin: 'admin', hospital: 'staff' };
+const PERSON_LENGTH = 60;
 
-export function userRoutes({ users, sessions, runner }) {
+export function userRoutes({ users, sessions, runner, realOnly = false }) {
   const router = Router();
   router.use(allow('admin'));
 
   router.get('/', async (req, res) => {
     const list = await users.listAll();
-    res.json(list.map(({ id, username, role, disabled, hospitalId }) => ({ id, username, role, disabled: disabled === true, ...(role === 'dispatcher' && hospitalId && { hospitalId }) })));
+    res.json(list.map(({ id, username, role, disabled, hospitalId, staff, person, twoFactor }) => ({
+      id, username, role, disabled: disabled === true, ...((role === 'dispatcher' || staff) && hospitalId && { hospitalId }),
+      ...(staff && { staff: true }), ...(person && { person }), ...(twoFactor && { twoFactor: true }),
+    })));
   });
 
   router.post('/', async (req, res) => {
-    // With a hospital, the login reaches only the calls and ambulances of that hospital, see scope.js.
-    const { hospitalId } = requireObject(req.body, ['hospitalId']);
+    // A dispatcher with a hospital reaches only the calls and ambulances of that hospital, see scope.js.
+    const { hospitalId, role = 'dispatcher', person } = requireObject(req.body, ['hospitalId', 'role', 'person']);
+    if (!Object.hasOwn(NAMES, role)) throw invalidInput(`role must be one of ${Object.keys(NAMES).join(', ')}`);
+    if (role === 'hospital' && hospitalId === undefined) throw invalidInput('hospitalId is needed for hospital staff');
+    if (role === 'admin' && hospitalId !== undefined) throw invalidInput('An admin belongs to no hospital');
+    if (person === undefined ? realOnly : typeof person !== 'string' || !person.trim() || person.length > PERSON_LENGTH) {
+      throw invalidInput(`Write whose login this is, with at most ${PERSON_LENGTH} characters. Each person needs an own one.`);
+    }
     if (hospitalId !== undefined && !runner.getWorld().hospitals.some(({ id }) => id === hospitalId)) throw new HttpError(404, 'NOT_FOUND', 'No active hospital has that id');
-    if ((await users.listAll()).filter(({ role }) => role === 'dispatcher').length >= MAX_DISPATCHERS) {
-      throw new HttpError(409, 'TOO_MANY', `There can be ${MAX_DISPATCHERS} dispatcher logins`);
+    if ((await users.listAll()).filter((user) => user.role === role && (role !== 'hospital' || user.staff)).length >= MAX_LOGINS) {
+      throw new HttpError(409, 'TOO_MANY', `There can be ${MAX_LOGINS} logins of this kind`);
     }
     const password = newPassword();
-    const { username } = await createNextUser(users, (n) => `dispatcher-${n}`, { role: 'dispatcher', ...(hospitalId && { hospitalId }), passwordHash: await hashPassword(password) });
+    const { username } = await createNextUser(users, (n) => `${NAMES[role]}-${n}`, {
+      role, ...(hospitalId && { hospitalId }), ...(role === 'hospital' && { staff: true }), ...(person && { person: person.trim() }), passwordHash: await hashPassword(password),
+    });
     describe(res, username);
     res.status(201).json({ username, password }); // shown once, because only the hash is saved
   });
 
-  async function change(id, changes) {
-    const user = await users.updateDispatcher(id, changes);
-    if (!user) throw new HttpError(404, 'NOT_FOUND', 'No dispatcher has that id');
+  function requireOther(req) {
+    if (req.params.id === req.user.id) throw new HttpError(409, 'OWN_LOGIN', 'Another admin has to change your own login');
+    return req.params.id;
+  }
+
+  async function change(req, changes) {
+    const user = await users.updateStaff(requireOther(req), changes);
+    if (!user) throw new HttpError(404, 'NOT_FOUND', 'No login that you can change has that id');
     sessions.end(user);
     return user;
   }
@@ -44,7 +62,7 @@ export function userRoutes({ users, sessions, runner }) {
   router.patch('/:id', async (req, res) => {
     const { disabled } = requireObject(req.body, ['disabled']);
     if (typeof disabled !== 'boolean') throw invalidInput('disabled must be true or false');
-    const { username } = await change(req.params.id, { disabled });
+    const { username } = await change(req, { disabled });
     describe(res, username, { disabled });
     res.status(204).end();
   });
@@ -52,9 +70,17 @@ export function userRoutes({ users, sessions, runner }) {
   router.post('/:id/password', async (req, res) => {
     requireObject(req.body, []);
     const password = newPassword();
-    const { username } = await change(req.params.id, { passwordHash: await hashPassword(password) });
+    const { username } = await change(req, { passwordHash: await hashPassword(password) });
     describe(res, username);
     res.json({ username, password });
+  });
+
+  // For someone who has lost the phone with the codes. With real ambulances, the next login sets up a new one.
+  router.delete('/:id/two-factor', async (req, res) => {
+    const { username } = await change(req, {});
+    sessions.end(await users.setTwoFactor(req.params.id, null));
+    describe(res, username);
+    res.status(204).end();
   });
 
   return router;

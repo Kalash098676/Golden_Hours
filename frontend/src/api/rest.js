@@ -122,9 +122,10 @@ export const getAudit = (limit, before) => get(`/audit?limit=${limit}${before ? 
 /** For an admin: the city, the saved emergencies and the server. */
 export const getOverview = () => get('/overview');
 export const getUsers = () => get('/users');
-/** hospitalId: this dispatcher then sees only the calls and ambulances of that hospital. */
-export const addDispatcher = (hospitalId) => request('POST', '/users', { hospitalId });
-export const setDispatcherDisabled = (id, disabled) => request('PATCH', `/users/${id}`, { disabled });
-export const resetDispatcherPassword = (id) => request('POST', `/users/${id}/password`, {});
+/** role: dispatcher, admin or hospital. A dispatcher with a hospitalId sees only the calls and ambulances of that hospital. */
+export const addLogin = (login) => request('POST', '/users', login);
+export const resetTwoFactor = (id) => request('DELETE', `/users/${id}/two-factor`);
+export const setLoginDisabled = (id, disabled) => request('PATCH', `/users/${id}`, { disabled });
+export const resetLoginPassword = (id) => request('POST', `/users/${id}/password`, {});
 export const getSignals = () => get('/signals');
 export const updateSignal = (id, timings) => request('PATCH', `/signals/${id}`, timings);

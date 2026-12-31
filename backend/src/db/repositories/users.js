@@ -51,11 +51,11 @@ export function createUserRepository(db) {
       return (await collection.find({}, { projection: NO_HASH }).sort({ username: 1 }).toArray()).map(toPublic);
     },
 
-    /** Changes a dispatcher, and ends the logins. Null if no dispatcher has that id. */
-    async updateDispatcher(id, changes) {
+    /** Changes a login that admins manage, and ends it where it is open. Null if there is none with that id. */
+    async updateStaff(id, changes) {
       if (!ObjectId.isValid(id)) return null;
       const document = await collection.findOneAndUpdate(
-        { _id: new ObjectId(id), role: 'dispatcher' },
+        { _id: new ObjectId(id), $or: [{ role: { $in: ['admin', 'dispatcher'] } }, { role: 'hospital', staff: true }] },
         { $set: changes, $inc: { version: 1 } },
         { returnDocument: 'after', projection: NO_HASH },
       );
@@ -77,10 +77,10 @@ export function createUserRepository(db) {
       return document && toPublic(document);
     },
 
-    /** Gives a hospital a new password, and ends its logins. Null if it has no login. */
+    /** Gives the main login of a hospital a new password, and ends its open pages. Null if it has no login. */
     async updateHospitalAccount(hospitalId, changes) {
       const document = await collection.findOneAndUpdate(
-        { hospitalId, role: 'hospital', disabled: { $ne: true } }, // a reused record can still have disabled ones
+        { hospitalId, role: 'hospital', staff: { $ne: true }, disabled: { $ne: true } }, // a reused record can still have disabled ones
         { $set: changes, $inc: { version: 1 } },
         { returnDocument: 'after', projection: NO_HASH },
       );

@@ -62,7 +62,8 @@ test('an admin adds, disables and resets dispatchers, but no one else', async (t
   assert.equal((await send('PATCH', `/users/${saved.id}`, { disabled: 'yes' })).status, 400);
   const reset = await send('POST', `/users/${saved.id}/password`, {});
   assert.notEqual(reset.body.password, added.body.password);
-  for (const id of ['boss', 'd1']) assert.equal((await send('PATCH', `/users/${id}`, { disabled: true })).status, 404, id);
+  assert.equal((await send('PATCH', '/users/boss', { disabled: true })).status, 409, 'not the own login');
+  assert.equal((await send('PATCH', '/users/d1', { disabled: true })).status, 404, 'drivers belong to their hospital');
 
   assert.deepEqual(entries.map(({ action }) => action), ['dispatcher.add', 'dispatcher.update', 'dispatcher.password']);
   assert.ok(!JSON.stringify(entries).includes(reset.body.password));

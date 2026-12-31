@@ -3,7 +3,7 @@
 
 import { hashPassword } from '../src/auth/passwords.js';
 import { readConfig } from '../src/config.js';
-import { buildSeedData } from '../src/core/seedData.js';
+import { accountsToSeed, buildSeedData } from '../src/core/seedData.js';
 import { connectDb, ensureIndexes } from '../src/db/connect.js';
 import { createAmbulanceRepository, createHospitalRepository } from '../src/db/repositories/named.js';
 import { createSignalRepository } from '../src/db/repositories/signals.js';
@@ -23,8 +23,7 @@ try {
   const config = readConfig();
   const passwords = {
     admin: readPassword('SEED_ADMIN_PASSWORD'),
-    dispatcher: readPassword('SEED_DISPATCHER_PASSWORD'),
-    driver: readPassword('SEED_DRIVER_PASSWORD'),
+    ...(!config.realOnly && { dispatcher: readPassword('SEED_DISPATCHER_PASSWORD'), driver: readPassword('SEED_DRIVER_PASSWORD') }),
   };
   const [graph, hospitalFile] = await Promise.all([
     loadGraph(),
@@ -39,14 +38,9 @@ try {
   const ambulances = createAmbulanceRepository(connection.db);
   await ambulances.upsertMany(data.ambulances.map((ambulance) => ({ ...ambulance, duty: 'SIMULATED', mode: 'DEMO' })));
 
-  // driver1 drives AMB-1, driver2 drives AMB-2 and so on.
   const seeded = new Set(data.ambulances.map(({ code }) => code));
   const fleet = (await ambulances.listActive()).filter(({ code }) => seeded.has(code));
-  const users = [
-    { username: 'admin', role: 'admin' },
-    { username: 'dispatcher', role: 'dispatcher' },
-    ...fleet.map(({ id, code }) => ({ username: code.replace('AMB-', 'driver'), role: 'driver', ambulanceId: id })),
-  ];
+  const users = accountsToSeed(fleet, config.realOnly);
   await createUserRepository(connection.db).upsertMany(
     await Promise.all(users.map(async (user) => ({ ...user, disabled: false, passwordHash: await hashPassword(passwords[user.role]) }))),
   );

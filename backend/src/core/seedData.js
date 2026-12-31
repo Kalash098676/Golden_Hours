@@ -6,6 +6,16 @@ import { cycleSeconds, DEFAULT_TIMINGS } from './signals/controller.js';
 
 export const AMBULANCE_COUNT = 6;
 
+/** The logins of the demo. One password is shared by all drivers, so they never work with real ambulances. */
+export const isDemoLogin = (username) => /^(dispatcher|driver\d+)$/.test(username);
+
+/** The first logins: driver1 drives AMB-1 and so on. With real ambulances only the admin, who adds one login per person. */
+export const accountsToSeed = (fleet, realOnly) => [
+  { username: 'admin', role: 'admin' },
+  { username: 'dispatcher', role: 'dispatcher' },
+  ...fleet.map(({ id, code }) => ({ username: code.replace('AMB-', 'driver'), role: 'driver', ambulanceId: id })),
+].filter(({ username }) => !realOnly || !isDemoLogin(username));
+
 export function buildSeedData(graph, hospitalList, seed) {
   const rng = createRng(seed);
 

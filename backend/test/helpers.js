@@ -64,8 +64,8 @@ export function memoryUsers(list = []) {
     },
     remove: async (id) => { list.splice(list.findIndex((user) => user.id === id), 1); },
     listAll: async () => list,
-    async updateDispatcher(id, changes) {
-      const user = list.find((item) => item.id === id && item.role === 'dispatcher');
+    async updateStaff(id, changes) {
+      const user = list.find((item) => item.id === id && (['admin', 'dispatcher'].includes(item.role) || item.staff));
       return user ? Object.assign(user, changes, { version: (user.version ?? 0) + 1 }) : null;
     },
     listDrivers: async (hospitalId) => list.filter(isDriverOf(hospitalId)),
@@ -74,7 +74,7 @@ export function memoryUsers(list = []) {
       return user ? Object.assign(user, changes, { version: (user.version ?? 0) + 1 }) : null;
     },
     async updateHospitalAccount(hospitalId, changes) {
-      const user = list.find((item) => item.role === 'hospital' && item.hospitalId === hospitalId && !item.disabled);
+      const user = list.find((item) => item.role === 'hospital' && !item.staff && item.hospitalId === hospitalId && !item.disabled);
       return user ? Object.assign(user, changes, { version: (user.version ?? 0) + 1 }) : null;
     },
     async disableFor({ hospitalId = null, ambulanceIds }) {
