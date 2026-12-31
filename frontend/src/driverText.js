@@ -1,7 +1,7 @@
 // The driver page in three languages. Hospital names stay as they are.
 // The Hindi and Kannada texts still need a check by a native speaker.
 
-import { REASONS, SEVERITIES, STATUSES, TYPES } from './labels.js';
+import { PLACE_LABELS, REASONS, SEVERITIES, STATUSES, TYPES } from './labels.js';
 
 export const CRITICAL_REASONS = Object.keys(REASONS);
 
@@ -24,6 +24,8 @@ export const TEXTS = {
     currentJob: 'Current job',
     noJob: 'No job right now. A new one appears here by itself.',
     waitingForBed: 'Waiting for a suitable hospital bed',
+    place: PLACE_LABELS,
+    pinWalk: (meters) => `The patient is about ${Math.round(meters / 10) * 10} m from the end of the route. Look at the pin on the map.`,
     types: TYPES,
     severities: SEVERITIES,
     reasons: REASONS,
@@ -110,6 +112,8 @@ export const TEXTS = {
     currentJob: 'मौजूदा काम',
     noJob: 'अभी कोई काम नहीं है। नया काम यहाँ अपने आप दिखेगा।',
     waitingForBed: 'अस्पताल में सही बेड का इंतज़ार है',
+    place: { address: 'पता', landmark: 'पहचान की जगह', floor: 'मंज़िल', access: 'अंदर कैसे जाएँ' },
+    pinWalk: (meters) => `मरीज़ रास्ते के आखिरी छोर से करीब ${Math.round(meters / 10) * 10} मीटर दूर है। नक्शे पर पिन देखें।`,
     types: { accident: 'दुर्घटना', cardiac: 'दिल की समस्या', stroke: 'स्ट्रोक', maternity: 'प्रसव', other: 'अन्य' },
     severities: { 1: 'अति गंभीर', 2: 'गंभीर', 3: 'सामान्य' },
     reasons: {
@@ -202,6 +206,8 @@ export const TEXTS = {
     currentJob: 'ಈಗಿನ ಕೆಲಸ',
     noJob: 'ಈಗ ಯಾವುದೇ ಕೆಲಸವಿಲ್ಲ. ಹೊಸ ಕೆಲಸ ಇಲ್ಲಿ ತಾನಾಗಿಯೇ ಕಾಣಿಸುತ್ತದೆ.',
     waitingForBed: 'ಆಸ್ಪತ್ರೆಯಲ್ಲಿ ಸೂಕ್ತ ಹಾಸಿಗೆಗಾಗಿ ಕಾಯಲಾಗುತ್ತಿದೆ',
+    place: { address: 'ವಿಳಾಸ', landmark: 'ಗುರುತಿನ ಸ್ಥಳ', floor: 'ಮಹಡಿ', access: 'ಒಳಗೆ ಹೋಗುವ ದಾರಿ' },
+    pinWalk: (meters) => `ರೋಗಿಯು ಮಾರ್ಗದ ಕೊನೆಯಿಂದ ಸುಮಾರು ${Math.round(meters / 10) * 10} ಮೀಟರ್ ದೂರದಲ್ಲಿದ್ದಾರೆ. ನಕ್ಷೆಯಲ್ಲಿ ಪಿನ್ ನೋಡಿ.`,
     types: { accident: 'ಅಪಘಾತ', cardiac: 'ಹೃದಯ ಸಮಸ್ಯೆ', stroke: 'ಪಾರ್ಶ್ವವಾಯು', maternity: 'ಹೆರಿಗೆ', other: 'ಇತರೆ' },
     severities: { 1: 'ಅತಿ ಗಂಭೀರ', 2: 'ಗಂಭೀರ', 3: 'ಸಾಮಾನ್ಯ' },
     reasons: {

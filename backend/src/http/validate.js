@@ -60,6 +60,21 @@ export function requireSeverity(severity) {
   return severity;
 }
 
+// For the crew. The page asks for no name and no phone number, because the trip does not need them.
+export const PLACE_FIELDS = { address: 200, landmark: 200, floor: 40, access: 200 };
+
+/** Where exactly the patient is. Null if nothing was written. */
+export function requirePlace(body) {
+  const place = {};
+  for (const [field, most] of Object.entries(PLACE_FIELDS)) {
+    const value = body[field] ?? '';
+    if (typeof value !== 'string' || value.length > most) throw invalidInput(`${field} must be a text of at most ${most} characters`);
+    const text = value.replace(/[\s\p{Cc}]+/gu, ' ').trim();
+    if (text) place[field] = text;
+  }
+  return Object.keys(place).length > 0 ? place : null;
+}
+
 const MAX_UNFINISHED = 50;
 export function requireRoomForEmergency(world) {
   if (world.emergencies.length >= MAX_UNFINISHED) {
@@ -80,7 +95,7 @@ export function requireNodeNear(graph, position, field) {
   requirePosition(position, field);
   const { node, distance } = findNearestNode(graph, position);
   if (distance > MAX_DISTANCE_FROM_ROAD_M) {
-    throw new HttpError(400, 'OUTSIDE_AREA', 'That point is too far from the roads in this simulation');
+    throw new HttpError(400, 'OUTSIDE_AREA', 'That point is too far from the roads on our map');
   }
   return node;
 }

@@ -86,12 +86,16 @@ export function followRoute(graph, route, position) {
   return { ...route, edgeIndex: best.edgeIndex, offset };
 }
 
-/** How far it still is to its goal in a straight line. Also works where the map has no roads. */
-function metersToGoal(graph, { goalId, position }) {
-  const goal = graph.nodes.get(goalId);
-  return distanceMeters(position, [goal.lat, goal.lon]);
+/**
+ * How far it still is to its goal in a straight line. Also works where the map has no roads. On the way to a patient
+ * the goal is the exact place, because the crossing where the route ends can be 300 m away.
+ */
+function metersToGoal(graph, world, { goalId, position, status, emergencyId }) {
+  const pin = status === 'TO_PATIENT' && world.emergencies.find(({ id }) => id === emergencyId)?.pin;
+  const { lat, lon } = graph.nodes.get(goalId);
+  return distanceMeters(position, pin || [lat, lon]);
 }
-export const isAtGoal = (graph, ambulance) => metersToGoal(graph, ambulance) <= ARRIVED_M;
+export const isAtGoal = (graph, world, ambulance) => metersToGoal(graph, world, ambulance) <= ARRIVED_M;
 
 /**
  * The driver says that a step of the trip is done, because GPS can be wrong
@@ -102,7 +106,7 @@ export function finishStep(graph, world, { ambulanceId, status }) {
   const old = world.ambulances.find(({ id }) => id === ambulanceId);
   if (!old?.emergencyId || old.status !== status) throw new RuleError('This step is already done');
   if (old.mode !== 'GPS') throw new RuleError('The simulator drives this ambulance and does this by itself');
-  if (old.fresh && old.goalId && metersToGoal(graph, old) > FAR_AWAY_M) throw new RuleError('Your phone is still more than 500 metres away');
+  if (old.fresh && old.goalId && metersToGoal(graph, world, old) > FAR_AWAY_M) throw new RuleError('Your phone is still more than 500 metres away');
   const ambulance = { ...old, told: status };
   return { world: { ...world, ambulances: world.ambulances.map((item) => (item === old ? ambulance : item)) }, events: [] };
 }

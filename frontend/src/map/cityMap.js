@@ -303,7 +303,8 @@ export function createCityMap(container, { onClick, onAmbulance, overview = fals
     routes.set(ambulanceId, L.layerGroup(lines).addTo(routeLayer));
   }
 
-  function setEmergency({ id, position, severity, status }) {
+  function setEmergency({ id, pin, position: crossing, severity, status }) {
+    const position = pin ?? crossing; // the exact place, if it is known
     // Once the patient is on board, the marker has done its job.
     const visible = ['WAITING', 'TO_PATIENT', 'ON_SCENE'].includes(status);
     const icon = labelIcon(`emergency-marker severity-${severity}`, SEVERITY_MARKS[severity], [26, 26]);

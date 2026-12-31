@@ -5,7 +5,7 @@ import { describe } from '../audit.js';
 import { allow } from '../auth.js';
 import { routeOptionsView } from '../cityView.js';
 import { HttpError } from '../errors.js';
-import { invalidInput, requireEmergencyDetails, requireNodeNear, requireObject, requireRoomForEmergency } from '../validate.js';
+import { invalidInput, PLACE_FIELDS, requireEmergencyDetails, requireNodeNear, requireObject, requirePlace, requireRoomForEmergency } from '../validate.js';
 
 const STATUSES = ['WAITING', 'TO_PATIENT', 'ON_SCENE', 'TO_HOSPITAL', 'COMPLETED', 'CANCELLED', 'INTERRUPTED'];
 
@@ -19,11 +19,12 @@ export function emergencyRoutes({ graph, runner, emergencies, waitUntilSaved = a
   router.use(allow('admin', 'dispatcher'));
 
   router.post('/', async (req, res) => {
-    const body = requireObject(req.body, ['position', 'type', 'severity']);
+    const body = requireObject(req.body, ['position', 'type', 'severity', ...Object.keys(PLACE_FIELDS)]);
     const { type, severity } = requireEmergencyDetails(body);
     const node = requireNodeNear(graph, body.position, 'position');
+    const place = requirePlace(body);
     requireRoomForEmergency(runner.getWorld());
-    const emergency = runner.createEmergency({ id: emergencies.newId(), type, severity, nodeId: node.id });
+    const emergency = runner.createEmergency({ id: emergencies.newId(), type, severity, nodeId: node.id, pin: body.position, place });
     describe(res, emergency.id, { type, severity });
     // The ambulance is on its way already, because a slow database must not hold up help. The answer says if the call is safe.
     res.status(201).json({ ...emergency, saved: await waitUntilSaved(emergency.id) });

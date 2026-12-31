@@ -68,11 +68,17 @@ export function atRealTime(world, now) {
   return { world: next, events: changed ? [trafficEvent(next)] : [] };
 }
 
-function newEmergency(graph, world, { id, type, severity, nodeId }) {
+/**
+ * nodeId is the crossing where the route ends. `pin` is the exact place, up to 300 m away from it.
+ * @param {object} [details.place]  { address, landmark, floor, access } for the crew, each one optional
+ */
+function newEmergency(graph, world, { id, type, severity, nodeId, pin = null, place = null }) {
   const node = getNode(graph, nodeId, `Emergency ${id}`);
   return {
     id, type, severity, nodeId,
     position: [node.lat, node.lon],
+    ...(pin && { pin, pinMeters: Math.round(distanceMeters(pin, [node.lat, node.lon])) }),
+    ...(place && { place }),
     status: 'WAITING',
     ambulanceId: null,
     hospitalId: null,
@@ -169,7 +175,7 @@ export function moveByGps(graph, world, id, position, quality = {}) {
     if (ambulance.route?.edgeIds !== old.route?.edgeIds) events.push({ type: 'ROUTE_UPDATED', ambulance });
   }
   ambulance.gps = countSteps(gps, {
-    isNear: Boolean(ambulance.goalId) && isAtGoal(graph, ambulance),
+    isNear: Boolean(ambulance.goalId) && isAtGoal(graph, world, ambulance),
     isAway: old.status === 'ON_SCENE' && distanceMeters(position, ambulance.scene) > LEFT_SCENE_M,
   });
   return { world: replace(ambulance), events };

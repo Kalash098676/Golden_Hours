@@ -26,7 +26,7 @@ import { useMapLayers } from '../hooks/useMapLayers.js';
 import { SEVERITIES, TYPES } from '../labels.js';
 import { updateMap } from '../map/applyMessage.js';
 import { createCityMap } from '../map/cityMap.js';
-import { CONGESTION_FIELDS, EMERGENCY_FIELDS } from '../mapFields.js';
+import { CONGESTION_FIELDS, EMERGENCY_FIELDS, PLACE_FIELDS } from '../mapFields.js';
 import { initialState, liveReducer } from '../state/liveState.js';
 
 const CALLS = { getOptions: getAssignmentOptions, assign: assignAmbulance, getRoutes: getRouteOptions, chooseRoute, cancel: cancelEmergency, close: closeTrip };
@@ -236,7 +236,7 @@ export default function LivePage({ user, onConnection }) {
           <MapForm
             key={mode}
             title={mode === 'congestion' ? 'Add congestion' : 'New emergency'}
-            fields={mode === 'congestion' ? CONGESTION_FIELDS : EMERGENCY_FIELDS}
+            fields={mode === 'congestion' ? CONGESTION_FIELDS : live.sim?.realOnly ? [...EMERGENCY_FIELDS, ...PLACE_FIELDS] : EMERGENCY_FIELDS}
             submitLabel={mode === 'congestion' ? 'Slow traffic here' : 'Send ambulance'}
             disabled={offline}
             onSubmit={submitPlace}

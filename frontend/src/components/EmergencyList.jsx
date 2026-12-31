@@ -1,8 +1,9 @@
 import CallActions from './CallActions.jsx';
 import CloseTrip from './CloseTrip.jsx';
 import EmptyState from './EmptyState.jsx';
+import PatientPlace from './PatientPlace.jsx';
 import TripSteps from './TripSteps.jsx';
-import { CLOSE_OUTCOMES, describeAssessment, formatDuration, SEVERITIES, STATUSES, TYPES } from '../labels.js';
+import { CLOSE_OUTCOMES, describeAssessment, describeWalk, formatDuration, PLACE_LABELS, SEVERITIES, STATUSES, TYPES } from '../labels.js';
 
 /** Which ambulance, how long and how far. The numbers come from the simulation. */
 function Trip({ ambulance }) {
@@ -28,7 +29,7 @@ export default function EmergencyList({ calls, emergencies, finished, interrupte
       <h2>Emergencies</h2>
       {emergencies.length === 0 && <EmptyState icon="check" title="No open emergencies">{realOnly ? 'Click the map to add one.' : 'Click the map to add one, or start with a random one.'}</EmptyState>}
       <ul className="cards">
-        {urgentFirst.map(({ id, type, severity, status, ambulanceId, hospitalName, reroutes, severityLog, position, problems }) => (
+        {urgentFirst.map(({ id, type, severity, status, ambulanceId, hospitalName, reroutes, severityLog, position, pin, pinMeters, place, problems }) => (
           <li key={id} className={`call severity-${severity}`}>
             <span className="card-title">
               <strong>{TYPES[type]}</strong>
@@ -36,6 +37,7 @@ export default function EmergencyList({ calls, emergencies, finished, interrupte
             </span>
             {ambulanceId ? <TripSteps status={status} /> : <span className="badge badge-amber">{STATUSES[status]}</span>}
             {ambulanceId && <Trip ambulance={ambulanceOf(ambulanceId)} />}
+            <PatientPlace emergency={{ place, pinMeters }} labels={PLACE_LABELS} describeWalk={describeWalk} />
             {problems?.length > 0 && <p className="notice" role="alert">The system cannot go on with this call by itself. Call the crew, and choose the ambulance yourself or close the call.</p>}
             {severityLog.length > 0 && <span className="muted">{describeAssessment(severityLog.at(-1))}</span>}
             {reroutes.length > 0 && (
@@ -46,7 +48,7 @@ export default function EmergencyList({ calls, emergencies, finished, interrupte
             )}
             <span className="call-place">
               {ambulanceId && <span className="muted">{hospitalName ?? 'Waiting for a suitable hospital bed'}</span>}
-              <button type="button" className="link" onClick={() => onShow(position)}>Show on map</button>
+              <button type="button" className="link" onClick={() => onShow(pin ?? position)}>Show on map</button>
             </span>
             {calls.close && <CloseTrip onClose={(outcome) => calls.close(id, outcome)} status={status} lost={ambulanceOf(ambulanceId)?.location === 'LOST'} hospital={hospitalName} disabled={disabled} />}
             {status !== 'ON_SCENE' && <CallActions key={status} calls={calls} emergency={{ id, ambulanceId, status }} disabled={disabled} onRoutes={onRoutes} />}

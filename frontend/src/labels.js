@@ -59,6 +59,10 @@ export const CANCEL_REASONS = { duplicate: 'Reported twice', false_alarm: 'False
 /** How a trip ended that a dispatcher closed by hand. */
 export const CLOSE_OUTCOMES = { arrived: 'Patient is at the hospital', other_vehicle: 'Another vehicle took over', not_needed: 'No transport needed' };
 
+/** Where exactly the patient is. */
+export const PLACE_LABELS = { address: 'Address', landmark: 'Landmark', floor: 'Floor', access: 'How to get in' };
+export const describeWalk = (meters) => `The pin is about ${Math.round(meters / 10) * 10} m from the end of the route.`;
+
 /** What an ambulance is doing, or why it cannot get a call. */
 export function describeAmbulance({ status, etaSeconds, atRed, duty, location, free, offMap }) {
   if (location === 'LOST') return status === 'AVAILABLE' ? 'No location' : `${STATUSES[status]}, no location`;

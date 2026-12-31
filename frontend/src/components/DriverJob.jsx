@@ -2,6 +2,7 @@ import { finishStep, setCondition } from '../api/rest.js';
 import { formatDuration } from '../labels.js';
 import { useAttempt } from '../hooks/useAttempt.js';
 import ConditionButtons from './ConditionButtons.jsx';
+import PatientPlace from './PatientPlace.jsx';
 import TripSteps from './TripSteps.jsx';
 
 /**
@@ -22,6 +23,7 @@ export default function DriverJob({ text, job, ambulance, stale }) {
             <span className={`severity severity-${job.severity}`}>{text.severities[job.severity]}</span>
           </span>
           <TripSteps status={job.status} labels={text.statuses} />
+          {job.status !== 'TO_HOSPITAL' && <PatientPlace emergency={job} labels={text.place} describeWalk={text.pinWalk} />}
           <span className="muted">{job.hospitalName ?? text.waitingForBed}</span>
           {!stale && ambulance?.etaSeconds != null && (
             <span>{ambulance.atRed ? text.waitingAtRed : text.arriving(formatDuration(ambulance.etaSeconds), ambulance.speedKmh)}</span>

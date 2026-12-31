@@ -203,6 +203,11 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .map-form h2 { font-size: 1rem; }
 .map-form label { display: grid; gap: 4px; color: var(--muted); font-size: 0.8125rem; }
 
+.map-form input { min-width: 0; }
+.patient-place { display: grid; gap: 4px; padding: 8px 12px; border-radius: 8px; background: var(--raised); overflow-wrap: anywhere; }
+.patient-place dl { display: grid; gap: 4px; margin: 0; }
+.patient-place dt { color: var(--muted); font-size: 0.75rem; }
+.patient-place dd { margin: 0; font-weight: 600; }
 .call-actions { display: grid; gap: 6px; padding-top: 4px; }
 .cards .options { list-style: none; display: grid; gap: 4px; }
 .cards .options li { display: grid; grid-template-columns: 64px 1fr auto; align-items: center; min-height: 34px; padding: 0; border: 0; }
