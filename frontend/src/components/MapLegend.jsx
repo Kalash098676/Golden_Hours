@@ -1,6 +1,8 @@
 const LAYERS = [
   ['free', 'Free ambulance', <span className="ambulance-marker">A1</span>],
-  ['busy', 'Busy ambulance, with its arrival time', <span className="ambulance-marker busy">A1</span>],
+  ['busy', 'Busy ambulance. Filled: the patient is on board', (
+    <span className="mark-row"><span className="ambulance-marker busy">A1</span><span className="ambulance-marker busy loaded">A1</span></span>
+  )],
   ['patients', 'Patient: Critical, Serious or Normal', (
     <span className="mark-row">
       <span className="emergency-marker still severity-1">C</span>

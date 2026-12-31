@@ -28,10 +28,11 @@ export default function HeroMap() {
     // Beside the text on wide screens, and in a box of its own on narrow ones.
     const wide = width > 1080;
     const area = wide
-      ? { x: width * 0.52, y: 60, width: width * 0.42, height: height - 230 }
-      : { x: 40, y: 34, width: width - 80, height: height - 68 };
-    const project = projector([patient.position, ...trip.track], area);
-    return { project, roads: drawRoads(roads, { width, height, ratio, project, main: '#40558f', small: '#22305a' }) };
+      ? { x: width * 0.53, y: 44, width: width * 0.42, height: height - 180 }
+      : { x: 36, y: 34, width: width - 72, height: height - 68 };
+    // The waiting ambulances count too, so that none is cut off at the edge or lies behind the text.
+    const project = projector([patient.position, ...trip.track, ...spots.planned], area);
+    return { project, roads: drawRoads(roads, { width, height, ratio, project, main: '#4a64a3', small: '#263a68' }) };
   }, (pen, { project }, passed) => {
     if (playing) {
       time.current += (passed / 1000) * (phaseAt(trip.phases, time.current) === 'ON_SCENE' ? ON_SCENE_SPEED : SPEED);
@@ -57,7 +58,7 @@ export default function HeroMap() {
     pen.beginPath(); line(pen, track.slice(0, Math.max(1, Math.ceil(second)))); pen.stroke();
     pen.shadowBlur = 0;
 
-    for (const spot of spots.planned) vehicle(pen, project(spot), { fill: COLOURS.slate, cross: '#22305a', size: 0.7 });
+    for (const spot of spots.planned) vehicle(pen, project(spot), { fill: '#a9b9d6', cross: '#22305a', size: 0.8 });
     for (const { position, changes } of trip.lights) {
       const since = greenSince(changes, second);
       if (playing && since !== null && since < RIPPLE_SECONDS) ring(pen, project(position), since / RIPPLE_SECONDS, COLOURS.green, 44);
@@ -67,7 +68,9 @@ export default function HeroMap() {
     if (phase === 'TO_PATIENT' || phase === 'RED') ring(pen, place, playing ? pulse.current / 1500 : 0.4, COLOURS.red);
     badge(pen, place, '!', { fill: COLOURS.red, stroke: COLOURS.white, ink: COLOURS.white, size: 15 });
     if (phase === 'DONE') ring(pen, track.at(-1), playing ? pulse.current / 1500 : 0.4, ROUTE, 40);
-    badge(pen, track.at(-1), 'H', { fill: COLOURS.white, stroke: COLOURS.white, ink: COLOURS.ink, size: 16 });
+    const [hospitalX, hospitalY] = track.at(-1);
+    // At the end the ambulance stands at the hospital. The sign moves up, so both stay visible.
+    badge(pen, [hospitalX, hospitalY - (phase === 'DONE' ? 34 : 0)], 'H', { fill: COLOURS.white, stroke: COLOURS.white, ink: COLOURS.ink, size: 16 });
     vehicle(pen, project(trackPosition(trip.track, second)), { size: 1.4 });
   }, playing);
   useEffect(() => { redraw(); }, [playing]);
@@ -78,6 +81,7 @@ export default function HeroMap() {
         <canvas ref={canvas} role="img" aria-label="Map of Indiranagar: an ambulance drives to a patient and on to a hospital, and the traffic lights on its way turn green before it arrives" />
       </div>
       <div className="hero-live" role="group" aria-label="One recorded, simulated trip">
+        <p className="hero-kind">Simulated results</p>
         <dl>
           <div><dt>Since the call</dt><dd>{formatDuration(now.phase === 'DONE' ? trip.totalSeconds : now.second)}</dd></div>
           <div className="hero-phase"><dt>Ambulance</dt><dd>{PHASES[now.phase]}</dd></div>

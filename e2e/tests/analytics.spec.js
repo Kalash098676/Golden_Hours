@@ -13,7 +13,7 @@ test('a finished trip is in the report, the filters and both downloads', async (
   // A stroke right at a hospital that treats it, and as fast as possible.
   const token = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }).match(/eyJ[\w-]+\.[\w-]+\.[\w-]+/)[0]);
   const call = async (method, path, data) => {
-    const answer = await request.fetch(`http://127.0.0.1:4100/api${path}`, { method, data, headers: { Authorization: `Bearer ${token}` } });
+    const answer = await request.fetch(`${process.env.E2E_BACKEND ?? 'http://127.0.0.1:4100'}/api${path}`, { method, data, headers: { Authorization: `Bearer ${token}` } });
     expect(answer.ok(), await answer.text()).toBe(true);
     return answer.json();
   };

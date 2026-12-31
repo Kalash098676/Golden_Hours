@@ -47,7 +47,7 @@ export default function ScenarioPlayer() {
     const margin = Math.min(60, width * 0.12, height * 0.12);
     const project = projector(PLACES, { x: margin, y: margin, width: width - 2 * margin, height: height - 2 * margin });
     return { project, roads: drawRoads(roads, { width, height, ratio, project, main: '#3b4f86', small: '#1b2544' }) };
-  }, (pen, { project }, passed) => {
+  }, (pen, { project, width, height }, passed) => {
     if (playing && time.current < trip.totalSeconds) {
       const speed = phaseAt(trip.phases, time.current) === 'ON_SCENE' ? ON_SCENE_SPEED : SPEED;
       time.current = Math.min(trip.totalSeconds, time.current + (passed / 1000) * speed);
@@ -67,11 +67,14 @@ export default function ScenarioPlayer() {
     const layout = chosen === 'current' || chosen === 'corridorOnly' ? spots.current : spots.planned;
     const start = trip.track[0];
     const own = layout.reduce((best, spot) => (distance(spot, start) < distance(best, start) ? spot : best));
-    for (const spot of layout) if (spot !== own) vehicle(pen, project(spot), { fill: '#8a97b5', cross: '#1b2544', size: 0.7 });
+    // The map is a close-up of the trip. An ambulance at its edge would be cut in half, so only whole ones are drawn.
+    const inView = ([x, y]) => x > 16 && y > 16 && x < width - 16 && y < height - 16;
+    for (const spot of layout) if (spot !== own && inView(project(spot))) vehicle(pen, project(spot), { fill: '#8a97b5', cross: '#1b2544', size: 0.7 });
     for (const { position, changes } of trip.lights) light(pen, project(position), lightAt(changes, second));
     if (phase === 'TO_PATIENT' || phase === 'RED') ring(pen, project(patient.position), playing ? (clock.current % 1500) / 1500 : 0.4, COLOURS.red);
     badge(pen, project(patient.position), '!', { fill: COLOURS.red, stroke: COLOURS.white, ink: COLOURS.white });
-    badge(pen, track.at(-1), 'H', { fill: COLOURS.white, stroke: COLOURS.blue, ink: COLOURS.blue, size: 15 });
+    const [hospitalX, hospitalY] = track.at(-1);
+    badge(pen, [hospitalX, hospitalY - (phase === 'DONE' ? 32 : 0)], 'H', { fill: COLOURS.white, stroke: COLOURS.blue, ink: COLOURS.blue, size: 15 });
     vehicle(pen, project(trackPosition(trip.track, second)), { stroke: phase === 'RED' ? COLOURS.red : COLOURS.ink, size: 1.15 });
   }, playing);
 

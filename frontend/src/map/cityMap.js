@@ -165,15 +165,15 @@ export function createCityMap(container, { onClick, onAmbulance, overview = fals
   function arrange() {
     const wanted = new Map(); // marker -> may be shown
     const parked = [];
-    const add = (list, id, marker, position) => {
+    const add = (list, id, marker, position, off = false) => {
       const { x, y } = map.latLngToLayerPoint(position);
-      list.push({ id, x, y, marker, position });
+      list.push({ id, x, y, marker, position, off });
     };
-    for (const [id, { marker, samples, busy }] of ambulances) {
+    for (const [id, { marker, samples, busy, state }] of ambulances) {
       const visible = id === followed || !hidden.has(busy ? 'busy' : 'free');
       wanted.set(marker, visible);
       // Only waiting ambulances are grouped. One with a patient always stays in sight.
-      if (visible && !busy && id !== followed) add(parked, id, marker, samples.at(-1).position);
+      if (visible && !busy && id !== followed) add(parked, id, marker, samples.at(-1).position, state === 'off');
     }
     const patients = [];
     for (const [id, marker] of emergencies) {
@@ -195,7 +195,7 @@ export function createCityMap(container, { onClick, onAmbulance, overview = fals
       if (visible) marker.addTo(map);
       else marker.remove();
     }
-    const key = JSON.stringify([map.getZoom(), groups.map(({ members }) => members.map(({ id, position }) => [id, position]))]);
+    const key = JSON.stringify([map.getZoom(), groups.map(({ members }) => members.map(({ id, position, off }) => [id, position, off]))]);
     if (key === lastGroups) return;
     lastGroups = key;
     groupLayer.clearLayers();
@@ -204,7 +204,7 @@ export function createCityMap(container, { onClick, onAmbulance, overview = fals
       const title = `${members.length} ${kind} close together`;
       const names = members.map(({ marker }) => marker.options.title ?? marker.options.alt);
       const marker = L.marker(bounds.getCenter(), {
-        icon: labelIcon(`group-marker group-${kind}`, String(members.length), [34, 34]), title, alt: title, zIndexOffset: 900,
+        icon: labelIcon(`group-marker group-${kind}${members.every(({ off }) => off) ? ' group-off' : ''}`, String(members.length), [34, 34]), title, alt: title, zIndexOffset: 900,
       }).addTo(groupLayer);
       marker.on('click', () => {
         if (map.getZoom() < map.getMaxZoom() && !bounds.getSouthWest().equals(bounds.getNorthEast(), 1e-5)) {
@@ -215,10 +215,10 @@ export function createCityMap(container, { onClick, onAmbulance, overview = fals
     }
   }
 
-  /** Green: free. Outlined: busy, with the minutes until it arrives. Grey: cannot get a call. */
+  /** Green: free. Outlined: busy, with the minutes until it arrives. Filled blue: with the patient on board. Grey: cannot get a call. */
   function showAvailability(ambulance, { status, free, etaSeconds, emergencyId, location }) {
     ambulance.busy = status !== undefined && status !== 'AVAILABLE';
-    const state = ambulance.busy ? 'busy' : free === false ? 'off' : '';
+    const state = ambulance.busy ? `busy${status === 'TO_HOSPITAL' ? ' loaded' : ''}` : free === false ? 'off' : '';
     const eta = emergencyId && etaSeconds != null && location !== 'LOST' ? formatDuration(etaSeconds) : '';
     if (ambulance.state !== state) {
       ambulance.state = state;

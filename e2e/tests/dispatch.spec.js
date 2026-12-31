@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
 const { E2E_ADMIN_PASSWORD, E2E_DRIVER_PASSWORD } = process.env;
-const API = 'http://127.0.0.1:4100/api';
+const API = `${process.env.E2E_BACKEND ?? 'http://127.0.0.1:4100'}/api`;
 const read = (file) => JSON.parse(readFileSync(new URL(`../../backend/data/${file}`, import.meta.url), 'utf8'));
 
 const { nodes } = read('graph.json');

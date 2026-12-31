@@ -3,7 +3,7 @@
     "key": "visitor",
     "name": "Try it",
     "who": "Anyone, without a login",
-    "seconds": 41.9,
+    "seconds": 43.9,
     "steps": [
       {
         "at": 0,
@@ -11,37 +11,37 @@
         "text": "Anyone can do this without a login. \"Play the story\" explains one emergency. \"Explore on my own\" gives you the controls."
       },
       {
-        "at": 5,
+        "at": 5.4,
         "title": "Look at the map",
         "text": "Green boxes are free ambulances, H is a hospital, and the small lights are traffic signals. Dark roads take longer to reach."
       },
       {
-        "at": 9.5,
+        "at": 9.9,
         "title": "Click where the patient is",
         "text": "A click on the map opens a small form at that place."
       },
       {
-        "at": 12.5,
+        "at": 12.9,
         "title": "Say what happened",
         "text": "Choose the type and how serious it is. A critical patient gets the most help from signals."
       },
       {
-        "at": 17.1,
+        "at": 17.8,
         "title": "Send an ambulance",
         "text": "The ambulance that can be there first gets the call. The map shows its route."
       },
       {
-        "at": 22.2,
+        "at": 23,
         "title": "Follow the trip",
         "text": "The Dispatch tab shows each emergency: to the patient, on scene, to the hospital."
       },
       {
-        "at": 28.2,
+        "at": 29.4,
         "title": "See what the signals do",
         "text": "The Signals tab explains the help for each severity. You can switch the green corridor off to compare."
       },
       {
-        "at": 34.3,
+        "at": 35.8,
         "title": "Make the city faster",
         "text": "With 10x, ten seconds pass in the city for each real second."
       }
@@ -51,7 +51,7 @@
     "key": "dispatcher",
     "name": "Dispatch",
     "who": "Dispatcher or admin",
-    "seconds": 40.8,
+    "seconds": 41.4,
     "steps": [
       {
         "at": 0,
@@ -74,12 +74,12 @@
         "text": "Click an ambulance in the list, and the map follows it. Click again to stop."
       },
       {
-        "at": 25.6,
+        "at": 25.7,
         "title": "Find gaps in the city",
         "text": "Coverage colours each road by how long a free ambulance needs. \"Show planned spots\" marks better waiting spots with a P."
       },
       {
-        "at": 33.3,
+        "at": 33.7,
         "title": "Check the traffic",
         "text": "Traffic shows the predicted slow roads. An admin can change the hour or add a traffic jam to see how routes change."
       }
@@ -89,7 +89,7 @@
     "key": "race",
     "name": "Race",
     "who": "Dispatcher or admin",
-    "seconds": 35.1,
+    "seconds": 35.7,
     "steps": [
       {
         "at": 0,
@@ -102,17 +102,17 @@
         "text": "Set the type, severity and speed. The same seed always gives the same race."
       },
       {
-        "at": 8.1,
+        "at": 8.2,
         "title": "Choose the place",
         "text": "Click either map to place the patient."
       },
       {
-        "at": 10.7,
+        "at": 10.9,
         "title": "Start the race",
         "text": "Both ambulances start together. Only the signals behave differently."
       },
       {
-        "at": 28.5,
+        "at": 29.1,
         "title": "Read the result",
         "text": "The chart compares the total trip and the time spent at red lights. This is a simulation, not proof of real savings."
       }
@@ -122,7 +122,7 @@
     "key": "register",
     "name": "Register",
     "who": "A new hospital",
-    "seconds": 23.1,
+    "seconds": 25.5,
     "steps": [
       {
         "at": 0,
@@ -135,22 +135,22 @@
         "text": "Enter the name, the nearest junction, the beds, and what the hospital can treat."
       },
       {
-        "at": 8.7,
+        "at": 9.9,
         "title": "Add the ambulances",
         "text": "Choose where each ambulance waits. \"Add another ambulance\" adds one more."
       },
       {
-        "at": 11.5,
+        "at": 13,
         "title": "Choose a password",
         "text": "It is only for this account. Do not use a password that you have anywhere else."
       },
       {
-        "at": 15.5,
+        "at": 17.6,
         "title": "Send it for approval",
         "text": "Nothing changes on the live map yet. An admin has to approve the hospital first."
       },
       {
-        "at": 16.9,
+        "at": 19.1,
         "title": "Save the private link",
         "text": "Only this link shows the answer and your username. Copy it before you close the page."
       }
@@ -160,7 +160,7 @@
     "key": "admin",
     "name": "Approve",
     "who": "Admin",
-    "seconds": 27.6,
+    "seconds": 27.7,
     "steps": [
       {
         "at": 0,
@@ -173,17 +173,17 @@
         "text": "\"Approve\" adds the hospital and its ambulances to the live map. \"Reject\" adds nothing."
       },
       {
-        "at": 10,
+        "at": 10.1,
         "title": "Manage hospitals",
         "text": "Change beds, close a hospital, or make a new password when a hospital has forgotten its own."
       },
       {
-        "at": 16.3,
+        "at": 16.4,
         "title": "Manage ambulances",
         "text": "Move an ambulance to another waiting spot, retire it, or add a new one."
       },
       {
-        "at": 22.1,
+        "at": 22.2,
         "title": "Set the signals",
         "text": "Change how many seconds each junction stays green, yellow and red. Changes apply at once."
       }
@@ -193,7 +193,7 @@
     "key": "hospital",
     "name": "Hospital",
     "who": "Hospital account",
-    "seconds": 29.7,
+    "seconds": 30.8,
     "steps": [
       {
         "at": 0,
@@ -201,27 +201,27 @@
         "text": "After the approval, it shows the username of your hospital."
       },
       {
-        "at": 3.6,
+        "at": 3.7,
         "title": "Log in",
         "text": "Use this username and the password that you chose."
       },
       {
-        "at": 11.4,
+        "at": 12.1,
         "title": "Your hospital at a glance",
         "text": "Free beds, patients on the way and ambulances on duty. You see only your own data."
       },
       {
-        "at": 15.9,
+        "at": 16.6,
         "title": "Add a driver",
         "text": "Each ambulance needs a driver. Without one, it gets no calls."
       },
       {
-        "at": 19.2,
+        "at": 19.8,
         "title": "Give the login to the driver",
         "text": "The password is shown only once. \"Copy login\" copies everything the driver needs."
       },
       {
-        "at": 24.7,
+        "at": 25.8,
         "title": "Choose a demo plan",
         "text": "A plan only limits how many ambulances you can add. Nothing is sold, and nobody is charged."
       }
@@ -231,7 +231,7 @@
     "key": "driver",
     "name": "Driver",
     "who": "Driver and hospital together",
-    "seconds": 87.4,
+    "seconds": 87.6,
     "steps": [
       {
         "at": 0,
@@ -244,37 +244,37 @@
         "text": "The page is made for a phone. It is also available in Hindi and Kannada."
       },
       {
-        "at": 9.8,
+        "at": 9.9,
         "title": "Set the location",
         "text": "Use the GPS of the phone, tap the map, or let the simulator drive with demo mode."
       },
       {
-        "at": 14,
+        "at": 14.1,
         "title": "Go on duty",
         "text": "Only now can calls arrive. The hospital sees one ambulance on duty."
       },
       {
-        "at": 19.6,
+        "at": 20,
         "title": "A call arrives",
         "text": "It appears by itself on the phone, and the hospital sees the patient with severity and arrival time."
       },
       {
-        "at": 25.3,
+        "at": 25.7,
         "title": "Drive to the patient",
         "text": "The phone shows the arrival time and what the signals do. The video runs faster here."
       },
       {
-        "at": 45.2,
+        "at": 45.7,
         "title": "Check the patient",
         "text": "The driver confirms the severity or changes it. \"Critical\" asks for a reason."
       },
       {
-        "at": 51.6,
+        "at": 52.1,
         "title": "The hospital is warned",
         "text": "A red box announces the critical patient, and the ambulance now gets the full green corridor."
       },
       {
-        "at": 58.7,
+        "at": 58.6,
         "title": "Bring the patient in",
         "text": "Every change of severity is written to the hospital's log. After the arrival, the driver is free for the next call."
       }

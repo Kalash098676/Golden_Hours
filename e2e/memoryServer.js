@@ -48,7 +48,7 @@ const assessed = (isWanted) => [...trips.values()].reverse().filter((trip) => tr
 let lastId = 0;
 const emergencies = {
   newId: () => (++lastId).toString(16).padStart(24, '0'),
-  listRecent: async () => [...trips.values()].reverse(),
+  listRecent: async ({ limit, status }) => [...trips.values()].reverse().filter((trip) => !status || trip.status === status).slice(0, limit),
   findById: async (id) => trips.get(id) ?? null,
   listAssessed: async ({ hospitalId, ambulanceIds }) => assessed((trip) => trip.hospitalId === hospitalId || ambulanceIds.includes(trip.ambulanceId)),
   listArrived: async ({ hospitalId, limit }) => [...trips.values()].reverse().filter((trip) => trip.hospitalId === hospitalId && trip.status === 'COMPLETED').slice(0, limit).map((trip) => ({ ...trip, createdAt: new Date() })),

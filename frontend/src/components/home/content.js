@@ -12,7 +12,7 @@ export const REASONS = [
   ['pin', 'The starting place decides', 'An ambulance that waits on the wrong side of the area has lost minutes before it meets the first car.'],
   ['live', 'Waiting at the base is passive', 'If ambulances only react to calls, the closest one can be far away exactly when an area gets busy.'],
   ['traffic', 'Traffic slows even a siren', 'Full roads and red lights hold an ambulance up, and the delay changes with every hour.'],
-  ['map', 'Planning ahead closes gaps', 'Calls follow patterns by place and time. Waiting where the next call is likely shortens the drive.'],
+  ['chart', 'Planning ahead closes gaps', 'Calls follow patterns by place and time. Waiting where the next call is likely shortens the drive.'],
 ];
 
 /** The four steps on the home page. */

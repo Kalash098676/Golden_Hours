@@ -2,7 +2,7 @@
 
 import { expect, test } from '@playwright/test';
 
-const API = 'http://127.0.0.1:4100/api';
+const API = `${process.env.E2E_BACKEND ?? 'http://127.0.0.1:4100'}/api`;
 
 test('the live map says that it is offline, and shows what it missed after connecting again', async ({ page, request }) => {
   page.on('pageerror', (error) => { throw error; });
