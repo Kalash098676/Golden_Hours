@@ -1,6 +1,7 @@
 // Everything Leaflet. React creates this once and then calls its methods, so
 // 60 position changes per second never cause a React re-render.
 
+import { tilesFrom } from './tiles.js';
 import L from 'leaflet';
 import { describeBeds, formatDuration, minutesOf } from '../labels.js';
 import { mayMoveMap } from './autoView.js';
@@ -72,9 +73,11 @@ const ambulancePopup = (code, location) => popupText(code, [
 export function createCityMap(container, { onClick, onAmbulance, overview = false, onFollowEnd = () => {}, zoom = 15, wheelZoom = true, drawn = false }) {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const map = L.map(container, { center: CENTER, zoom, minZoom: 13, maxZoom: 19, scrollWheelZoom: wheelZoom });
-  const attribution = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
-  if (drawn) map.attributionControl.addAttribution(attribution); // the roads come from there too
-  else L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution }).addTo(map);
+  if (drawn) map.attributionControl.addAttribution(tilesFrom().attribution); // the roads come from OpenStreetMap too
+  else {
+    const { url, attribution } = tilesFrom(import.meta.env);
+    L.tileLayer(url, { maxZoom: 19, attribution }).addTo(map);
+  }
 
   // Roads and traffic go below routes, which Leaflet draws at level 400.
   const roadPane = map.createPane('roads');

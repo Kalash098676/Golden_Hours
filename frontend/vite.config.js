@@ -1,5 +1,6 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
+import { tilesFrom } from './src/map/tiles.js';
 
 const backend = process.env.BACKEND_URL ?? 'http://127.0.0.1:4000';
 
@@ -12,12 +13,13 @@ const siteAddress = { name: 'site-address', transformIndexHtml: (html) => html.r
 // What the finished pages may load. An injected script from anywhere else does not run.
 // It is not used by "npm run dev", because Vite's live updates need more. The
 // headers in vercel.json add what only a header can say.
-function contentPolicy(server) {
+function contentPolicy(env) {
+  const server = env.VITE_BACKEND_URL ?? '';
   const url = server.trim() ? new URL(server.trim()) : null;
   const connect = url ? ` ${url.origin} ${url.origin.replace(/^http/, 'ws')}` : '';
   const policy = [
     "default-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'self'",
-    "img-src 'self' data: https://tile.openstreetmap.org", `connect-src 'self'${connect}`,
+    `img-src 'self' data: ${tilesFrom(env).origin}`, `connect-src 'self'${connect}`,
   ].join('; ');
   return {
     name: 'content-policy',
@@ -50,7 +52,7 @@ const homeFirst = {
 };
 
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), siteAddress, homeFirst, contentPolicy(loadEnv(mode, import.meta.dirname, 'VITE_').VITE_BACKEND_URL ?? '')],
+  plugins: [react(), siteAddress, homeFirst, contentPolicy(loadEnv(mode, import.meta.dirname, 'VITE_'))],
   server: {
     // The public demo shares the engine and the road data. Only these folders
     // can be read, so backend/.env stays out of reach.
