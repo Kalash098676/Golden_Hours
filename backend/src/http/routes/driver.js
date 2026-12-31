@@ -18,7 +18,7 @@ function requireReason(reason = null) {
   return reason;
 }
 
-export function driverRoutes({ graph, runner, emergencies, ambulances, hospitals, phoneStaleMs, realOnly = false }) {
+export function driverRoutes({ graph, runner, emergencies, ambulances, hospitals, phoneStaleMs, realOnly = false, waitUntilSaved = async () => true }) {
   const router = Router();
   router.use(allow('driver'));
   const signature = ({ user }) => ({ ambulanceId: user.ambulanceId, by: user.username, at: new Date().toISOString() });
@@ -104,11 +104,13 @@ export function driverRoutes({ graph, runner, emergencies, ambulances, hospitals
     res.status(204).end();
   });
 
-  router.post('/found-patient', (req, res) => {
+  router.post('/found-patient', async (req, res) => {
     const body = requireObject(req.body, ['type', 'severity', 'reason']);
     const patient = { ...requireEmergencyDetails(body), reason: requireReason(body.reason), ...signature(req) };
     requireRoomForEmergency(runner.getWorld());
-    runner.change((world) => startFoundPatient(graph, world, { id: emergencies.newId(), ...patient }));
+    const id = emergencies.newId();
+    runner.change((world) => startFoundPatient(graph, world, { id, ...patient }));
+    await waitUntilSaved(id); // if it fails, the staff sees a warning on the live map
     res.status(204).end();
   });
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { FEATURES, JOURNEY, NEXT_PAGES, PHOTOS, PROBLEMS, REASONS, SIGNAL_HELP, STEPS } from '../src/components/home/content.js';
+import { FAQ, FEATURES, JOURNEY, NEXT_PAGES, PHOTOS, PROBLEMS, REASONS, SIGNAL_HELP, STEPS } from '../src/components/home/content.js';
 import { stepAt, subtitles } from '../src/components/home/guide.js';
 import { curvePath, lengthAtHeight } from '../src/components/home/curve.js';
 import { FLOWS } from '../src/components/home/flows.js';
@@ -86,7 +86,7 @@ test('an unknown address is not found, and never shows the login', () => {
 });
 
 test('home explains four steps, ends with About, and the zigzag has eight steps with one branch', () => {
-  for (const id of ['why', 'how', 'ideas', 'roles', 'stage', 'try', 'proof', 'system', 'more', 'about']) assert.ok(pageSource('home').includes(`id="${id}"`), id);
+  for (const id of ['why', 'how', 'ideas', 'roles', 'stage', 'try', 'proof', 'more', 'about']) assert.ok(pageSource('home').includes(`id="${id}"`), id);
   assert.deepEqual([STEPS.length, REASONS.length], [4, 4]);
   assert.match(read('src/pages/HomePage.jsx').toString(), /<About \/>\s*<\/HomeFrame>/);
   assert.equal(JOURNEY.length, 8);
@@ -148,4 +148,10 @@ test('every flow chart starts, ends, and explains both answers of each question'
     }
     assert.ok(['#/login', '#/demo', '#/register'].includes(link[0]));
   }
+});
+
+test('the questions start with the emergency numbers, and no visitor has to know a method', () => {
+  assert.match(FAQ[0].join(' '), /ambulance now.*112 or 108/);
+  assert.doesNotMatch(FAQ.flat().join(' '), /Dijkstra|A\*|algorithm|Random Forest|MongoDB|React/);
+  assert.equal(new Set(FAQ.map(([question]) => question)).size, FAQ.length);
 });

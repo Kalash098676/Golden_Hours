@@ -1,6 +1,5 @@
 import { lazy, Suspense } from 'react';
 import About from '../components/home/About.jsx';
-import Architecture from '../components/home/Architecture.jsx';
 import { IDEAS, NEXT_PAGES, REASONS, ROLES, SIGNAL_HELP, STAGES, STEPS } from '../components/home/content.js';
 import DayNumbers from '../components/home/DayNumbers.jsx';
 import HomeFrame, { linkToPart } from '../components/home/HomeFrame.jsx';
@@ -93,12 +92,7 @@ export default function HomePage({ user, section }) {
         </ul>
       </section>
 
-      <section className="band band-light" id="system">
-        <header className="band-head" data-reveal><h2>What is inside</h2></header>
-        <Architecture />
-      </section>
-
-      <section className="band band-white" id="more">
+      <section className="band band-light" id="more">
         <ul className="next-pages">
           {NEXT_PAGES.map(([page, icon, title, text], i) => (
             <li key={page} data-reveal style={{ '--turn': i }}>

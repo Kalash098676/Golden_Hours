@@ -230,12 +230,6 @@
 .gallery figcaption { margin-top: 12px; color: var(--muted); }
 .gallery strong { display: block; color: var(--text); font-size: 1.125rem; font-weight: 600; }
 
-.technology { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
-.technology li { display: grid; align-content: start; gap: 4px; padding: 22px; border-radius: 18px; background: var(--card); box-shadow: 0 6px 20px rgb(0 0 0 / 0.06); }
-.technology .icon-tile { margin-bottom: 10px; transition: transform 0.3s; }
-.technology li:hover .icon-tile { transform: rotate(-6deg) scale(1.08); }
-.technology strong { color: var(--ink); font-size: 0.9375rem; font-weight: 600; }
-.technology p { color: var(--muted); font-size: 0.9375rem; }
 
 .uses { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 22px; }
 .uses li { grid-column: span 2; display: grid; align-content: start; gap: 10px; padding: 18px 24px 24px; border-radius: 20px; background: var(--card); box-shadow: 0 8px 26px rgb(0 0 0 / 0.1); }
@@ -328,8 +322,8 @@
 .result-row:nth-of-type(2) i { animation-delay: 0.2s; }
 .result-row:nth-of-type(3) i { animation-delay: 0.4s; }
 .result-row:nth-of-type(4) i { animation-delay: 0.6s; }
-.problem, .technology li, .uses li { transition: opacity 0.4s, transform 0.4s, box-shadow 0.3s; }
-.problem.seen:hover, .technology li.seen:hover, .uses li.seen:hover { transform: translateY(-6px); box-shadow: 0 18px 44px rgb(0 0 0 / 0.16); }
+.problem, .uses li { transition: opacity 0.4s, transform 0.4s, box-shadow 0.3s; }
+.problem.seen:hover, .uses li.seen:hover { transform: translateY(-6px); box-shadow: 0 18px 44px rgb(0 0 0 / 0.16); }
 
 .float { animation: float 3s infinite ease-in-out; }
 .beacon { animation: flash 0.7s infinite steps(2, jump-none); }
@@ -457,9 +451,6 @@
   .gallery { gap: 20px 22px; }
   .gallery img { height: 230px; }
   .gallery .shot-coverage img, .gallery .shot-driver img { height: 330px; }
-  .technology { gap: 14px; }
-  .technology li { padding: 14px 18px; }
-  .technology .icon-tile { margin-bottom: 4px; }
   .uses { gap: 16px; }
   .uses li { padding: 12px 18px 16px; }
   .uses .scene { height: 120px; padding: 6px; }
@@ -488,7 +479,7 @@
   .hero-live { position: static; flex-wrap: wrap; justify-content: space-between; padding: 18px; }
   .solution { gap: 36px; }
   .player-map { min-height: 420px; }
-  .result-cards, .technology { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .result-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .home-foot { grid-template-columns: minmax(0, 1fr); }
   /* The steps run from top to bottom */
   .chart { --gap: 40px; --wide: 150px; grid-template-columns: minmax(0, 1fr); max-width: 560px; margin: 0 auto; }
@@ -537,7 +528,7 @@
   .uses li, .uses li:nth-child(n + 4) { grid-column: auto; grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 480px) {
-  .result-cards, .technology { grid-template-columns: minmax(0, 1fr); }
+  .result-cards { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -627,7 +618,7 @@
   .page-head:has(+ .band-light, + .band-white, + .band-mint) { padding-bottom: 28px; }
   .page-head p { font-size: 1.0625rem; }
   .page-head + .band { padding-top: 28px; }
-  #how, #why, #try, #proof, #system, #severity, #journey, #more, #about { padding-block: 40px; }
+  #how, #why, #try, #proof, #severity, #journey, #more, #about { padding-block: 40px; }
   #how .band-head, #journey .band-head, #severity .band-head { margin-bottom: 20px; }
   /* The line on the left, all steps on the right */
   .journey-step, .journey-step:nth-child(even) { grid-template-columns: 56px minmax(0, 1fr); }
@@ -729,13 +720,6 @@
 .proof-text > p, .proof-text li { color: var(--muted); }
 .home .proof-text ul { display: grid; gap: 8px; padding-left: 18px; list-style: disc; }
 
-/* The parts of the system, connected by arrows */
-.architecture { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 44px; }
-.architecture li { position: relative; padding: 18px 20px; border: 1px solid #a9b9d6; border-radius: 14px; background: var(--card); }
-.architecture li:not(:last-child)::after { content: '⇄'; position: absolute; top: 50%; right: -44px; width: 44px; transform: translateY(-50%); color: var(--key); font-size: 1.5rem; line-height: 1; text-align: center; }
-.architecture p { margin: 4px 0 10px; color: var(--muted); }
-.architecture span { color: var(--blue-ink); font-size: 0.9375rem; font-weight: 600; }
-#system .technology { margin-top: 36px; }
 
 @media (max-width: 1080px) {
   .reasons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -747,8 +731,6 @@
   .four p { align-self: start; }
   .trial-body, .proof { grid-template-columns: minmax(0, 1fr); }
   .proof { gap: 32px; }
-  .architecture { grid-template-columns: minmax(0, 1fr); gap: 34px; }
-  .architecture li:not(:last-child)::after { top: calc(100% + 17px); right: auto; left: 50%; transform: translate(-50%, -50%) rotate(90deg); }
 }
 @media (max-width: 760px) {
   .reasons { grid-template-columns: minmax(0, 1fr); gap: 12px; }
@@ -759,11 +741,6 @@
   .trial-map { min-height: 340px; }
   .trial-side { padding: 16px 14px; }
   .home .trial-start { width: 100%; }
-}
-@media (max-width: 760px) {
-  #system .technology { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  #system .technology li { grid-template-columns: 44px minmax(0, 1fr); gap: 0 14px; padding: 12px 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; }
-  #system .technology .icon-tile { grid-row: span 3; width: 44px; height: 44px; margin: 0; }
 }
 
 /* The maps of the home page load after the text. Their places are kept free, so nothing jumps. */

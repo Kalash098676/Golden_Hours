@@ -14,18 +14,19 @@ const requireId = (id) => {
   return id;
 };
 
-export function emergencyRoutes({ graph, runner, emergencies }) {
+export function emergencyRoutes({ graph, runner, emergencies, waitUntilSaved = async () => true }) {
   const router = Router();
   router.use(allow('admin', 'dispatcher'));
 
-  router.post('/', (req, res) => {
+  router.post('/', async (req, res) => {
     const body = requireObject(req.body, ['position', 'type', 'severity']);
     const { type, severity } = requireEmergencyDetails(body);
     const node = requireNodeNear(graph, body.position, 'position');
     requireRoomForEmergency(runner.getWorld());
     const emergency = runner.createEmergency({ id: emergencies.newId(), type, severity, nodeId: node.id });
     describe(res, emergency.id, { type, severity });
-    res.status(201).json(emergency);
+    // The ambulance is on its way already, because a slow database must not hold up help. The answer says if the call is safe.
+    res.status(201).json({ ...emergency, saved: await waitUntilSaved(emergency.id) });
   });
 
   router.get('/', async (req, res) => {

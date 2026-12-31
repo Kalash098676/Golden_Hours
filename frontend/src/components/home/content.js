@@ -98,17 +98,6 @@ export const FEATURES = [
   ['race', 1389, 644, 'Race the same trip twice', 'Normal signals on one side and a green corridor on the other. Everything else is equal.', 'Two maps side by side: with normal signals the ambulance has waited at red, with the green corridor it has not'],
 ];
 
-export const TECHNOLOGY = [
-  ['React + Vite', 'User interface', 'Builds the pages, panels and animations you see.', 'screen', 'blue'],
-  ['Node.js + Express', 'Backend', 'Runs the city, checks every login and answers requests.', 'server', 'green'],
-  ['MongoDB', 'Data storage', 'Keeps users, ambulances, trips and results.', 'data', 'green'],
-  ['WebSockets', 'Live updates', 'Sends new positions to every screen several times a second.', 'live', 'amber'],
-  ['Leaflet', 'Interactive maps', 'Lets you move, zoom and click on the city map.', 'map', 'blue'],
-  ['OpenStreetMap', 'Road data', 'Real streets, one-way rules, signals and hospital names.', 'roads', 'amber'],
-  ['Dijkstra and A*', 'Route calculation', 'Two well-known methods for finding the quickest way.', 'route', 'red'],
-  ['Random Forest', 'Predictions', 'Learned from simulated data how slow each road is, and where calls are likely.', 'forest', 'green'],
-];
-
 export const USES = [
   ['emergency', 'Emergency-response planning', 'Try out a busy evening or a road closure before it happens.', 'Add calls and traffic jams to the simulation and watch the effect.'],
   ['station', 'Ambulance station placement', 'Compare possible parking places before a city pays for them.', 'Waiting spots are planned for each part of the day and any number of ambulances.'],
@@ -141,19 +130,19 @@ export const PILOT = [
   ['Police decide', 'Traffic police can cancel any request by hand, and every request is logged.'],
 ];
 
+/** What a visitor, a hospital or a driver wants to know. How the methods work stands in the README. */
 export const FAQ = [
-  ['What is GoldenHour?', 'A computer simulation of ambulances in a real part of Bengaluru. It tests two ideas for reaching patients sooner: letting ambulances wait in better places, and turning traffic lights green for them. The name comes from the “golden hour”, the first hour after a serious injury, when fast treatment can matter most.'],
-  ['Why is ambulance positioning important?', 'An ambulance that starts close to the patient has less road to drive. In our simulation, better waiting spots saved more time than green lights did.'],
-  ['How are the waiting spots chosen?', 'A model learned from simulated calls how likely a call is in each area and part of the day. A planner then looks for the spots with the shortest expected drive, and avoids large areas without help. Simpler and more complex methods were compared, and the one with the best balance of speed and extra driving is used.'],
-  ['What is a green corridor?', 'A row of traffic lights that turn green one after another, just before the ambulance reaches them, so that it does not have to stop. In our simulation only critical patients get this. For serious patients a green light just stays on longer, and other patients get no help from signals.'],
-  ['How does the system select an ambulance?', 'It compares how long each free ambulance would need by road and sends the one that arrives first. If more patients are waiting than ambulances are free, the most urgent patients go first.'],
-  ['How does route calculation work?', 'The map is stored as crossings joined by streets. Each street has an expected driving time, which depends on its length, its type and the traffic at that hour. The computer then looks for the chain of streets with the smallest total time.'],
-  ['What is Dijkstra’s algorithm?', 'A method for finding the quickest way. It explores outwards from the start in all directions, always continuing from the place it can reach soonest, until it arrives at the goal.'],
-  ['What is A*?', 'A faster relative of Dijkstra’s algorithm. It also estimates how far the goal still is, so it searches mostly in the right direction. Both find an equally quick route.'],
-  ['Does GoldenHour control actual traffic lights?', 'No. All lights, ambulances and patients here exist only in the simulation. It is not connected to any real signal, and it does not send real ambulances.'],
-  ['Are the results based on real emergencies?', 'No. The roads are real, but calls, traffic and signal timings are simulated. The results show what happens in the simulation. They are not proof of time saved on real roads.'],
-  ['Can a new hospital or more ambulances be added?', 'Yes. Fill in “Register your hospital” with the beds, the specialties and up to five ambulances. After an administrator approves it, the simulation uses them and each driver gets a login. For now they have to be in Indiranagar.'],
-  ['Can this approach be used in other cities?', 'In principle, yes. OpenStreetMap covers most cities, so other streets can be loaded. The waiting spots would have to be planned again, and real use would need local data and the agreement of the authorities.'],
+  ['I need an ambulance now. Can I call one here?', 'No. Call 112 or 108. GoldenHour is a simulation and cannot send help to anyone.'],
+  ['Are the ambulances on the map real?', 'No. The streets are real, but the patients, traffic, signals and nearly all ambulances are simulated. The only exception is a phone whose owner agreed to move an ambulance on the map by GPS.'],
+  ['What can I try without an account?', 'The live simulation, the comparison with your own emergency on this page, and the video guide. You need no login and enter no personal details.'],
+  ['Would help really arrive sooner?', 'In the simulation the average patient is reached sooner, mostly because ambulances wait in better places. That is no proof for real roads. It would first have to be tested with real calls and traffic data.'],
+  ['Does anyone have to wait longer?', 'Yes. When an ambulance moves closer to one area, it moves away from another, so some patients wait longer. Other drivers also wait a little when lights turn green for an ambulance. The Results page shows both.'],
+  ['How can my hospital take part?', 'Choose “Register a hospital” and enter your beds, specialties and up to five ambulances. An administrator checks the request. Save the private link you get, because it is the only way to see the answer. For now, hospitals and ambulances have to be in Indiranagar, Bengaluru.'],
+  ['Does it cost anything?', 'No. The plans for hospitals only show how plans could work. Nothing is sold, and no payment details are asked for.'],
+  ['I drive an ambulance. How do I get a login?', 'Your hospital creates it and gives you the username and password. You need only a phone with a browser. The driver page works in English, Hindi and Kannada.'],
+  ['Does GoldenHour track my phone?', 'Only if you agree, and only while the page is open. Dispatchers then see where the ambulance is. Only the newest place is kept, and it is never saved. You can also use the driver page without GPS.'],
+  ['I forgot my password. What now?', 'Drivers ask their hospital. Hospitals and dispatchers ask the administrator. You get a new password, and your old logins end.'],
+  ['Can I use it in my city?', 'Not yet. It works only for Indiranagar, Bengaluru. Another area would need its own streets, new waiting places and the agreement of the local authorities.'],
 ];
 
 export const PHOTOS = [

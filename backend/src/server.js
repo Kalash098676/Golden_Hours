@@ -125,13 +125,15 @@ async function main() {
   }
 
   let hub;
-  const getSnapshot = () => snapshotMessage(graph, runner.getWorld(), runner.getSettings());
+  /** Also tells the staff when calls are not saved, because a restart would then lose them. */
+  const getSettings = () => ({ ...runner.getSettings(), savingLate: recorder.isLate(3000) });
+  const getSnapshot = () => snapshotMessage(graph, runner.getWorld(), getSettings());
   const runner = createSimRunner({
     graph,
     world,
     speed: config.simSpeed,
     planner: createPlanner(graph, demand, { saved: await readDataFile('waitingSpots.json') }),
-    onState: (current) => hub.broadcast(stateMessage(graph, current, runner.getSettings())),
+    onState: (current) => hub.broadcast(stateMessage(graph, current, getSettings())),
     realOnly,
     onEvents: (events) => {
       if (events.some(({ type }) => type === 'EMERGENCY_UPDATED')) saveState();
@@ -157,6 +159,7 @@ async function main() {
     tokens: createTokens(config.jwtSecret), versions: await users.tokenVersions(), onEnd: (id) => hub?.endSession(id),
   });
   const app = createApp({
+    waitUntilSaved: recorder.waitUntilSaved,
     realOnly,
     graph,
     demand,

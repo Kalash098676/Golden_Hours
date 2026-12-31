@@ -221,6 +221,12 @@ export default function LivePage({ user, onConnection }) {
             {mode !== 'emergency' && <button type="button" onClick={() => changeMode('emergency')}>Cancel</button>}
           </div>
         )}
+        {live.sim?.savingLate && !offline && (
+          <p className="map-warning" role="alert">
+            <strong>Calls are not being saved.</strong> The database does not answer. Ambulances still get their calls, but a restart
+            could lose them. Write down the open calls.
+          </p>
+        )}
         <Notices notices={live.notices} onExpire={removeNotice} />
         <MapLegend layers={layers} expected={expected} />
         {followedAmbulance && !place && (

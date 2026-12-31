@@ -54,7 +54,7 @@ A failed request answers with a code for programs and a message for people:
 
 | Request | Role | What it does |
 |---|---|---|
-| `POST /api/emergencies` | Staff | `position`, `type`, `severity`. The nearest suitable ambulance is sent by itself |
+| `POST /api/emergencies` | Staff | `position`, `type`, `severity`. The nearest suitable ambulance is sent by itself. `saved` in the answer is false if the database did not store the call within 3 seconds |
 | `GET /api/emergencies` | Staff | Saved emergencies, newest first. `limit` (1 to 100), `status` |
 | `GET /api/emergencies/:id` | Staff | One saved emergency |
 | `GET /api/emergencies/:id/options` | Staff | The free ambulances and how long each would need |

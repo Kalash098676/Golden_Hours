@@ -138,3 +138,12 @@ test('with a real fleet the simulator drives nobody, and time cannot be changed'
   for (const body of [{ paused: true }, { speed: 10 }]) assert.equal((await send('PATCH', '/simulation', body)).status, 409);
   assert.equal((await send('PATCH', '/simulation', { corridorEnabled: false })).status, 200);
 });
+
+test('when the database is down, the ambulance still goes and the answer says that the call is not saved', async () => {
+  const { send, seconds, world } = await start({ waitUntilSaved: async () => false });
+  const { status, body } = await send('POST', '/emergencies', call);
+  assert.deepEqual([status, body.saved], [201, false]);
+  seconds(1);
+  assert.equal(world().emergencies[0].status, 'TO_PATIENT');
+  assert.equal((await (await start()).send('POST', '/emergencies', call)).body.saved, true);
+});

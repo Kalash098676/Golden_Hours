@@ -12,7 +12,7 @@ export default function About() {
       </header>
 
       <div id="faq">
-        <h3>Questions people ask</h3>
+        <h3>Common questions</h3>
         <div className="faq">
           {FAQ.map(([question, answer], i) => <details key={question} name="faq" open={i === 0}><summary>{question}</summary><p>{answer}</p></details>)}
         </div>

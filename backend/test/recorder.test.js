@@ -32,3 +32,33 @@ test('stop does not hang when the database never answers', async () => {
   recorder.record({ id: 'e1' });
   await recorder.stop(20);
 });
+
+test('a caller learns whether the newest version is really saved', async () => {
+  let finish;
+  const recorder = createRecorder({ save: () => new Promise((resolve) => { finish = resolve; }) });
+  assert.equal(await recorder.waitUntilSaved('unknown', 5), true, 'nothing is waiting');
+  recorder.record({ id: 'e1', status: 'WAITING' });
+  assert.equal(await recorder.waitUntilSaved('e1', 10), false, 'too slow');
+  recorder.record({ id: 'e1', status: 'TO_PATIENT' });
+  let answer = null;
+  recorder.waitUntilSaved('e1', 1000).then((saved) => { answer = saved; });
+  finish();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(answer, null, 'only the old version is saved');
+  finish();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.deepEqual([answer, recorder.isLate(0)], [true, false]);
+});
+
+test('a database that is down is noticed, also while it is tried again, and the warning ends', async () => {
+  let down = true;
+  const recorder = createRecorder({ save: async () => { if (down) throw new Error('down'); }, retryMs: 5, onError: () => {} });
+  recorder.record({ id: 'e1' });
+  assert.equal(recorder.isLate(1000), false, 'a normal save takes a moment');
+  const waited = recorder.waitUntilSaved('e1', 1000);
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  recorder.record({ id: 'e1', status: 'newer' });
+  assert.equal(recorder.isLate(50), true, 'new versions and new attempts do not reset the time');
+  down = false;
+  assert.deepEqual([await waited, recorder.isLate(0)], [true, false]);
+});
