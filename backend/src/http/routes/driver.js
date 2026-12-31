@@ -6,6 +6,7 @@ import { assessPatient, CRITICAL_REASONS } from '../../core/condition.js';
 import { confirmAmbulance, loseLocation, setDuty, startGps, useDemo } from '../../core/duty.js';
 import { moveByGps, startFoundPatient } from '../../core/engine.js';
 import { finishStep } from '../../core/gps.js';
+import { IGNORED } from '../../core/gpsQuality.js';
 import { createStaleTimers } from '../../sim/staleTimers.js';
 import { allow } from '../auth.js';
 import { HttpError } from '../errors.js';
@@ -16,6 +17,19 @@ function requireReason(reason = null) {
     throw invalidInput(`reason must be one of ${CRITICAL_REASONS.join(', ')}`);
   }
   return reason;
+}
+
+/**
+ * How good a reading is. The age is counted with the clock of the phone alone, because that clock can be wrong.
+ * @param {boolean} needed  real ambulances need it; in the simulation an older page may leave it out
+ */
+function requireQuality({ accuracy, sequence, capturedAt, sentAt }, needed) {
+  if (!needed && [accuracy, sequence, capturedAt, sentAt].every((value) => value === undefined)) return {};
+  if (!Number.isFinite(accuracy) || accuracy < 0) throw invalidInput('accuracy must be a number of metres');
+  for (const [field, value] of Object.entries({ sequence, capturedAt, sentAt })) {
+    if (!Number.isSafeInteger(value) || value < 0) throw invalidInput(`${field} must be a whole number`);
+  }
+  return { accuracy, sequence, capturedAt, ageSeconds: (sentAt - capturedAt) / 1000 };
 }
 
 export function driverRoutes({ graph, runner, emergencies, ambulances, hospitals, phoneStaleMs, realOnly = false, waitUntilSaved = async () => true }) {
@@ -57,7 +71,7 @@ export function driverRoutes({ graph, runner, emergencies, ambulances, hospitals
 
   // DEMO: the simulator drives, from `position` if there is one. GPS: sent again and again by the phone.
   router.post('/location', async (req, res) => {
-    const { mode, position } = requireObject(req.body, ['mode', 'position']);
+    const { mode, position, ...quality } = requireObject(req.body, ['mode', 'position', 'accuracy', 'sequence', 'capturedAt', 'sentAt']);
     const { ambulanceId } = req.user;
     if (mode === 'DEMO') {
       if (realOnly) throw new HttpError(409, 'REAL_ONLY', 'Only the location of a phone is allowed here');
@@ -66,8 +80,18 @@ export function driverRoutes({ graph, runner, emergencies, ambulances, hospitals
       phones.clear(ambulanceId);
     } else if (mode === 'GPS') {
       requireNodeNear(graph, position, 'position');
+      const reading = requireQuality(quality, realOnly);
       const move = live(ambulanceId)?.mode === 'GPS' ? moveByGps : startGps;
-      await changeOwn(req, (world, id) => move(graph, world, id, position));
+      let ignored;
+      await changeOwn(req, (world, id) => {
+        const result = move(graph, world, id, position, reading);
+        ignored = result.ignored;
+        return result;
+      });
+      if (ignored) { // the phone has to get better before the timer ends, or its place is lost
+        res.json({ ignored, message: IGNORED[ignored] });
+        return;
+      }
       phones.touch(ambulanceId);
     } else {
       throw invalidInput('mode must be DEMO or GPS');

@@ -46,7 +46,10 @@ export function useDriverLocation() {
         stop('outside'); // a place outside the simulated area never leaves the phone
         return null;
       },
-      send: (position) => setDriverLocation({ mode: 'GPS', position }),
+      async send(position, reading) {
+        const answer = await setDriverLocation({ mode: 'GPS', position, ...reading });
+        if (answer?.ignored) throw new Error(answer.message); // tried again with the next reading
+      },
       stop: stopDriverLocation,
       onSent: () => setError(''),
       onError: (failure) => setError(failure.message),

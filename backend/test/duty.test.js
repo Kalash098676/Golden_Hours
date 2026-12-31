@@ -12,7 +12,7 @@ import { freeFlowSeconds } from '../src/core/routing/search.js';
 import { createApp } from '../src/http/app.js';
 import { createSimRunner } from '../src/sim/simRunner.js';
 import { stateMessage } from '../src/ws/messages.js';
-import { squareGraph } from './helpers.js';
+import { squareGraph, stayAt } from './helpers.js';
 
 const graph = squareGraph();
 const hospital = { id: 'h1', name: 'H', nodeId: 'd', specialties: ['general'], totalBeds: 5, freeBeds: 5 };
@@ -87,7 +87,7 @@ test('a phone moves forward on its route, and a small shake does not move it bac
 test('the phone moves the ambulance through a whole trip, and the simulation does not', () => {
   let world = run(call(withPhone()), 60);
   assert.deepEqual([world.ambulances[0].status, world.ambulances[0].position], ['TO_PATIENT', [0, 0]], 'the phone stood still');
-  const go = (position, seconds = 1) => { world = run(moveByGps(graph, world, 'amb1', position).world, seconds); return world.ambulances[0]; };
+  const go = (position, seconds = 1) => { world = run(stayAt(graph, world, 'amb1', position), seconds); return world.ambulances[0]; };
   assert.equal(go([0, 0.0008]).status, 'TO_PATIENT');
   assert.equal(go([0.0009, 0.001], 400).status, 'ON_SCENE', 'it waits until the crew drives away');
   assert.equal(go([0.001, 0.0004]).status, 'TO_HOSPITAL');

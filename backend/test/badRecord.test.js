@@ -8,7 +8,7 @@ import { restoreWorld, startingFleet, takeSnapshot } from '../src/core/restore.j
 import { findProblems } from '../src/monitor.js';
 import { createSimRunner } from '../src/sim/simRunner.js';
 import { visibleTo } from '../src/ws/visibility.js';
-import { squareGraph } from './helpers.js';
+import { squareGraph, stayAt } from './helpers.js';
 
 const graph = squareGraph();
 const hospital = { id: 'h1', name: 'H', nodeId: 'd', specialties: ['general'], totalBeds: 5, freeBeds: 5 };
@@ -59,12 +59,13 @@ test('a trip whose hospital is gone stays as it was, and the others go on', () =
   first.seconds(1);
   const broken = spoil(call(first.runner.getWorld(), 'good'), 'bad', { hospitalId: 'closed' });
   const { runner, seconds } = runnerFor(broken);
+  seconds(1);
   for (const id of ['a1', 'a2']) {
-    runner.change((world) => moveByGps(graph, world, id, [0.001, 0.001]));
+    runner.change((world) => ({ world: stayAt(graph, world, id, [0.001, 0.001]), events: [] }));
   }
   seconds(1);
   for (const position of [[0.001, 0.0002], [0.001, 0]]) {
-    for (const id of ['a1', 'a2']) runner.change((world) => moveByGps(graph, world, id, position));
+    for (const id of ['a1', 'a2']) runner.change((world) => ({ world: stayAt(graph, world, id, position), events: [] }));
     seconds(2);
   }
   assert.equal(find(runner, 'good'), undefined, 'the good trip is complete');

@@ -1,3 +1,4 @@
+import { moveByGps } from '../src/core/engine.js';
 import { createGraph } from '../src/core/routing/graph.js';
 
 // A small one-way square: a -> b -> c -> d -> a.
@@ -13,6 +14,12 @@ export const squareData = () => ({
   edges: [makeEdge('a', 'b'), makeEdge('b', 'c'), makeEdge('c', 'd'), makeEdge('d', 'a')],
 });
 export const squareGraph = () => createGraph(squareData());
+
+/** A phone that stays at a place long enough to finish a step of a trip: three readings. */
+export function stayAt(graph, world, id, position) {
+  for (let i = 0; i < 3; i++) ({ world } = moveByGps(graph, world, id, position));
+  return world;
+}
 export const LOOP = ['ab', 'bc', 'cd', 'da'];
 
 /** Storage in memory that behaves like the real one: unique names, and switched off instead of deleted. */

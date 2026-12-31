@@ -9,7 +9,7 @@ import { createEmergency, createWorld, moveByGps, tick } from '../src/core/engin
 import { restoreWorld, startingFleet, takeSnapshot } from '../src/core/restore.js';
 import { durationsOf } from '../src/core/tripReport.js';
 import { createLiveStateRepository } from '../src/db/repositories/liveState.js';
-import { squareGraph } from './helpers.js';
+import { squareGraph, stayAt } from './helpers.js';
 
 const graph = squareGraph();
 const hospital = { id: 'h1', name: 'H', nodeId: 'd', specialties: ['general'], totalBeds: 5, freeBeds: 5 };
@@ -80,11 +80,11 @@ test('the place of a phone is not saved, and its trip goes on when the phone is 
   let { world } = restart(before, { start: fresh(phoneFleet) });
   world = run(world, 60);
   assert.equal(world.emergencies[0].status, 'TO_PATIENT', 'nothing happens without a location');
-  world = run(moveByGps(graph, world, 'amb1', [0.001, 0.001]).world, 1);
+  world = run(stayAt(graph, world, 'amb1', [0.001, 0.001]), 1);
   assert.equal(world.emergencies[0].status, 'ON_SCENE');
   world = run(restart(world, { start: fresh(phoneFleet) }).world, 60);
   assert.equal(world.emergencies[0].status, 'ON_SCENE');
-  for (const position of [[0.001, 0.001], [0.001, 0.0004]]) world = run(moveByGps(graph, world, 'amb1', position).world, 1);
+  for (const position of [[0.001, 0.001], [0.001, 0.0004]]) world = run(stayAt(graph, world, 'amb1', position), 1);
   assert.equal(world.emergencies[0].status, 'TO_HOSPITAL');
 });
 
@@ -97,7 +97,7 @@ test('a phone waiting near the patient has not arrived just because the server r
 test('when the driver of a real trip is disabled, the simulator does not finish it', () => {
   for (const status of ['TO_PATIENT', 'ON_SCENE']) {
     let world = run(call(withPhone(), status === 'ON_SCENE' ? 'a' : 'c'), 1);
-    if (status === 'ON_SCENE') world = until(world, status);
+    if (status === 'ON_SCENE') world = until(stayAt(graph, world, 'amb1', [0, 0]), status);
     world = run(releaseAmbulance(world, 'amb1').world, 3600);
     assert.deepEqual([world.emergencies[0].status, canDispatch(world.ambulances[0])], [status, false]);
   }
@@ -105,7 +105,7 @@ test('when the driver of a real trip is disabled, the simulator does not finish 
 
 test('a dispatcher can close a trip only when it cannot go on, and it never counts as completed', () => {
   const close = (world, outcome = 'arrived') => closeTrip(world, { emergencyId: 'job', outcome, by: 'dispatcher' });
-  const going = until(call(withPhone(), 'a'), 'ON_SCENE');
+  const going = until(stayAt(graph, run(call(withPhone(), 'a'), 1), 'amb1', [0, 0]), 'ON_SCENE');
   assert.throws(() => close(run(call(withPhone()), 1)), /Nobody has reached/);
   assert.throws(() => close(going), /going on normally/);
   const silent = loseLocation(going, 'amb1').world;

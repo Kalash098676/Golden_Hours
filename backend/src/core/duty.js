@@ -9,6 +9,7 @@
 //        null       the driver has not set a location yet
 
 import { RuleError } from './errors.js';
+import { judgeReading } from './gpsQuality.js';
 import { findNearestNode, getNode } from './routing/graph.js';
 
 /** The phone moves this ambulance, but has been silent for too long. */
@@ -69,15 +70,25 @@ function markSimulated(id, before, { world, events }) {
   };
 }
 
-/** The phone moves the ambulance from now on. Its later positions go to moveByGps() in engine.js. */
-export const startGps = (graph, world, id, position) => change(world, id, (old) => {
+/**
+ * The phone moves the ambulance from now on. Its later positions go to moveByGps() in engine.js.
+ * @param {object} [quality]  see gpsQuality.js. A bad first reading starts nothing.
+ */
+export function startGps(graph, world, id, position, quality = {}) {
+  const { ignored, gps } = judgeReading(null, position, quality);
+  return { ...change(world, id, (old) => startAt(graph, old, position, ignored ? null : gps)), ignored };
+}
+
+function startAt(graph, old, position, gps) {
   requireConfirmed(old);
   requireNoTrip(old);
+  if (!gps) return {};
   return {
+    gps,
     mode: 'GPS', fresh: true, position, nodeId: findNearestNode(graph, position).node.id,
     route: null, speedKmh: null, atRed: false,
   };
-});
+}
 
 /** The phone is silent: no new calls and no help from signals until it is back. A trip goes on. */
 export const loseLocation = (world, id) => change(world, id, ({ mode }) => (mode === 'GPS' ? { fresh: false } : {}));

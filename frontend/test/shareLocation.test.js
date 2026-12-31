@@ -5,12 +5,12 @@ import { BLOCKED, shareLocation } from '../src/shareLocation.js';
 
 /** A phone whose GPS and clock the test controls. */
 function fakePhone(options) {
-  const phone = { sent: [], log: [], time: 0, watches: 0, stopped: 0 };
+  const phone = { sent: [], readings: [], log: [], time: 0, watches: 0, stopped: 0 };
   phone.end = shareLocation({
     geolocation: {
       watchPosition(onPlace, onProblem) {
         phone.watches += 1;
-        phone.place = (latitude, longitude) => onPlace({ coords: { latitude, longitude } });
+        phone.place = (latitude, longitude) => onPlace({ coords: { latitude, longitude, accuracy: 9 }, timestamp: phone.time });
         phone.fail = (code) => onProblem({ code });
         return phone.watches;
       },
@@ -18,7 +18,7 @@ function fakePhone(options) {
     },
     now: () => phone.time,
     toSend: (real) => real,
-    send: async (position) => { phone.sent.push(position); if (phone.offline) throw new Error('offline'); },
+    send: async (position, reading) => { phone.sent.push(position); phone.readings.push(reading); if (phone.offline) throw new Error('offline'); },
     stop: async () => { phone.stopped += 1; },
     onSent: () => phone.log.push('sent'),
     onError: () => phone.log.push('error'),
@@ -55,6 +55,25 @@ test('a location is sent every 2 seconds, and a silent phone warns after 30', as
   await phone.end();
   await phone.wait(4);
   assert.equal(phone.stopped, 1);
+});
+
+test('each place says how good and how old it is, and a phone that reports nothing is asked again', async (t) => {
+  mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
+  t.after(() => mock.timers.reset());
+  const phone = fakePhone({ keepLast: false });
+  phone.place(1, 2);
+  await phone.wait(8);
+  assert.equal(phone.watches, 1);
+  assert.deepEqual(phone.readings.map(({ accuracy, capturedAt, sentAt }) => [accuracy, capturedAt, sentAt]), [[9, 0, 2000], [9, 0, 4000], [9, 0, 6000], [9, 0, 8000]]);
+  assert.deepEqual(phone.readings.map(({ sequence }) => sequence), [1, 2, 3, 4]);
+  await phone.wait(2);
+  assert.equal(phone.watches, 2);
+  await phone.wait(8);
+  assert.equal(phone.watches, 2, 'not again before another 10 seconds');
+  phone.place(1, 2);
+  await phone.wait(2);
+  assert.equal(phone.readings.at(-1).capturedAt, 18_000);
+  await phone.end();
 });
 
 test('during a GPS gap a driver sends nothing old, and the phone is asked again', async (t) => {

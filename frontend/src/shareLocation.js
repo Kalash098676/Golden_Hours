@@ -3,12 +3,14 @@
 
 const SEND_EVERY_MS = 2000; // also while standing still, so the server knows the phone is there
 const RESTART_MS = 2000;
+const REFRESH_MS = 10_000; // a phone that does not move may report nothing, so it is asked again
 export const SILENT_MS = 30_000; // the server gives up after the same time
 export const BLOCKED = 1; // the browser's code for "no permission"
 
 /**
  * @param {(real: number[]) => number[]|null} options.toSend  what the server may know. Null sends nothing.
- * @param {(position: number[]) => Promise} options.send
+ * @param {(position: number[], reading: { accuracy: number, capturedAt: number, sentAt: number, sequence: number }) => Promise} options.send
+ *   the reading says how good and how old the place is. Both times are by the clock of this phone
  * @param {() => Promise} options.stop      tells the server that sharing has ended
  * @param {() => void} options.onSent
  * @param {(error: Error) => void} options.onError     sending failed; it tries again by itself
@@ -23,19 +25,24 @@ export function shareLocation({
   geolocation = navigator.geolocation, now = Date.now,
 }) {
   let position = null;
+  let reading = null; // of this position
+  let sequence = now(); // grows by one each time, and a page that is loaded again starts higher
   let hadLocation = false;
   let sending = null;
   let active = true;
   let restart = null;
   let watch = null;
   let lastSent = now();
+  let askedAt = now();
 
   function start() {
+    askedAt = now();
     watch = geolocation.watchPosition(
-      ({ coords: { latitude, longitude } }) => {
+      ({ coords: { latitude, longitude, accuracy }, timestamp }) => {
         if (!active) return;
         hadLocation = true;
         position = toSend([latitude, longitude]);
+        reading = { accuracy, capturedAt: Math.min(Math.round(timestamp), now()) };
       },
       ({ code }) => {
         if (!active) return;
@@ -56,7 +63,8 @@ export function shareLocation({
 
   async function sendNow() {
     try {
-      await send(position);
+      sequence += 1;
+      await send(position, { ...reading, sentAt: now(), sequence });
       if (!active) return;
       lastSent = now();
       onSent();
@@ -65,8 +73,16 @@ export function shareLocation({
     }
   }
 
+  /** Asks for a new place without forgetting the last one. */
+  function refresh() {
+    geolocation.clearWatch(watch);
+    clearTimeout(restart);
+    start();
+  }
+
   start();
   const timer = setInterval(() => {
+    if (!keepLast && position && now() - Math.max(reading.capturedAt, askedAt) >= REFRESH_MS) refresh();
     if (position && !sending) sending = sendNow().finally(() => { sending = null; });
     onSilent(now() - lastSent >= SILENT_MS);
   }, SEND_EVERY_MS);
