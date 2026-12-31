@@ -3,8 +3,8 @@
 **Goal:** a supervised shadow pilot with one private hospital in Bengaluru. GoldenHour watches real ambulances and suggests.
 People dispatch by their existing process and never depend on it.
 
-**Status, 31 December 2026: stage A is coded and tested on one computer. Not ready for real ambulances.** Stages B to G have not
-started, and there is no partner, no approval and no real data. Stage A was never tried with a real phone, vehicle or crew.
+**Status, 31 December 2026: stages A and B are coded and tested on one computer. Not ready for real ambulances.** Stages C to G have not
+started, and there is no partner, no approval and no real data. Nothing was ever tried with a real phone, vehicle, crew or hospital.
 
 Sections 1 and 2 describe the state **before** stage A (commit `c749ea3`), so that every fix can be compared with its problem.
 
@@ -73,7 +73,7 @@ a wrong record or a misleading suggestion. The names of tests are plans. Those t
 | H19 | Real calls and demo data mix | Wrong reports, leaked data | Reports skip trips finished by the simulator | Separate server, database and address for the pilot | A pilot server refuses to start with simulated ambulances |
 | H20 | A wrong claim about time saved | Bad decision by the partner | `docs.test.js` checks numbers in the pitch | Sample sizes in every report, no savings claims | `shadowReport`: no result without a sample size |
 
-H1 to H3, H5, H6, H8 and H9 now have passing tests, see [the result of stage A](#result-of-stage-a). Every other hazard stays **open**. Open hazards get a named owner before the pilot. Until you name others, that is you.
+H1 to H3 and H5 to H10 now have passing tests, see the results of [stage A](#result-of-stage-a) and [stage B](#result-of-stage-b). Every other hazard stays **open**. Open hazards get a named owner before the pilot. Until you name others, that is you.
 
 ## 3. Plan
 
@@ -120,7 +120,7 @@ If you prefer your own order, I follow it. The work is the same, but the shadow 
 | H3 double calls | `duplicateCall` | The warning covers 150 m and 30 minutes. Both numbers are guesses, to be checked with real calls |
 | H5 GPS | `gpsQuality` | The limits (100 m, 50 m, 15 s, three readings) were never tried with real phones |
 | H6 outside the map | `outsideArea` | Outside the road map there is no route and no time |
-| H8 simulated values | `realLabels`, also in `frontend/test` | Traffic is still made up, so estimates can be far off. Beds follow in stage B |
+| H8 simulated values | `realLabels`, also in `frontend/test` | Traffic is still made up, so estimates can be far off. Beds: see stage B |
 | H9 bad record | `badRecord` | After four crashes the server still starts without the live state |
 
 Also done: finding 11 and 13 (`closeAnyTrip`), 14 (`shareLocation` in `frontend/test`) and 15 (`badRecord`). `unchanged` recomputes four published races
@@ -142,6 +142,26 @@ today's map should work, but was only measured, not used.
 
 **New since stage A:** addresses and notes of patients are now saved, without a time limit (problem 16). So **no real patient data before
 stage C**, not even for a trial.
+
+### Result of stage B
+
+| Hazard | Test in `backend/test` | What is still open |
+|---|---|---|
+| H7 beds | `realBeds`, `hospitalAnswer` | Someone has to report the beds. The 2 hours are a guess. A hospital that never answers only shows as "has not answered yet" |
+| H10 wrong hospital or fleet | `ownership`, `hospitalAnswer` | The hospitals have to agree on the rule. `AMBULANCE_SHARING` is `all` until then |
+
+- **Beds (7).** With real ambulances the timer is off. A hospital or an admin reports the number, and everyone sees how old it is. A hospital with
+  an unknown number is suggested only if no other has a confirmed free bed, and the dispatcher is told to call.
+- **Answers (7).** A hospital accepts or refuses, with a reason from a fixed list. Before the drive to the hospital, the next one is suggested.
+  During the drive nobody is turned around without a dispatcher, who gets a warning.
+- **Override (12).** A dispatcher can change the hospital until the patient has arrived, in the simulation too.
+- **Policy (10).** `AMBULANCE_SHARING=own` keeps ambulances for the patients of their own hospital. If none may go, a dispatcher is warned
+  and can send any.
+- **Separate data (17).** An admin can add a dispatcher for one hospital. That login gets nothing about calls, ambulances or beds of others,
+  neither over HTTP nor live. Dispatchers without a hospital still see everything.
+
+One call with a made-up patient was played in a browser with `FLEET_MODE=real`: beds reported, accepted, refused, and moved by hand, with two dispatchers
+of different hospitals. That was a check by hand, with storage in memory.
 
 ### Decisions I will bring to you
 
@@ -181,4 +201,4 @@ I can build the interface and a clearly labelled fake for these, not the real th
 4. May one hospital's ambulance serve another hospital's patients?
 5. Monthly budget, and who is on call at night?
 
-"Not decided yet" is a fine answer. Stage A used today's map as the area. Stage B needs an answer to 4.
+"Not decided yet" is a fine answer. Stage A used today's map as the area. Stage B made the answer to 4 a setting.
