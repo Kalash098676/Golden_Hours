@@ -9,6 +9,7 @@
 //        null       the driver has not set a location yet
 
 import { RuleError } from './errors.js';
+import { isOffMap } from './gps.js';
 import { judgeReading } from './gpsQuality.js';
 import { findNearestNode, getNode } from './routing/graph.js';
 
@@ -17,7 +18,8 @@ export const isLost = ({ mode, fresh }) => mode === 'GPS' && !fresh;
 
 /** The one rule for who can get a call. */
 export const canDispatch = (ambulance) =>
-  ambulance.status === 'AVAILABLE' && !['NEW', 'OFF'].includes(ambulance.duty) && ambulance.mode !== null && !isLost(ambulance);
+  ambulance.status === 'AVAILABLE' && !['NEW', 'OFF'].includes(ambulance.duty) && ambulance.mode !== null && !isLost(ambulance)
+  && !(ambulance.mode === 'GPS' && ambulance.offMap); // nobody knows how long it would need
 
 const isUnconfirmed = (duty) => duty === 'SIMULATED' || duty === 'NEW';
 
@@ -53,9 +55,9 @@ export const confirmAmbulance = (world, id) => change(world, id, (old) => {
 export const useDemo = (graph, world, id, nodeId = null) => markSimulated(id, world, change(world, id, (old) => {
   requireConfirmed(old);
   if (nodeId !== null) requireNoTrip(old);
-  if (old.route && nodeId === null) return { mode: 'DEMO', fresh: false };
+  if ((old.route || old.goalId) && nodeId === null) return { mode: 'DEMO', fresh: false };
   const node = getNode(graph, nodeId ?? old.nodeId, old.code);
-  return { mode: 'DEMO', fresh: false, nodeId: node.id, position: [node.lat, node.lon], route: null, speedKmh: 0 };
+  return { mode: 'DEMO', fresh: false, nodeId: node.id, position: [node.lat, node.lon], route: null, goalId: null, speedKmh: 0 };
 }));
 
 /** From now on the simulator, and no real crew, decides when this trip is done. Its record has to say so. */
@@ -86,7 +88,7 @@ function startAt(graph, old, position, gps) {
   return {
     gps,
     mode: 'GPS', fresh: true, position, nodeId: findNearestNode(graph, position).node.id,
-    route: null, speedKmh: null, atRed: false,
+    route: null, goalId: null, offMap: isOffMap(graph, position), speedKmh: null, atRed: false,
   };
 }
 

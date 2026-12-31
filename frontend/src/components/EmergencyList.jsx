@@ -7,11 +7,12 @@ import { CLOSE_OUTCOMES, describeAssessment, formatDuration, SEVERITIES, STATUSE
 /** Which ambulance, how long and how far. The numbers come from the simulation. */
 function Trip({ ambulance }) {
   if (!ambulance) return null;
-  const { code, etaSeconds, metersLeft } = ambulance;
+  const { code, etaSeconds, metersLeft, noRoute } = ambulance;
   return (
     <dl className="call-trip">
       <div><dt>Ambulance</dt><dd>{code}</dd></div>
       {etaSeconds != null && <div><dt>Arrives in</dt><dd>{formatDuration(etaSeconds)}</dd></div>}
+      {noRoute && <div><dt>Arrives in</dt><dd>No route available</dd></div>}
       {etaSeconds != null && metersLeft != null && <div><dt>Distance</dt><dd>{(metersLeft / 1000).toFixed(1)} km</dd></div>}
     </dl>
   );

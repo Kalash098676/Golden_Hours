@@ -5,12 +5,13 @@ import { Router } from 'express';
 import { assessPatient, CRITICAL_REASONS } from '../../core/condition.js';
 import { confirmAmbulance, loseLocation, setDuty, startGps, useDemo } from '../../core/duty.js';
 import { moveByGps, startFoundPatient } from '../../core/engine.js';
+import { isInside, serviceAreaOf } from '../../core/routing/nearby.js';
 import { finishStep } from '../../core/gps.js';
 import { IGNORED } from '../../core/gpsQuality.js';
 import { createStaleTimers } from '../../sim/staleTimers.js';
 import { allow } from '../auth.js';
 import { HttpError } from '../errors.js';
-import { invalidInput, requireEmergencyDetails, requireNodeNear, requireObject, requireRoomForEmergency, requireSeverity } from '../validate.js';
+import { invalidInput, requireEmergencyDetails, requireNodeNear, requireObject, requirePosition, requireRoomForEmergency, requireSeverity } from '../validate.js';
 
 function requireReason(reason = null) {
   if (reason !== null && !CRITICAL_REASONS.includes(reason)) {
@@ -32,7 +33,7 @@ function requireQuality({ accuracy, sequence, capturedAt, sentAt }, needed) {
   return { accuracy, sequence, capturedAt, ageSeconds: (sentAt - capturedAt) / 1000 };
 }
 
-export function driverRoutes({ graph, runner, emergencies, ambulances, hospitals, phoneStaleMs, realOnly = false, waitUntilSaved = async () => true }) {
+export function driverRoutes({ graph, runner, emergencies, ambulances, hospitals, phoneStaleMs, serviceArea = serviceAreaOf(graph), realOnly = false, waitUntilSaved = async () => true }) {
   const router = Router();
   router.use(allow('driver'));
   const signature = ({ user }) => ({ ambulanceId: user.ambulanceId, by: user.username, at: new Date().toISOString() });
@@ -60,7 +61,7 @@ export function driverRoutes({ graph, runner, emergencies, ambulances, hospitals
     const [fleet, list] = await Promise.all([ambulances.listActive(), hospitals.listActive()]);
     const own = fleet.find(({ id }) => id === req.user.ambulanceId);
     if (!own) throw new HttpError(404, 'NOT_FOUND', 'Your ambulance is out of service');
-    res.json({ code: own.code, hospitalName: list.find(({ id }) => id === own.hospitalId)?.name ?? null });
+    res.json({ code: own.code, hospitalName: list.find(({ id }) => id === own.hospitalId)?.name ?? null, serviceArea });
   });
 
   router.post('/confirm', async (req, res) => {
@@ -79,7 +80,11 @@ export function driverRoutes({ graph, runner, emergencies, ambulances, hospitals
       await changeOwn(req, (world, id) => useDemo(graph, world, id, nodeId));
       phones.clear(ambulanceId);
     } else if (mode === 'GPS') {
-      requireNodeNear(graph, position, 'position');
+      requirePosition(position, 'position');
+      // A free ambulance outside is nobody's business. During a trip it must not get lost.
+      if (!live(ambulanceId)?.emergencyId && !isInside(serviceArea, position)) {
+        throw new HttpError(400, 'OUTSIDE_AREA', 'This place is outside the area of this service');
+      }
       const reading = requireQuality(quality, realOnly);
       const move = live(ambulanceId)?.mode === 'GPS' ? moveByGps : startGps;
       let ignored;

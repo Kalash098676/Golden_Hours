@@ -67,12 +67,17 @@ export function requireRoomForEmergency(world) {
   }
 }
 
-/** Turns a clicked [latitude, longitude] into the nearest road node. */
-export function requireNodeNear(graph, position, field) {
+export function requirePosition(position, field) {
   const isPosition =
     Array.isArray(position) && position.length === 2 && position.every(Number.isFinite) &&
     Math.abs(position[0]) <= 90 && Math.abs(position[1]) <= 180;
   if (!isPosition) throw invalidInput(`${field} must be [latitude, longitude]`);
+  return position;
+}
+
+/** Turns a clicked [latitude, longitude] into the nearest road node. */
+export function requireNodeNear(graph, position, field) {
+  requirePosition(position, field);
   const { node, distance } = findNearestNode(graph, position);
   if (distance > MAX_DISTANCE_FROM_ROAD_M) {
     throw new HttpError(400, 'OUTSIDE_AREA', 'That point is too far from the roads in this simulation');

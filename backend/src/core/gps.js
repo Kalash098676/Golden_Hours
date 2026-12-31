@@ -3,6 +3,7 @@
 
 import { distanceMeters } from './geo.js';
 import { RuleError } from './errors.js';
+import { edgesNear } from './routing/nearby.js';
 import { astar, secondsTo } from './routing/search.js';
 
 export const ARRIVED_M = 40; // this close to the goal counts as there
@@ -11,6 +12,9 @@ const FAR_AWAY_M = 500; // nobody is there yet, however wrong the GPS is
 const OFF_ROUTE_M = 50; // this much farther from the route than from the nearest road
 const LOOK_AHEAD_M = 500; // a phone cannot get farther along its route between two updates
 const SAME_ROAD_M = 10; // both directions of a road, and roads that meet
+
+/** Farther from every road than this, a route or a time would be made up. */
+const OFF_MAP_M = 300;
 
 const METERS_PER_DEGREE = 111_195;
 
@@ -33,10 +37,18 @@ export function projectOnEdge({ geometry, cumulative }, position) {
   return best;
 }
 
-/** The fastest route that starts on a road at this position, in the better direction. */
+const nearestRoad = (graph, position) => (
+  edgesNear(graph, position, OFF_MAP_M).reduce((nearest, edge) => Math.min(nearest, projectOnEdge(edge, position).distance), Infinity)
+);
+
+/** Our map has no road near this position. */
+export const isOffMap = (graph, position) => nearestRoad(graph, position) > OFF_MAP_M;
+
+/** Null outside the map. The fastest route that starts on a road at this position, in the better direction. */
 export function routeFromPosition(graph, position, goalId, cost) {
-  const roads = [...graph.edges.values()].map((edge) => ({ edge, ...projectOnEdge(edge, position) }));
-  const nearest = Math.min(...roads.map(({ distance }) => distance));
+  const roads = edgesNear(graph, position, OFF_MAP_M + SAME_ROAD_M).map((edge) => ({ edge, ...projectOnEdge(edge, position) }));
+  const nearest = roads.reduce((least, { distance }) => Math.min(least, distance), Infinity);
+  if (nearest > OFF_MAP_M) return null;
   const toGoal = secondsTo(graph, goalId, cost);
   let best = null;
   for (const { edge, offset, distance } of roads) {
@@ -64,21 +76,22 @@ export function followRoute(graph, route, position) {
     if (distance < best.distance) best = { edgeIndex: i, offset, distance };
     ahead += edge.length;
   }
+  if (best.distance > OFF_MAP_M) return null;
   if (best.distance > OFF_ROUTE_M) {
     // Off the route only if another road is clearly closer: some places are far from every road.
-    const nearest = Math.min(...[...graph.edges.values()].map((edge) => projectOnEdge(edge, position).distance));
-    if (best.distance > nearest + OFF_ROUTE_M) return null;
+    if (best.distance > nearestRoad(graph, position) + OFF_ROUTE_M) return null;
   }
   // A position that shakes a little must not send the vehicle backwards.
   const offset = best.edgeIndex === route.edgeIndex ? Math.max(route.offset, best.offset) : best.offset;
   return { ...route, edgeIndex: best.edgeIndex, offset };
 }
 
-/** Close enough to the end of its route. */
-export function isAtGoal(graph, { route, position }) {
-  const goal = graph.nodes.get(graph.edges.get(route.edgeIds.at(-1)).to);
-  return distanceMeters(position, [goal.lat, goal.lon]) <= ARRIVED_M;
+/** How far it still is to its goal in a straight line. Also works where the map has no roads. */
+function metersToGoal(graph, { goalId, position }) {
+  const goal = graph.nodes.get(goalId);
+  return distanceMeters(position, [goal.lat, goal.lon]);
 }
+export const isAtGoal = (graph, ambulance) => metersToGoal(graph, ambulance) <= ARRIVED_M;
 
 /**
  * The driver says that a step of the trip is done, because GPS can be wrong
@@ -89,10 +102,7 @@ export function finishStep(graph, world, { ambulanceId, status }) {
   const old = world.ambulances.find(({ id }) => id === ambulanceId);
   if (!old?.emergencyId || old.status !== status) throw new RuleError('This step is already done');
   if (old.mode !== 'GPS') throw new RuleError('The simulator drives this ambulance and does this by itself');
-  if (old.fresh && old.route) {
-    const goal = graph.nodes.get(graph.edges.get(old.route.edgeIds.at(-1)).to);
-    if (distanceMeters(old.position, [goal.lat, goal.lon]) > FAR_AWAY_M) throw new RuleError('Your phone is still more than 500 metres away');
-  }
+  if (old.fresh && old.goalId && metersToGoal(graph, old) > FAR_AWAY_M) throw new RuleError('Your phone is still more than 500 metres away');
   const ambulance = { ...old, told: status };
   return { world: { ...world, ambulances: world.ambulances.map((item) => (item === old ? ambulance : item)) }, events: [] };
 }

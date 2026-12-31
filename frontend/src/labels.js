@@ -60,10 +60,11 @@ export const CANCEL_REASONS = { duplicate: 'Reported twice', false_alarm: 'False
 export const CLOSE_OUTCOMES = { arrived: 'Patient is at the hospital', other_vehicle: 'Another vehicle took over', not_needed: 'No transport needed' };
 
 /** What an ambulance is doing, or why it cannot get a call. */
-export function describeAmbulance({ status, etaSeconds, atRed, duty, location, free }) {
+export function describeAmbulance({ status, etaSeconds, atRed, duty, location, free, offMap }) {
   if (location === 'LOST') return status === 'AVAILABLE' ? 'No location' : `${STATUSES[status]}, no location`;
   if (atRed) return 'Waiting at red';
   if (status !== 'AVAILABLE') return STATUSES[status];
+  if (offMap && duty === 'ON') return 'Outside the road map, gets no calls';
   if (!free) return { NEW: 'Waiting for its driver', OFF: 'Off duty' }[duty] ?? 'No location';
   return etaSeconds != null ? 'Free, moving' : STATUSES.AVAILABLE;
 }

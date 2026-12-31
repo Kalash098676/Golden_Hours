@@ -6,6 +6,7 @@ import { isInArea, MAP_CENTRE, shiftToMap } from '../src/map/shift.js';
 test('a phone far away starts in the middle of the map and moves the same way', () => {
   const delhi = [28.6139, 77.209];
   assert.equal(isInArea(delhi), false);
+  assert.equal(isInArea(delhi, [28, 77, 29, 78]), true, 'the server can name another area');
   assert.deepEqual(shiftToMap(delhi, delhi), MAP_CENTRE);
   // 100 m east in Delhi is also 100 m east on the map, although a degree is longer there.
   const degrees = (metres, latitude) => metres / (111_320 * Math.cos((latitude * Math.PI) / 180));

@@ -15,7 +15,7 @@ import { createIsolation } from './isolate.js';
 import { newAmbulance, newHospital, requireIdleAmbulance } from './fleet.js';
 import { distanceMeters } from './geo.js';
 import { countSteps, judgeReading, STEP_READINGS } from './gpsQuality.js';
-import { followRoute, isAtGoal, LEFT_SCENE_M, routeFromPosition } from './gps.js';
+import { followRoute, isAtGoal, isOffMap, LEFT_SCENE_M, routeFromPosition } from './gps.js';
 import { advanceAlongRoute, departure, locateOnEdge } from './movement.js';
 import { findNearestNode, getNode } from './routing/graph.js';
 import { findBetterRoute } from './routing/reroute.js';
@@ -119,7 +119,7 @@ export function startFoundPatient(graph, world, { id, ambulanceId, type, severit
   };
   recordTime(emergency, 'assigned', world.simTime);
   if (ambulance.mode === 'GPS') {
-    Object.assign(ambulance, { status: 'ON_SCENE', route: null, scene: ambulance.position });
+    Object.assign(ambulance, { status: 'ON_SCENE', route: null, goalId: null, scene: ambulance.position });
     emergency.status = 'ON_SCENE';
     recordTime(emergency, 'atPatient', world.simTime);
   } else {
@@ -159,19 +159,17 @@ export function moveByGps(graph, world, id, position, quality = {}) {
   const replace = (changes) => ({ ...world, ambulances: world.ambulances.map((item) => (item === old ? { ...old, ...changes } : item)) });
   const { ignored, repeated, gps } = judgeReading(old.fresh ? old.gps : null, position, quality);
   if (ignored || repeated) return { world: replace({ gps }), events: [], ignored };
-  const ambulance = { ...old, position, fresh: true, nodeId: findNearestNode(graph, position).node.id };
+  const ambulance = { ...old, position, fresh: true, nodeId: findNearestNode(graph, position).node.id, offMap: isOffMap(graph, position) };
   // After a restart nobody knows any more where the crew stopped.
   if (old.status === 'ON_SCENE') ambulance.scene ??= position;
   const events = [];
-  if (old.route) {
-    ambulance.route = followRoute(graph, old.route, position);
-    if (!ambulance.route) {
-      startRoute(graph, ambulance, graph.edges.get(old.route.edgeIds.at(-1)).to, travelTimesNow(graph, world));
-      events.push({ type: 'ROUTE_UPDATED', ambulance });
-    }
+  if (old.goalId) {
+    ambulance.route = old.route && followRoute(graph, old.route, position);
+    if (!ambulance.route && !ambulance.offMap) startRoute(graph, ambulance, old.goalId, travelTimesNow(graph, world));
+    if (ambulance.route?.edgeIds !== old.route?.edgeIds) events.push({ type: 'ROUTE_UPDATED', ambulance });
   }
   ambulance.gps = countSteps(gps, {
-    isNear: ambulance.route !== null && isAtGoal(graph, ambulance),
+    isNear: Boolean(ambulance.goalId) && isAtGoal(graph, ambulance),
     isAway: old.status === 'ON_SCENE' && distanceMeters(position, ambulance.scene) > LEFT_SCENE_M,
   });
   return { world: replace(ambulance), events };
@@ -375,7 +373,8 @@ function updateAmbulance(graph, world, ambulance, changed, cost) {
   const told = ambulance.told === ambulance.status; // the driver pressed the button for this step, see gps.js
   const move = () => (byPhone ? told || (!isLost(ambulance) && ambulance.gps?.near >= STEP_READINGS) : drive(graph, world, ambulance, cost));
   if (ambulance.status === 'AVAILABLE') {
-    if (!ambulance.route || !move()) return;
+    if (!ambulance.goalId && !ambulance.route) return;
+    if (!move()) return;
     park(graph, ambulance);
     changed.ambulances.add(ambulance);
     return;
@@ -426,9 +425,10 @@ function updateAmbulance(graph, world, ambulance, changed, cost) {
 
 /** Ends a route: the ambulance now stands at its last node. */
 function park(graph, ambulance) {
-  const { edgeIds } = ambulance.route;
+  const edgeIds = ambulance.route?.edgeIds ?? []; // a phone can arrive where the map has no route
   if (edgeIds.length > 0) ambulance.nodeId = graph.edges.get(edgeIds.at(-1)).to;
   ambulance.route = null;
+  ambulance.goalId = null;
   startCounting(ambulance);
   ambulance.speedKmh = ambulance.mode === 'GPS' ? null : 0; // a phone sends only its place
   ambulance.atRed = false;
@@ -436,6 +436,7 @@ function park(graph, ambulance) {
 
 /** Moves the ambulance for one tick. Returns true when it reaches the end. */
 function drive(graph, world, ambulance, cost) {
+  if (!ambulance.route) startRoute(graph, ambulance, ambulance.goalId, cost); // its phone had left the map
   if (ambulance.route.edgeIds.length === 0) return true; // already there
   const mayPass = (edge) => {
     const entry = graph.junctions.entries.get(edge.id);
@@ -526,12 +527,13 @@ export function startLeg(graph, ambulance, emergency, status, goalId, cost) {
 /** What is saved about a leg. The roads that a real phone took are nobody's business. */
 const legRecord = ({ status, mode }, path) => ({ leg: status, ...path, edgeIds: mode === 'GPS' ? [] : path.edgeIds });
 
-/** Gives the ambulance the fastest route from where it is now. */
+/** Gives the ambulance the fastest route from where it is now. A phone outside our map gets none, but keeps its goal. */
 export function startRoute(graph, ambulance, goalId, cost) {
+  ambulance.goalId = getNode(graph, goalId, 'The goal of a route').id;
   if (ambulance.mode === 'GPS') {
     const found = routeFromPosition(graph, ambulance.position, goalId, cost);
-    if (!found) throw new Error(`No route from the phone to ${goalId}`);
-    ambulance.route = found.route;
+    ambulance.route = found?.route ?? null;
+    if (!found) return { edgeIds: [], seconds: null, meters: null };
     return { edgeIds: found.route.edgeIds, seconds: found.seconds, meters: found.meters };
   }
   const start = departure(graph, ambulance, cost);

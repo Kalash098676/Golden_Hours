@@ -188,6 +188,7 @@ async function main() {
     isSavingLate: () => recorder.isLate(10_000),
     onServerError: serverErrors.add,
     realOnly,
+    serviceArea: config.serviceArea ?? undefined, // the box around the map
     graph,
     demand,
     sessions,

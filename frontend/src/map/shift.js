@@ -6,8 +6,10 @@ const AREA_DEGREES = 0.02; // about 2 km
 
 const metresPerDegreeEast = (latitude) => Math.cos((latitude * Math.PI) / 180);
 
-export const isInArea = ([lat, lon]) =>
-  Math.abs(lat - MAP_CENTRE[0]) < AREA_DEGREES && Math.abs(lon - MAP_CENTRE[1]) < AREA_DEGREES;
+const AROUND_CENTRE = [MAP_CENTRE[0] - AREA_DEGREES, MAP_CENTRE[1] - AREA_DEGREES, MAP_CENTRE[0] + AREA_DEGREES, MAP_CENTRE[1] + AREA_DEGREES];
+
+/** @param {number[]} [area]  [south, west, north, east], from the server */
+export const isInArea = ([lat, lon], [south, west, north, east] = AROUND_CENTRE) => lat > south && lat < north && lon > west && lon < east;
 
 /** The same movement, but starting from the middle of the map. */
 export function shiftToMap(position, start) {

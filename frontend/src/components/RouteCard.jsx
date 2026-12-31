@@ -4,7 +4,7 @@ const HELP = { FULL: 'Lights turn green early', LIMITED: 'Green lights are kept'
 
 /** The trip of the ambulance that the map follows. */
 export default function RouteCard({ ambulance, emergencies, junctions, onClose }) {
-  const { code, emergencyId, status, etaSeconds, metersLeft, nextSignal, jamAhead, priority, location } = ambulance;
+  const { code, emergencyId, status, etaSeconds, metersLeft, nextSignal, jamAhead, priority, location, noRoute } = ambulance;
   const emergency = emergencies.find(({ id }) => id === emergencyId);
   const patient = emergency && `${TYPES[emergency.type]}, ${SEVERITIES[emergency.severity].toLowerCase()}`;
   const signal = nextSignal && junctions.find(({ id }) => id === nextSignal[0])?.name;
@@ -17,6 +17,7 @@ export default function RouteCard({ ambulance, emergencies, junctions, onClose }
       {etaSeconds != null && (
         <p className="route-eta"><strong>{formatDuration(etaSeconds)}</strong> {metersLeft != null && `${(metersLeft / 1000).toFixed(1)} km left`}</p>
       )}
+      {noRoute && <p className="route-jam">No route available. The ambulance is outside our road map, or its place is not known.</p>}
       <dl>
         {patient && <><dt>Patient</dt><dd>{patient}</dd></>}
         {emergency && <><dt>Drives to</dt><dd>{status === 'TO_HOSPITAL' ? emergency.hospitalName : 'The patient'}</dd></>}

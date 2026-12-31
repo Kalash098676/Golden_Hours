@@ -9,9 +9,10 @@ import { secondsRemaining } from '../core/movement.js';
 import { secondsTo } from '../core/routing/search.js';
 import { travelTimesNow } from '../core/traffic/travelTimes.js';
 
-/** Seconds until the patient arrives, without red lights. Null when nobody knows where the ambulance is. */
+/** Seconds until the patient arrives, without red lights. Null when nobody knows where the ambulance is, or our map has no route for it. */
 function arrivalSeconds(graph, world, { status, nodeId, times }, ambulance, fromPatient, cost) {
   if (isLost(ambulance)) return null;
+  if (!ambulance.route && status !== 'ON_SCENE') return null; // outside our map
   const driving = ambulance.route ? secondsRemaining(graph, ambulance.route, cost) : 0;
   if (status === 'TO_HOSPITAL') return driving;
   const onScene = status === 'ON_SCENE' ? Math.max(0, times.atPatient + ON_SCENE_SECONDS - world.simTime) : ON_SCENE_SECONDS;

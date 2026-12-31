@@ -67,13 +67,13 @@ export default function DriverPage({ onConnection }) {
   const [lastUpdate, setLastUpdate] = useState(null); // set when the connection is lost
   const [following, setFollowing] = useState(true);
   const [language, setLanguage] = useState(readLanguage);
-  const [hospitalName, setHospitalName] = useState(null);
-  const location = useDriverLocation();
+  const [own, setOwn] = useState(null); // hospitalName, serviceArea
+  const location = useDriverLocation({ area: own?.serviceArea, onTrip: job !== null });
   const { error: dutyError, attempt } = useAttempt();
   const text = TEXTS[language];
 
   useEffect(() => {
-    getOwnAmbulance().then((own) => setHospitalName(own.hospitalName), () => {}); // the page works without it
+    getOwnAmbulance().then(setOwn, () => {}); // the page works without it
   }, []);
 
   const tap = useRef(null); // the map below is created only once
@@ -209,7 +209,7 @@ export default function DriverPage({ onConnection }) {
         {ambulance && !job && !ready && (
           <section>
             <h2>{text.setup}</h2>
-            <DriverSetup text={text} ambulance={ambulance} hospitalName={hospitalName} steps={steps} location={location} realOnly={realOnly} />
+            <DriverSetup text={text} ambulance={ambulance} hospitalName={own?.hospitalName} steps={steps} location={location} realOnly={realOnly} />
           </section>
         )}
         {(job || ready) && (

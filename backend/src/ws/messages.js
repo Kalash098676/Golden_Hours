@@ -59,6 +59,9 @@ export function stateMessage(graph, world, settings) {
         ...signalHelp(world, ambulance),
         duty: ambulance.duty,
         location: isLost(ambulance) ? 'LOST' : ambulance.mode, // DEMO, GPS, LOST or null
+        offMap: ambulance.mode === 'GPS' && ambulance.offMap === true,
+        // Driving to a patient or a hospital where our map has no road
+        noRoute: ambulance.emergencyId !== null && !ambulance.route && ambulance.status !== 'ON_SCENE',
         free: canDispatch(ambulance),
         etaSeconds: ambulance.route && Math.ceil(secondsRemaining(graph, ambulance.route, cost)),
         metersLeft: ambulance.route && Math.round(metersRemaining(graph, ambulance.route)),

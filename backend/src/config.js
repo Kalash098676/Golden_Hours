@@ -30,6 +30,13 @@ export function readConfig(env = process.env) {
   // The address is a secret, so the message does not repeat it.
   if (alertUrl && !(URL.canParse(alertUrl) && /^(https:|http:\/\/127\.0\.0\.1[:/])/.test(alertUrl))) problems.push('ALERT_WEBHOOK_URL must be a complete https address');
 
+  const serviceArea = env.SERVICE_AREA?.trim() ? env.SERVICE_AREA.split(',').map(Number) : null;
+  if (serviceArea) {
+    const [south, west, north, east] = serviceArea;
+    const isArea = serviceArea.length === 4 && south >= -90 && north <= 90 && west >= -180 && east <= 180 && south < north && west < east;
+    if (!isArea) problems.push('SERVICE_AREA must be south,west,north,east in degrees, such as 12.80,77.40,13.10,77.80');
+  }
+
   const jwtSecret = env.JWT_SECRET?.trim() ?? '';
   if (jwtSecret.length < 32) {
     problems.push('JWT_SECRET must have at least 32 characters. Run "npm run setup:env" to create one');
@@ -52,6 +59,7 @@ export function readConfig(env = process.env) {
     simSpeed,
     realOnly: fleetMode === 'real',
     alertUrl,
+    serviceArea,
     jwtSecret,
     allowedOrigins: (env.ALLOWED_ORIGINS || 'http://localhost:5173,http://127.0.0.1:5173')
       .split(',')

@@ -57,7 +57,7 @@ export function assignmentOptions(graph, world, id) {
 /** Takes the call away from an ambulance. It is free at once, but first finishes the road it is on. */
 function release(graph, old, cost) {
   const ambulance = { ...old, status: 'AVAILABLE', emergencyId: null, atRed: false };
-  if (!old.route || old.mode === 'GPS') return { ...ambulance, route: null };
+  if (!old.route || old.mode === 'GPS') return { ...ambulance, route: null, goalId: null };
   startRoute(graph, ambulance, departure(graph, old, cost).nodeId, cost);
   return ambulance;
 }
@@ -138,7 +138,7 @@ export function closeTrip(world, { emergencyId, outcome, by }) {
   if (!isLost(previous) && old.hospitalId) throw new RuleError('This trip is going on normally');
   const emergency = { ...old, status: 'INTERRUPTED', closed: { outcome, by, simTime: world.simTime } };
   const released = {
-    ...previous, status: 'AVAILABLE', emergencyId: null, route: null, atRed: false, told: null,
+    ...previous, status: 'AVAILABLE', emergencyId: null, route: null, goalId: null, atRed: false, told: null,
     ...(previous.duty === 'NEW' && { mode: null }),
   };
   const reserved = world.hospitals.find((item) => item.id === old.hospitalId);

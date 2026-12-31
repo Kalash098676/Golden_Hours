@@ -26,6 +26,7 @@ export default function DriverJob({ text, job, ambulance, stale }) {
           {!stale && ambulance?.etaSeconds != null && (
             <span>{ambulance.atRed ? text.waitingAtRed : text.arriving(formatDuration(ambulance.etaSeconds), ambulance.speedKmh)}</span>
           )}
+          {!stale && ambulance?.noRoute && ambulance.location === 'GPS' && <strong role="status">{text.noRoute}</strong>}
           {!stale && ambulance?.jamAhead && <strong role="status">{text.jamAhead}</strong>}
         </li>
       </ul>

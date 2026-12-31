@@ -7,8 +7,12 @@ import { BLOCKED, shareLocation } from '../shareLocation.js';
 /**
  * Where the driver's ambulance is: from this phone's GPS, from a tap on the
  * map, or from the simulator. Nothing is read before share() is called.
+ * @param {number[]} [area]    where a free ambulance shares its place, from the server
+ * @param {boolean} onTrip     during a trip the place is sent everywhere, so the ambulance is not lost
  */
-export function useDriverLocation() {
+export function useDriverLocation({ area, onTrip }) {
+  const limits = useRef({ area, onTrip }); // sharing starts once, but these change
+  useEffect(() => { limits.current = { area, onTrip }; }, [area, onTrip]);
   const [sharing, setSharing] = useState(false);
   const [silent, setSilent] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -42,8 +46,8 @@ export function useDriverLocation() {
     setSharing(true);
     end.current = shareLocation({
       toSend(real) {
-        if (isInArea(real)) return real;
-        stop('outside'); // a place outside the simulated area never leaves the phone
+        if (limits.current.onTrip || isInArea(real, limits.current.area)) return real;
+        stop('outside'); // without a trip, a place outside the area never leaves the phone
         return null;
       },
       async send(position, reading) {
