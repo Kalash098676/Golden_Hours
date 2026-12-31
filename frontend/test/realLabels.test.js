@@ -45,6 +45,12 @@ test('drivers see an estimate in every language and nothing about signals', asyn
   assert.doesNotMatch(TEXTS.en.lostOnTripReal + TEXTS.en.notEmergency, SIGNALS);
 });
 
+test('a normal trip can be closed only with real ambulances, and it asks why', async () => {
+  const props = { status: 'TO_HOSPITAL', lost: false, hospital: 'H', onClose() {} };
+  assert.match(await show('CloseTrip', { ...props, realOnly: true }), /Close this trip/);
+  assert.equal(await show('CloseTrip', props), '');
+});
+
 test('the simulation still shows its exact times', async () => {
   const html = await show('EmergencyList', list(false));
   assert.match(html, /2:37/);

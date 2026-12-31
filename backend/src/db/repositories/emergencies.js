@@ -11,11 +11,15 @@ export function createEmergencyRepository(db) {
   return {
     newId: () => String(new ObjectId()),
 
-    /** Saves the whole emergency. Saving the same one twice does no harm. */
+    /**
+     * Saves the whole emergency. Saving the same one twice does no harm. A real call gets the date on which it came in,
+     * also when the database was down then. Simulated seconds are no date, so those calls get the moment of the first save.
+     */
     async save({ id, ...fields }, runId) {
+      const createdAt = fields.realTime && !fields.timesEstimated ? new Date(fields.times.created * 1000) : new Date();
       await collection.updateOne(
         { _id: new ObjectId(id) },
-        { $set: { ...fields, runId }, $setOnInsert: { createdAt: new Date() } },
+        { $set: { ...fields, runId }, $setOnInsert: { createdAt } },
         { upsert: true },
       );
     },

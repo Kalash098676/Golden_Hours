@@ -59,6 +59,11 @@ export const CANCEL_REASONS = { duplicate: 'Reported twice', false_alarm: 'False
 /** How a trip ended that a dispatcher closed by hand. */
 export const CLOSE_OUTCOMES = { arrived: 'Patient is at the hospital', other_vehicle: 'Another vehicle took over', not_needed: 'No transport needed' };
 
+/** Why a trip that seemed normal was closed. */
+export const CLOSE_REASONS = {
+  phone_left: 'The phone is not with the crew', steps_not_pressed: 'The crew did not press the steps', plan_changed: 'The plan changed', mistake: 'The call was a mistake',
+};
+
 /** Where exactly the patient is. */
 export const PLACE_LABELS = { address: 'Address', landmark: 'Landmark', floor: 'Floor', access: 'How to get in' };
 export const describeWalk = (meters) => `The pin is about ${Math.round(meters / 10) * 10} m from the end of the route.`;

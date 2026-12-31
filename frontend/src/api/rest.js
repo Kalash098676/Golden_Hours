@@ -46,8 +46,8 @@ export const assignAmbulance = (id, change) => request('POST', `/emergencies/${i
 export const getRouteOptions = (id) => get(`/emergencies/${id}/routes`);
 export const chooseRoute = (id, via) => request('POST', `/emergencies/${id}/route`, { via });
 export const cancelEmergency = (id, reason) => request('POST', `/emergencies/${id}/cancel`, { reason });
-/** Ends a trip that cannot go on by itself. outcome: see CLOSE_OUTCOMES in labels.js */
-export const closeTrip = (id, outcome) => request('POST', `/emergencies/${id}/close`, { outcome });
+/** Ends a trip by hand. See CLOSE_OUTCOMES and CLOSE_REASONS in labels.js. A reason is needed if the trip seems normal. */
+export const closeTrip = (id, outcome, reason) => request('POST', `/emergencies/${id}/close`, { outcome, reason });
 export const getInterrupted = () => get('/emergencies?status=INTERRUPTED&limit=5');
 /** The driver's own ambulance: its number and hospital. */
 export const getOwnAmbulance = () => get('/driver/ambulance');

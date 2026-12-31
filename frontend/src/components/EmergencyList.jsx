@@ -3,7 +3,7 @@ import CloseTrip from './CloseTrip.jsx';
 import EmptyState from './EmptyState.jsx';
 import PatientPlace from './PatientPlace.jsx';
 import TripSteps from './TripSteps.jsx';
-import { CLOSE_OUTCOMES, describeAssessment, describeWalk, formatDuration, formatEstimate, PLACE_LABELS, SEVERITIES, STATUSES, TYPES } from '../labels.js';
+import { CLOSE_OUTCOMES, CLOSE_REASONS, describeAssessment, describeWalk, formatDuration, formatEstimate, PLACE_LABELS, SEVERITIES, STATUSES, TYPES } from '../labels.js';
 
 /** Which ambulance, how long and how far. The numbers come from the simulation, or are estimates for a real one. */
 function Trip({ ambulance, realOnly }) {
@@ -50,7 +50,7 @@ export default function EmergencyList({ calls, emergencies, finished, interrupte
               {ambulanceId && <span className="muted">{hospitalName ?? 'Waiting for a suitable hospital bed'}</span>}
               <button type="button" className="link" onClick={() => onShow(pin ?? position)}>Show on map</button>
             </span>
-            {calls.close && <CloseTrip onClose={(outcome) => calls.close(id, outcome)} status={status} lost={ambulanceOf(ambulanceId)?.location === 'LOST'} hospital={hospitalName} disabled={disabled} />}
+            {calls.close && <CloseTrip onClose={(outcome, reason) => calls.close(id, outcome, reason)} status={status} lost={ambulanceOf(ambulanceId)?.location === 'LOST'} hospital={hospitalName} disabled={disabled} realOnly={realOnly} />}
             {status !== 'ON_SCENE' && <CallActions key={status} calls={calls} emergency={{ id, ambulanceId, status }} disabled={disabled} onRoutes={onRoutes} realOnly={realOnly} />}
           </li>
         ))}
@@ -68,7 +68,7 @@ export default function EmergencyList({ calls, emergencies, finished, interrupte
             {interrupted.map(({ id, type, severity, closed, position }) => (
               <li key={id}>
                 <strong>{TYPES[type]}, {SEVERITIES[severity].toLowerCase()}</strong>
-                <span className="muted">{closed ? `Closed by ${closed.by}: ${CLOSE_OUTCOMES[closed.outcome]}` : 'Stopped when the server restarted'}</span>
+                <span className="muted">{closed ? `Closed by ${closed.by}: ${CLOSE_OUTCOMES[closed.outcome]}${closed.reason ? `. ${CLOSE_REASONS[closed.reason]}` : ''}` : 'Stopped when the server restarted'}</span>
                 <button type="button" className="link" onClick={() => onShow(position)}>Show on map</button>
               </li>
             ))}

@@ -126,17 +126,23 @@ export function cancelEmergency(graph, world, { emergencyId, reason, by }) {
 /** How a trip ended that the system could not follow to its end. */
 export const CLOSE_OUTCOMES = ['arrived', 'other_vehicle', 'not_needed'];
 
+/** Why a trip that seems to go on normally was closed. A fixed list, so nobody writes patient details into it. */
+export const CLOSE_REASONS = ['phone_left', 'steps_not_pressed', 'plan_changed', 'mistake'];
+
 /**
- * A dispatcher ends a trip by hand after the patient was reached. Only when it cannot go on by itself: the phone is
- * silent, or no hospital was found. It counts as interrupted and never as completed, because nobody measured it.
+ * A dispatcher ends a trip by hand after the patient was reached: the phone is silent, or no hospital was found. With
+ * real ambulances every trip can be closed, because a phone that was left behind looks like a normal trip. That needs a
+ * reason. In the simulation such a trip always ends by itself. It counts as interrupted and never as completed, because nobody measured it.
  */
-export function closeTrip(world, { emergencyId, outcome, by }) {
+export function closeTrip(world, { emergencyId, outcome, reason, by }) {
   const old = world.emergencies.find((item) => item.id === emergencyId);
   if (!old) throw new RuleError('This emergency is already closed');
   if (OPEN.includes(old.status)) throw new RuleError('Nobody has reached this patient yet. Cancel the call or send another ambulance.');
   const previous = world.ambulances.find((item) => item.id === old.ambulanceId);
-  if (!isLost(previous) && old.hospitalId) throw new RuleError('This trip is going on normally');
-  const emergency = { ...old, status: 'INTERRUPTED', closed: { outcome, by, simTime: world.simTime } };
+  const seemsNormal = !isLost(previous) && old.hospitalId;
+  if (seemsNormal && !world.realTime) throw new RuleError('This trip is going on normally');
+  if (seemsNormal && !reason) throw new RuleError('This trip seems to go on normally. Choose a reason to close it.');
+  const emergency = { ...old, status: 'INTERRUPTED', closed: { outcome, ...(reason && { reason }), by, simTime: world.simTime } };
   const released = {
     ...previous, status: 'AVAILABLE', emergencyId: null, route: null, goalId: null, atRed: false, told: null,
     ...(previous.duty === 'NEW' && { mode: null }),
