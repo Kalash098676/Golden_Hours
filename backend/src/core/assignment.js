@@ -4,7 +4,7 @@
 
 import { chooseAmbulance } from './dispatch.js';
 import { canDispatch, isLost } from './duty.js';
-import { startLeg, startRoute } from './engine.js';
+import { BED_STAY_SECONDS, startLeg, startRoute } from './engine.js';
 import { RuleError } from './errors.js';
 import { departure } from './movement.js';
 import { secondsTo } from './routing/search.js';
@@ -117,6 +117,43 @@ export function cancelEmergency(graph, world, { emergencyId, reason, by }) {
     events: [
       { type: 'EMERGENCY_UPDATED', emergency },
       ...(released ? [{ type: 'ROUTE_UPDATED', ambulance: released }] : []),
+      ...(hospital ? [{ type: 'HOSPITAL_UPDATED', hospital }] : []),
+    ],
+  };
+}
+
+/** How a trip ended that the system could not follow to its end. */
+export const CLOSE_OUTCOMES = ['arrived', 'other_vehicle', 'not_needed'];
+
+/**
+ * A dispatcher ends a trip by hand after the patient was reached. Only when it cannot go on by itself: the phone is
+ * silent, or no hospital was found. It counts as interrupted and never as completed, because nobody measured it.
+ */
+export function closeTrip(world, { emergencyId, outcome, by }) {
+  const old = world.emergencies.find((item) => item.id === emergencyId);
+  if (!old) throw new RuleError('This emergency is already closed');
+  if (OPEN.includes(old.status)) throw new RuleError('Nobody has reached this patient yet. Cancel the call or send another ambulance.');
+  const previous = world.ambulances.find((item) => item.id === old.ambulanceId);
+  if (!isLost(previous) && old.hospitalId) throw new RuleError('This trip is going on normally');
+  const emergency = { ...old, status: 'INTERRUPTED', closed: { outcome, by, simTime: world.simTime } };
+  const released = {
+    ...previous, status: 'AVAILABLE', emergencyId: null, route: null, atRed: false, told: null,
+    ...(previous.duty === 'NEW' && { mode: null }),
+  };
+  const reserved = world.hospitals.find((item) => item.id === old.hospitalId);
+  const hospital = reserved && (outcome === 'arrived'
+    ? { ...reserved, bedsFreeAt: [...reserved.bedsFreeAt, world.simTime + BED_STAY_SECONDS] }
+    : { ...reserved, freeBeds: Math.min(reserved.totalBeds, reserved.freeBeds + 1) });
+  return {
+    world: {
+      ...world,
+      ambulances: world.ambulances.map((item) => (item === previous ? released : item)),
+      hospitals: world.hospitals.map((item) => (item === reserved ? hospital : item)),
+      emergencies: world.emergencies.filter((item) => item !== old),
+    },
+    events: [
+      { type: 'EMERGENCY_UPDATED', emergency },
+      { type: 'ROUTE_UPDATED', ambulance: released },
       ...(hospital ? [{ type: 'HOSPITAL_UPDATED', hospital }] : []),
     ],
   };

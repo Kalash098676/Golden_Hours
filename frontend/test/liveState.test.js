@@ -65,3 +65,10 @@ test('a call that goes to another ambulance gives a notice, and a cancelled one 
   assert.equal(state.notices.at(-1).text, 'Cancelled: critical cardiac patient');
   assert.ok(!state.emergencies.some(({ id }) => id === 'n1') && !state.finished.some(({ id }) => id === 'n1'));
 });
+
+test('a call that was closed by hand is listed on its own, and never as finished', () => {
+  const state = update(start, { ...emergency('e1', 3, 'INTERRUPTED'), type: 'other', closed: { outcome: 'arrived', by: 'x' } });
+  assert.deepEqual([state.emergencies.length, state.finished.length, state.interrupted.map(({ id }) => id)], [0, 0, ['e1']]);
+  const loaded = liveReducer(state, { type: 'history.loaded', payload: { finished: [], decisions: [], interrupted: [emergency('e0', 1, 'INTERRUPTED')] } });
+  assert.deepEqual(loaded.interrupted.map(({ id }) => id).toSorted(), ['e0', 'e1']);
+});

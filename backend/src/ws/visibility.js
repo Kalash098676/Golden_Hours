@@ -31,11 +31,11 @@ export function visibleTo(user, message) {
 }
 
 /** Which other ambulances had the job, and what a dispatcher decided, is not for drivers. */
-const ownJob = ({ reassigned, cancelled, ...job }) => job;
+const ownJob = ({ reassigned, cancelled, closed, ...job }) => job;
 
-function ownState(user, { tick, simTime, paused, ambulances }) {
+function ownState(user, { tick, simTime, paused, realOnly, ambulances }) {
   return {
-    tick, simTime, paused,
+    tick, simTime, paused, realOnly,
     ambulances: ambulances.filter(({ id }) => id === user.ambulanceId),
     signals: [],
   };

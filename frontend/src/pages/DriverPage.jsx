@@ -40,7 +40,7 @@ function FoundPatient({ text }) {
 }
 
 /** The phone moves the ambulance, but its place does not reach the server. */
-function LocationWarning({ text, location, onTrip }) {
+function LocationWarning({ text, location, onTrip, realOnly }) {
   return (
     <div className="notice" role="alert">
       <h3>{text.lostTitle}</h3>
@@ -48,7 +48,7 @@ function LocationWarning({ text, location, onTrip }) {
       {location.problem && <p>{text.locationProblems[location.problem]}</p>}
       {location.error && <p>{text.notSaved} <span lang="en">{location.error}</span></p>}
       {!location.sharing && <button type="button" onClick={location.share}>{text.shareAgain}</button>}
-      {onTrip && <button type="button" onClick={() => location.demo()}>{text.simulatorFinishes}</button>}
+      {onTrip && !realOnly && <button type="button" onClick={() => location.demo()}>{text.simulatorFinishes}</button>}
     </div>
   );
 }
@@ -61,6 +61,7 @@ export default function DriverPage({ onConnection }) {
   const [ambulance, setAmbulance] = useState(null);
   const [job, setJob] = useState(null);
   const [takenBack, setTakenBack] = useState(false); // a dispatcher ended the last job
+  const [realOnly, setRealOnly] = useState(false); // the simulator may not drive here
   const [loaded, setLoaded] = useState(false);
   const [connection, setConnection] = useState('connecting');
   const [lastUpdate, setLastUpdate] = useState(null); // set when the connection is lost
@@ -104,6 +105,7 @@ export default function DriverPage({ onConnection }) {
         lastMessage = new Date();
         if (type === 'snapshot') {
           map.applySnapshot(payload);
+          setRealOnly(payload.realOnly === true);
           setAmbulance(payload.ambulances[0] ?? null);
           current = payload.emergencies[0] ?? null;
           setJob(current);
@@ -119,8 +121,8 @@ export default function DriverPage({ onConnection }) {
           map.setRoute(payload.ambulanceId, payload.route);
         } else if (type === 'emergency.updated') {
           map.setEmergency(payload);
-          if (['COMPLETED', 'CANCELLED'].includes(payload.status)) {
-            endJob(payload.status === 'CANCELLED');
+          if (['COMPLETED', 'CANCELLED', 'INTERRUPTED'].includes(payload.status)) {
+            endJob(payload.status !== 'COMPLETED');
             return;
           }
           current = payload;
@@ -192,7 +194,7 @@ export default function DriverPage({ onConnection }) {
           </section>
         )}
         {phoneLost && (job || location.silent) && (
-          <section><LocationWarning text={text} location={location} onTrip={job !== null} /></section>
+          <section><LocationWarning text={text} location={location} onTrip={job !== null} realOnly={realOnly} /></section>
         )}
         {takenBack && !job && (
           <section>
@@ -207,7 +209,7 @@ export default function DriverPage({ onConnection }) {
         {ambulance && !job && !ready && (
           <section>
             <h2>{text.setup}</h2>
-            <DriverSetup text={text} ambulance={ambulance} hospitalName={hospitalName} steps={steps} location={location} />
+            <DriverSetup text={text} ambulance={ambulance} hospitalName={hospitalName} steps={steps} location={location} realOnly={realOnly} />
           </section>
         )}
         {(job || ready) && (

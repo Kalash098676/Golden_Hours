@@ -66,6 +66,31 @@ test('a driver with a phone finishes the steps with one tap, and is warned about
   await expect(phone.getByRole('button', { name: 'Go on duty' })).toBeVisible();
 });
 
+test('when a phone goes silent with a patient, a dispatcher closes the trip by hand', async ({ browser }) => {
+  const phone = await logIn(browser, 'driver3', E2E_DRIVER_PASSWORD, { permissions: ['geolocation'], geolocation: { latitude: farAway[0], longitude: farAway[1] } });
+  await phone.getByRole('button', { name: 'Yes, this is my ambulance' }).click();
+  await phone.getByRole('button', { name: "Use this phone's GPS" }).click();
+  await phone.getByRole('button', { name: 'Go on duty' }).click();
+  await phone.getByRole('button', { name: 'Start a trip for a patient' }).click();
+  await phone.getByLabel('What happened?').selectOption('other');
+  await phone.getByRole('button', { name: 'Normal' }).click();
+  await expect(phone.getByRole('button', { name: 'Leaving for the hospital' })).toBeVisible();
+
+  const page = await logIn(browser, 'admin', E2E_ADMIN_PASSWORD);
+  const close = page.getByRole('button', { name: 'Close this trip' });
+  await expect(page.getByRole('heading', { name: 'Emergencies' })).toBeVisible();
+  await expect(close).toBeHidden();
+  await phone.context().close(); // the phone breaks
+  await expect(close).toBeVisible({ timeout: 45_000 });
+  await close.click();
+  await page.getByRole('button', { name: 'Another vehicle took over' }).click();
+  await expect(page.getByRole('heading', { name: 'Ended without confirmation' })).toBeVisible();
+  await expect(page.getByText('Closed by admin: Another vehicle took over')).toBeVisible();
+  await expect(close).toBeHidden();
+  await page.reload();
+  await expect(page.getByText('Closed by admin: Another vehicle took over')).toBeVisible();
+});
+
 test('an admin adds a dispatcher, who sends another ambulance and cancels the call', async ({ browser, request }) => {
   const send = await asAdmin(request);
   const admin = await logIn(browser, 'admin', E2E_ADMIN_PASSWORD);

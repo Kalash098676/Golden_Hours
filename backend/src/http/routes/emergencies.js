@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { assignmentOptions, CANCEL_REASONS, cancelEmergency, reassign } from '../../core/assignment.js';
+import { assignmentOptions, CANCEL_REASONS, cancelEmergency, CLOSE_OUTCOMES, closeTrip, reassign } from '../../core/assignment.js';
 import { chooseRoute } from '../../core/routing/alternatives.js';
 import { describe } from '../audit.js';
 import { allow } from '../auth.js';
@@ -77,6 +77,16 @@ export function emergencyRoutes({ graph, runner, emergencies }) {
     if (!CANCEL_REASONS.includes(reason)) throw invalidInput(`reason must be one of ${CANCEL_REASONS.join(', ')}`);
     describe(res, emergencyId, { reason });
     runner.change((world) => cancelEmergency(graph, world, { emergencyId, reason, by: req.user.username }));
+    res.status(204).end();
+  });
+
+  // Ends a trip that cannot go on by itself, for example because the phone of its driver is lost.
+  router.post('/:id/close', (req, res) => {
+    const emergencyId = requireId(req.params.id);
+    const { outcome } = requireObject(req.body, ['outcome']);
+    if (!CLOSE_OUTCOMES.includes(outcome)) throw invalidInput(`outcome must be one of ${CLOSE_OUTCOMES.join(', ')}`);
+    describe(res, emergencyId, { outcome });
+    runner.change((world) => closeTrip(world, { emergencyId, outcome, by: req.user.username }));
     res.status(204).end();
   });
 

@@ -50,10 +50,14 @@ export const STATUSES = {
   TO_HOSPITAL: 'To hospital',
   COMPLETED: 'Completed',
   CANCELLED: 'Cancelled',
+  INTERRUPTED: 'Interrupted',
 };
 
 /** Why a dispatcher cancelled a call. */
 export const CANCEL_REASONS = { duplicate: 'Reported twice', false_alarm: 'False alarm', not_needed: 'No longer needed' };
+
+/** How a trip ended that a dispatcher closed by hand. */
+export const CLOSE_OUTCOMES = { arrived: 'Patient is at the hospital', other_vehicle: 'Another vehicle took over', not_needed: 'No transport needed' };
 
 /** What an ambulance is doing, or why it cannot get a call. */
 export function describeAmbulance({ status, etaSeconds, atRed, duty, location, free }) {

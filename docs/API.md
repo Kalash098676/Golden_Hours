@@ -62,6 +62,7 @@ A failed request answers with a code for programs and a message for people:
 | `GET /api/emergencies/:id/routes` | Staff | The route now and up to two others |
 | `POST /api/emergencies/:id/route` | Staff | `via`: the road that belongs to the chosen route |
 | `POST /api/emergencies/:id/cancel` | Staff | `reason`: `duplicate`, `false_alarm` or `not_needed`. Only until someone has reached the patient |
+| `POST /api/emergencies/:id/close` | Staff | `outcome`: `arrived`, `other_vehicle` or `not_needed`. Only after someone has reached the patient, when the phone is silent or no hospital was found. The call ends as `INTERRUPTED` |
 
 ## Drivers
 

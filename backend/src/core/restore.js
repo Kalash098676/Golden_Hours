@@ -1,0 +1,126 @@
+// Brings the live city back after a restart. The calls themselves are saved one
+// by one, and the rest (where ambulances are, beds, time) in one snapshot. The
+// two are written at different moments, so they can disagree a little.
+
+import { asReal } from './duty.js';
+import { BED_STAY_SECONDS, startRoute } from './engine.js';
+import { TICKS_PER_SECOND } from './time.js';
+import { travelTimesNow } from './traffic/travelTimes.js';
+
+const PROGRESS = ['WAITING', 'TO_PATIENT', 'ON_SCENE', 'TO_HOSPITAL']; // everything else is closed
+
+/** What is saved. The place of a real phone is personal, so it is left out, and so is its route. */
+export function takeSnapshot({ tick, simTime, clock, corridor, congestion, ambulances, hospitals, emergencies }) {
+  return {
+    tick, simTime, clock, corridor, congestion,
+    ambulances: ambulances.map(({ id, status, emergencyId, mode, nodeId, position, route }) => (
+      mode === 'GPS' ? { id, status, emergencyId } : { id, status, emergencyId, nodeId, position, route }
+    )),
+    hospitals: hospitals.map(({ id, freeBeds, bedsFreeAt }) => ({ id, freeBeds, bedsFreeAt })),
+    emergencies,
+  };
+}
+
+/** The newer one of the two saved versions of a call. Null if it was closed. */
+function newestOf(inSnapshot, stored) {
+  if (!stored) return inSnapshot;
+  if (!PROGRESS.includes(stored.status)) return null;
+  if (!inSnapshot) return stored;
+  const ahead = PROGRESS.indexOf(stored.status) - PROGRESS.indexOf(inSnapshot.status);
+  return ahead > 0 || (ahead === 0 && stored.ambulanceId !== inSnapshot.ambulanceId) ? stored : inSnapshot;
+}
+
+/**
+ * @param {object} world     a new world with the fleet and hospitals of the database
+ * @param {object} snapshot  from takeSnapshot()
+ * @param {object[]} stored  the saved calls that are open or that the snapshot names
+ * @returns {{ world: object, lostIds: string[] }}  lostIds: open calls that could not go on
+ */
+export function restoreWorld(graph, world, snapshot, stored) {
+  const storedById = new Map(stored.map((call) => [call.id, call]));
+  const savedCalls = new Map(snapshot.emergencies.map((call) => [call.id, call]));
+  const savedAmbulances = new Map(snapshot.ambulances.map((ambulance) => [ambulance.id, ambulance]));
+  const savedHospitals = new Map(snapshot.hospitals.map((hospital) => [hospital.id, hospital]));
+  const ids = [...new Set([...savedCalls.keys(), ...storedById.keys()])];
+  const calls = ids.map((id) => newestOf(savedCalls.get(id), storedById.get(id))).filter(Boolean).map((call) => ({ ...call }));
+
+  // A call can be newer than the snapshot. Time must never run backwards for it.
+  const latest = Math.max(snapshot.simTime, ...calls.flatMap(({ times }) => Object.values(times).filter((time) => time !== null)));
+  const tick = Math.max(snapshot.tick, Math.ceil(latest * TICKS_PER_SECOND));
+  const next = {
+    ...world, tick, simTime: tick / TICKS_PER_SECOND, clock: snapshot.clock, corridor: snapshot.corridor,
+    congestion: snapshot.congestion.map((area) => ({ ...area, edgeIds: area.edgeIds.filter((id) => graph.edges.has(id)) })),
+    hospitals: world.hospitals.map((hospital) => {
+      const saved = savedHospitals.get(hospital.id);
+      return saved ? { ...hospital, freeBeds: Math.min(hospital.totalBeds, saved.freeBeds), bedsFreeAt: saved.bedsFreeAt } : hospital;
+    }),
+    ambulances: world.ambulances.map((ambulance) => placeOf(graph, ambulance, savedAmbulances.get(ambulance.id))),
+    emergencies: [],
+  };
+  const cost = travelTimesNow(graph, next);
+  const lostIds = [];
+
+  for (const [id, saved] of savedCalls) keepBed(next, saved, calls.find((call) => call.id === id), storedById.get(id));
+  for (const call of calls) {
+    if (!savedCalls.get(call.id)?.hospitalId && call.hospitalId) {
+      const hospital = next.hospitals.find((item) => item.id === call.hospitalId);
+      if (hospital) hospital.freeBeds = Math.max(0, hospital.freeBeds - 1);
+    }
+    if (goOn(graph, next, call, savedAmbulances.get(call.ambulanceId), cost)) next.emergencies.push(call);
+    else {
+      lostIds.push(call.id);
+      const hospital = next.hospitals.find((item) => item.id === call.hospitalId);
+      if (hospital) hospital.freeBeds = Math.min(hospital.totalBeds, hospital.freeBeds + 1);
+    }
+  }
+  return { world: next, lostIds };
+}
+
+const isRoute = (graph, route) => route?.edgeIds.length > 0 && route.edgeIds.every((id) => graph.edges.has(id));
+
+/** Where the simulator left it. A real phone has to say it again, and until then the ambulance has no location. */
+function placeOf(graph, ambulance, saved) {
+  if (ambulance.mode === 'GPS' || !saved?.position || !graph.nodes.has(saved.nodeId)) return { ...ambulance };
+  const route = !saved.emergencyId && isRoute(graph, saved.route) ? saved.route : null;
+  return { ...ambulance, nodeId: saved.nodeId, position: saved.position, route };
+}
+
+/** The bed of a call that was closed after the snapshot. */
+function keepBed(world, saved, open, stored) {
+  if (open || !saved.hospitalId) return;
+  const hospital = world.hospitals.find(({ id }) => id === saved.hospitalId);
+  if (!hospital) return;
+  if (stored.status === 'COMPLETED') hospital.bedsFreeAt = [...hospital.bedsFreeAt, world.simTime + BED_STAY_SECONDS];
+  else hospital.freeBeds = Math.min(hospital.totalBeds, hospital.freeBeds + 1);
+}
+
+/** Puts a call and its ambulance back together. False if that is not possible. */
+function goOn(graph, world, call, saved, cost) {
+  if (!graph.nodes.has(call.nodeId)) return false;
+  if (call.status === 'WAITING') return true;
+  const ambulance = world.ambulances.find(({ id }) => id === call.ambulanceId);
+  const hospital = world.hospitals.find(({ id }) => id === call.hospitalId);
+  if (!ambulance || ambulance.emergencyId) {
+    if (call.status !== 'TO_PATIENT') return false;
+    Object.assign(call, { status: 'WAITING', ambulanceId: null, times: { ...call.times, assigned: null } }); // someone else can go
+    return true;
+  }
+  if (call.status === 'TO_HOSPITAL' && !hospital) return false;
+  Object.assign(ambulance, { status: call.status, emergencyId: call.id, route: null });
+  const same = saved?.emergencyId === call.id && saved.status === call.status;
+  if (same && ambulance.mode !== 'GPS' && isRoute(graph, saved.route)) {
+    ambulance.route = saved.route;
+    return true;
+  }
+  if (ambulance.mode !== 'GPS' && !same && call.status !== 'TO_PATIENT') {
+    const { lat, lon } = graph.nodes.get(call.nodeId);
+    Object.assign(ambulance, { nodeId: call.nodeId, position: [lat, lon] });
+  }
+  if (call.status !== 'ON_SCENE') startRoute(graph, ambulance, call.status === 'TO_PATIENT' ? call.nodeId : hospital.nodeId, cost);
+  return true;
+}
+
+/** The ambulances of the database for a new world. With realOnly, the simulator drives none of them. */
+export const startingFleet = (fleet, realOnly) => fleet.map(({ id, code, homeNodeId, hospitalId, duty, mode }) => (
+  { id, code, nodeId: homeNodeId, hospitalId, ...(realOnly ? asReal({ duty, mode }) : { duty, mode }) }
+));

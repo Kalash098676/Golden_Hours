@@ -13,8 +13,9 @@ export default function SimControls({ sim, canAdmin, disabled, onChange }) {
         <p className="muted">
           {sim && `${sim.dayType === 'weekend' ? 'Weekend' : 'Weekday'}, ${sim.paused ? 'paused' : `${sim.speed}x speed`}`}
         </p>
+        {sim && <p className="muted">{sim.realOnly ? 'Only real ambulances with a driver on duty get calls. Signals and traffic are simulated.' : 'Simulation: simulated ambulances get calls too.'}</p>}
       </div>
-      {canAdmin && (
+      {canAdmin && !sim?.realOnly && (
         <div className="sim-buttons">
           <button type="button" disabled={off} onClick={() => onChange({ paused: !sim.paused })}>
             {sim?.paused ? 'Resume' : 'Pause'}

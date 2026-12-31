@@ -29,9 +29,9 @@ async function start({ ambulances = 1, hospitals = 1, ...options } = {}) {
   }));
   servers.push(server);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const send = async (method, path, body) => {
+  const send = async (method, path, body, token = admin) => {
     const answer = await fetch(`http://127.0.0.1:${server.address().port}/api${path}`, {
-      method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${admin}` }, body: body && JSON.stringify(body),
+      method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: body && JSON.stringify(body),
     });
     return { status: answer.status, body: answer.status === 204 ? null : await answer.json() };
   };
@@ -111,4 +111,30 @@ test('without the database the health check says so, live calls go on, and error
   assert.equal((await send('POST', '/emergencies', call)).status, 201);
   seconds(1);
   assert.equal(world().emergencies[0].status, 'TO_PATIENT');
+});
+
+test('only staff can close a trip by hand, and only one that is stuck', async () => {
+  const { send, seconds, world } = await start({ hospitals: 0 });
+  await send('POST', '/emergencies', call);
+  const [{ id }] = world().emergencies;
+  const close = (body, token) => send('POST', `/emergencies/${id}/close`, body, token);
+  assert.equal((await close({ outcome: 'arrived' })).status, 409, 'nobody has reached the patient');
+  seconds(400);
+  assert.equal(world().emergencies[0].status, 'ON_SCENE', 'no hospital was found');
+  for (const role of ['driver', 'hospital']) assert.equal((await close({ outcome: 'arrived' }, tokens.sign({ id: role, username: role, role }))).status, 403);
+  for (const body of [{}, { outcome: 'completed' }, { outcome: 'arrived', by: 'x' }]) assert.equal((await close(body)).status, 400);
+  assert.equal((await close({ outcome: 'other_vehicle' })).status, 204);
+  assert.equal((await close({ outcome: 'other_vehicle' })).status, 409, 'a second click');
+  assert.deepEqual([world().emergencies.length, world().ambulances[0].status], [0, 'AVAILABLE']);
+});
+
+test('with a real fleet the simulator drives nobody, and time cannot be changed', async () => {
+  const { send, seconds, world } = await start({ ambulances: 0, realOnly: true });
+  assert.equal((await send('POST', '/ambulances', { code: 'AMB-9', position: [0, 0] })).status, 201);
+  assert.deepEqual([world().ambulances[0].duty, world().ambulances[0].mode], ['NEW', null]);
+  await send('POST', '/emergencies', call);
+  seconds(60);
+  assert.equal(world().emergencies[0].status, 'WAITING');
+  for (const body of [{ paused: true }, { speed: 10 }]) assert.equal((await send('PATCH', '/simulation', body)).status, 409);
+  assert.equal((await send('PATCH', '/simulation', { corridorEnabled: false })).status, 200);
 });

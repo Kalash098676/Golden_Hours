@@ -12,7 +12,7 @@ const BROADCAST_MS = 200; // 5 updates per second
 const MAX_CATCH_UP_SECONDS = 0.5;
 
 /** @param {object} [planner]  from core/redeploy.js. Without it, ambulances cannot move by themselves. */
-export function createSimRunner({ graph, world, speed = 1, planner = null, onState, onEvents, onError }) {
+export function createSimRunner({ graph, world, speed = 1, planner = null, realOnly = false, onState, onEvents, onError }) {
   let currentWorld = world;
   let paused = false;
   let timer = null;
@@ -53,6 +53,7 @@ export function createSimRunner({ graph, world, speed = 1, planner = null, onSta
   const getSettings = () => ({
     paused,
     speed,
+    realOnly,
     corridorEnabled: currentWorld.corridor.enabled,
     corridorThreshold: currentWorld.corridor.thresholdSeconds,
     dayType: currentWorld.clock.dayType,

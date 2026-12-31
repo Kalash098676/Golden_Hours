@@ -181,7 +181,7 @@ export const TEXTS = {
     simulation: 'यह एक सिमुलेशन है, आपातकालीन सेवा नहीं। भारत में असली आपात स्थिति में 112 पर कॉल करें।',
     statuses: {
       AVAILABLE: 'उपलब्ध', WAITING: 'एम्बुलेंस का इंतज़ार', TO_PATIENT: 'मरीज़ की ओर', ON_SCENE: 'मरीज़ के पास',
-      TO_HOSPITAL: 'अस्पताल की ओर', COMPLETED: 'पूरा हुआ', CANCELLED: 'रद्द',
+      TO_HOSPITAL: 'अस्पताल की ओर', COMPLETED: 'पूरा हुआ', CANCELLED: 'रद्द', INTERRUPTED: 'बीच में रुका',
     },
   },
   kn: {
@@ -272,7 +272,7 @@ export const TEXTS = {
     simulation: 'ಇದು ಸಿಮ್ಯುಲೇಶನ್, ತುರ್ತು ಸೇವೆಯಲ್ಲ. ಭಾರತದಲ್ಲಿ ನಿಜವಾದ ತುರ್ತು ಪರಿಸ್ಥಿತಿಯಲ್ಲಿ 112 ಗೆ ಕರೆ ಮಾಡಿ.',
     statuses: {
       AVAILABLE: 'ಲಭ್ಯವಿದೆ', WAITING: 'ಆಂಬುಲೆನ್ಸ್‌ಗಾಗಿ ಕಾಯುತ್ತಿದೆ', TO_PATIENT: 'ರೋಗಿಯ ಕಡೆಗೆ', ON_SCENE: 'ರೋಗಿಯ ಬಳಿ',
-      TO_HOSPITAL: 'ಆಸ್ಪತ್ರೆಯ ಕಡೆಗೆ', COMPLETED: 'ಮುಗಿದಿದೆ', CANCELLED: 'ರದ್ದಾಗಿದೆ',
+      TO_HOSPITAL: 'ಆಸ್ಪತ್ರೆಯ ಕಡೆಗೆ', COMPLETED: 'ಮುಗಿದಿದೆ', CANCELLED: 'ರದ್ದಾಗಿದೆ', INTERRUPTED: 'ಮಧ್ಯದಲ್ಲಿ ನಿಂತಿದೆ',
     },
   },
 };

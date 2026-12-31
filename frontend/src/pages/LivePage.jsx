@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import {
-  addCongestion, assignAmbulance, cancelEmergency, compareRoutes, createEmergency, chooseRoute, getAssignmentOptions, getCoverage, getExpectedCalls, getRouteOptions, getFinishedEmergencies, getHospitals, getNetwork, getPhones,
+  addCongestion, assignAmbulance, cancelEmergency, closeTrip, compareRoutes, createEmergency, chooseRoute, getAssignmentOptions, getCoverage, getExpectedCalls, getRouteOptions, getFinishedEmergencies, getHospitals, getInterrupted, getNetwork, getPhones,
   getSignalDecisions, getTrafficLevels, removeCongestion, repositionAmbulance, updateSimulation,
 } from '../api/rest.js';
 import { openSocket } from '../api/socket.js';
@@ -29,7 +29,8 @@ import { createCityMap } from '../map/cityMap.js';
 import { CONGESTION_FIELDS, EMERGENCY_FIELDS } from '../mapFields.js';
 import { initialState, liveReducer } from '../state/liveState.js';
 
-const CALLS = { getOptions: getAssignmentOptions, assign: assignAmbulance, getRoutes: getRouteOptions, chooseRoute, cancel: cancelEmergency };
+const CALLS = { getOptions: getAssignmentOptions, assign: assignAmbulance, getRoutes: getRouteOptions, chooseRoute, cancel: cancelEmergency, close: closeTrip };
+const DAY_MS = 86_400_000;
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 export default function LivePage({ user, onConnection }) {
@@ -85,9 +86,9 @@ export default function LivePage({ user, onConnection }) {
 
     async function loadHistory() {
       try {
-        const [finished, decisions, sharing] = await Promise.all([getFinishedEmergencies(), getSignalDecisions(), getPhones()]);
+        const [finished, decisions, sharing, ended] = await Promise.all([getFinishedEmergencies(), getSignalDecisions(), getPhones(), getInterrupted()]);
         if (!active) return;
-        dispatch({ type: 'history.loaded', payload: { finished, decisions } });
+        dispatch({ type: 'history.loaded', payload: { finished, decisions, interrupted: ended.filter(({ createdAt }) => Date.now() - new Date(createdAt) < DAY_MS) } });
         setPhones(sharing);
       } catch (loadError) {
         if (active) setError(loadError.message);
@@ -256,11 +257,13 @@ export default function LivePage({ user, onConnection }) {
                     onRoutes={showRoutes}
                     emergencies={live.emergencies}
                     finished={live.finished}
+                    interrupted={live.interrupted}
                     ambulances={live.ambulances}
                     disabled={offline}
                     onShow={(position) => { setFollowed(null); cityMap.current.follow(null); cityMap.current.showPlace(position); }}
                     onAdd={() => { changeMode('emergency'); setPlace(cityMap.current.getCenter()); }}
-                    onAddRandom={city && addRandomEmergency}
+                    onAddRandom={live.sim?.realOnly ? undefined : city && addRandomEmergency}
+                    realOnly={live.sim?.realOnly}
                   />
                   <MoveSuggestion suggestion={coverage.data?.suggestion} disabled={offline} onMove={moveAmbulance} />
                   <FleetList ambulances={live.ambulances} followed={followed} onFollow={follow} />

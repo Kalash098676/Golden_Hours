@@ -1,7 +1,8 @@
 import CallActions from './CallActions.jsx';
+import CloseTrip from './CloseTrip.jsx';
 import EmptyState from './EmptyState.jsx';
 import TripSteps from './TripSteps.jsx';
-import { describeAssessment, formatDuration, SEVERITIES, STATUSES, TYPES } from '../labels.js';
+import { CLOSE_OUTCOMES, describeAssessment, formatDuration, SEVERITIES, STATUSES, TYPES } from '../labels.js';
 
 /** Which ambulance, how long and how far. The numbers come from the simulation. */
 function Trip({ ambulance }) {
@@ -17,14 +18,14 @@ function Trip({ ambulance }) {
 }
 
 /** @param {object} calls  what a dispatcher can do with a call, see CallActions.jsx */
-export default function EmergencyList({ calls, emergencies, finished, ambulances, onShow, onAdd, onAddRandom, disabled, onRoutes }) {
+export default function EmergencyList({ calls, emergencies, finished, interrupted = [], realOnly = false, ambulances, onShow, onAdd, onAddRandom, disabled, onRoutes }) {
   const ambulanceOf = (id) => ambulances.find((ambulance) => ambulance.id === id);
   const urgentFirst = [...emergencies].sort((a, b) => a.severity - b.severity);
 
   return (
     <section>
       <h2>Emergencies</h2>
-      {emergencies.length === 0 && <EmptyState icon="check" title="No open emergencies">Click the map to add one, or start with a random one.</EmptyState>}
+      {emergencies.length === 0 && <EmptyState icon="check" title="No open emergencies">{realOnly ? 'Click the map to add one.' : 'Click the map to add one, or start with a random one.'}</EmptyState>}
       <ul className="cards">
         {urgentFirst.map(({ id, type, severity, status, ambulanceId, hospitalName, reroutes, severityLog, position }) => (
           <li key={id} className={`call severity-${severity}`}>
@@ -45,20 +46,42 @@ export default function EmergencyList({ calls, emergencies, finished, ambulances
               {ambulanceId && <span className="muted">{hospitalName ?? 'Waiting for a suitable hospital bed'}</span>}
               <button type="button" className="link" onClick={() => onShow(position)}>Show on map</button>
             </span>
+            {calls.close && <CloseTrip onClose={(outcome) => calls.close(id, outcome)} status={status} lost={ambulanceOf(ambulanceId)?.location === 'LOST'} hospital={hospitalName} disabled={disabled} />}
             {status !== 'ON_SCENE' && <CallActions key={status} calls={calls} emergency={{ id, ambulanceId, status }} disabled={disabled} onRoutes={onRoutes} />}
           </li>
         ))}
       </ul>
       <div className="buttons spaced">
-        <button type="button" className={emergencies.length === 0 ? 'primary' : undefined} onClick={onAddRandom} disabled={disabled || !onAddRandom}>Random emergency</button>
+        {!realOnly && <button type="button" className={emergencies.length === 0 ? 'primary' : undefined} onClick={onAddRandom} disabled={disabled || !onAddRandom}>Random emergency</button>}
         <button type="button" onClick={onAdd} disabled={disabled}>Add at map centre</button>
       </div>
+
+      {interrupted.length > 0 && (
+        <>
+          <h2>Ended without confirmation</h2>
+          <p className="notice">The system does not know how these calls ended. Check that each patient was helped.</p>
+          <ul className="cards">
+            {interrupted.map(({ id, type, severity, closed, position }) => (
+              <li key={id}>
+                <strong>{TYPES[type]}, {SEVERITIES[severity].toLowerCase()}</strong>
+                <span className="muted">{closed ? `Closed by ${closed.by}: ${CLOSE_OUTCOMES[closed.outcome]}` : 'Stopped when the server restarted'}</span>
+                <button type="button" className="link" onClick={() => onShow(position)}>Show on map</button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
 
       {finished.length > 0 && (
         <>
           <h2>Recently completed</h2>
           <ul className="cards">
-            {finished.map(({ id, type, times, secondsAtRed }) => (
+            {finished.map(({ id, type, times, secondsAtRed, finishedBySimulator }) => (finishedBySimulator ? (
+              <li key={id}>
+                <strong>{TYPES[type]}</strong>
+                <span className="muted">Finished by the simulator, because the phone had no location. Not a real arrival.</span>
+              </li>
+            ) : (
               <li key={id}>
                 <strong>{TYPES[type]}</strong>
                 <span className="muted">
@@ -69,7 +92,7 @@ export default function EmergencyList({ calls, emergencies, finished, ambulances
                   <span className="muted">Waited at red for {formatDuration(secondsAtRed)}</span>
                 )}
               </li>
-            ))}
+            )))}
           </ul>
         </>
       )}

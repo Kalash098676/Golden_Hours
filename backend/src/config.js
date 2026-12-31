@@ -22,6 +22,10 @@ export function readConfig(env = process.env) {
     problems.push(`SIM_SPEED must be one of ${ALLOWED_SPEEDS.join(', ')}`);
   }
 
+  const fleetMode = env.FLEET_MODE?.trim() || 'simulation';
+  if (!['simulation', 'real'].includes(fleetMode)) problems.push('FLEET_MODE must be simulation or real');
+  if (fleetMode === 'real' && simSpeed !== 1) problems.push('SIM_SPEED must be 1 when FLEET_MODE is real');
+
   const jwtSecret = env.JWT_SECRET?.trim() ?? '';
   if (jwtSecret.length < 32) {
     problems.push('JWT_SECRET must have at least 32 characters. Run "npm run setup:env" to create one');
@@ -42,6 +46,7 @@ export function readConfig(env = process.env) {
     behindProxy: Boolean(env.RENDER), // visitors arrive through Render's proxy
     port,
     simSpeed,
+    realOnly: fleetMode === 'real',
     jwtSecret,
     allowedOrigins: (env.ALLOWED_ORIGINS || 'http://localhost:5173,http://127.0.0.1:5173')
       .split(',')

@@ -6,12 +6,14 @@ import { createSessions } from './auth/sessions.js';
 import { createTokens } from './auth/tokens.js';
 import { readConfig } from './config.js';
 import { createWorld } from './core/engine.js';
+import { restoreWorld, startingFleet, takeSnapshot } from './core/restore.js';
 import { createPlanner } from './core/redeploy.js';
 import { connectDb, ensureIndexes } from './db/connect.js';
 import { createAuditRepository } from './db/repositories/audit.js';
 import { createEmergencyRepository } from './db/repositories/emergencies.js';
 import { createAmbulanceRepository, createHospitalRepository } from './db/repositories/named.js';
 import { createAnalyticsRepository, createRaceRepository } from './db/repositories/races.js';
+import { createLiveStateRepository } from './db/repositories/liveState.js';
 import { createRegistrationRepository } from './db/repositories/registrations.js';
 import { createDecisionRepository, createSignalRepository } from './db/repositories/signals.js';
 import { createCongestionRepository, createPredictionRepository } from './db/repositories/traffic.js';
@@ -50,23 +52,44 @@ async function main() {
     throw new Error('The database is missing ambulances, hospitals or signals. Run "npm run seed" first.');
   }
 
-  const interrupted = await emergencies.interruptUnfinished();
-  if (interrupted > 0) console.log(`Marked ${interrupted} unfinished emergencies as INTERRUPTED.`);
-
   const registrations = createRegistrationRepository(db);
   await registrations.releaseUnfinished();
 
-  const runId = randomUUID(); // tells apart the emergencies of each server run
+  const { realOnly } = config;
+  let world = createWorld(graph, { ambulances: startingFleet(fleet, realOnly), hospitals: hospitalList, signals: signalList });
+  // Calls go on after a restart, unless the server now runs another kind of fleet.
+  const liveState = createLiveStateRepository(db, randomUUID());
+  const saved = await liveState.claim();
+  let canGoOn = saved !== null && saved.realOnly === realOnly;
+  if (canGoOn) {
+    const stored = await emergencies.listForRestore(saved.state.emergencies.map(({ id }) => id));
+    try {
+      ({ world } = restoreWorld(graph, world, saved.state, stored));
+    } catch (error) {
+      canGoOn = false; // a damaged record must not keep the server from starting
+      console.error('Could not continue the saved live state:', error);
+    }
+  }
+  if (world.emergencies.length > 0) console.log(`Continued ${world.emergencies.length} open emergencies.`);
+  const interrupted = await emergencies.interruptUnfinished(world.emergencies.map(({ id }) => id));
+  if (interrupted > 0) console.warn(`Marked ${interrupted} unfinished emergencies as INTERRUPTED.`);
+
+  // Tells apart the emergencies of each server run. A continued run keeps its id, because its clock goes on too.
+  const runId = canGoOn ? saved.runId : randomUUID();
   const decisions = createDecisionRepository(db, runId);
   const recorder = createRecorder({ save: (emergency) => emergencies.save(emergency, runId) });
   const decisionRecorder = createRecorder({ save: (decision) => decisions.save(decision) });
   const congestionEvents = createCongestionRepository(db, runId);
   const congestionRecorder = createRecorder({ save: (congestion) => congestionEvents.save(congestion) });
-  const world = createWorld(graph, {
-    ambulances: fleet.map(({ id, code, homeNodeId, hospitalId, duty, mode }) => ({ id, code, nodeId: homeNodeId, hospitalId, duty, mode })),
-    hospitals: hospitalList,
-    signals: signalList,
+  let replaced = false;
+  const stateRecorder = createRecorder({
+    save: async (item) => {
+      if (await liveState.save(item) || replaced) return;
+      replaced = true;
+      console.warn('Another server has taken over the live state. Stop this one.');
+    },
   });
+  const saveState = () => stateRecorder.record({ id: 'live state', state: takeSnapshot(runner.getWorld()), runId, realOnly });
 
   const auditLog = createAuditRepository(db);
   const auditRecorder = createRecorder({ save: (entry) => auditLog.save(entry) });
@@ -109,7 +132,9 @@ async function main() {
     speed: config.simSpeed,
     planner: createPlanner(graph, demand, { saved: await readDataFile('waitingSpots.json') }),
     onState: (current) => hub.broadcast(stateMessage(graph, current, runner.getSettings())),
+    realOnly,
     onEvents: (events) => {
+      if (events.some(({ type }) => type === 'EMERGENCY_UPDATED')) saveState();
       for (const event of events) {
         if (event.type === 'FLEET_CHANGED') {
           hub.broadcast(getSnapshot());
@@ -132,6 +157,7 @@ async function main() {
     tokens: createTokens(config.jwtSecret), versions: await users.tokenVersions(), onEnd: (id) => hub?.endSession(id),
   });
   const app = createApp({
+    realOnly,
     graph,
     demand,
     sessions,
@@ -156,16 +182,27 @@ async function main() {
   });
   const server = createServer(app);
 
+  // Between calls little changes, so then it is saved less often.
+  let quietRounds = 0;
+  const stateTimer = setInterval(() => {
+    quietRounds = runner.getWorld().emergencies.length > 0 ? 0 : quietRounds + 1;
+    if (quietRounds % 15 === 0) saveState();
+  }, 2000);
+
+  let listening = false;
   let stopping = false;
   async function shutdown(exitCode) {
     if (stopping) return;
     stopping = true;
+    clearInterval(stateTimer);
     runner.stop();
+    if (listening) saveState();
+    else await liveState.release().catch(() => {});
     raceRunner.stopAll();
     phones.removeAll();
     hub?.close();
     server.close();
-    await Promise.all([recorder, decisionRecorder, congestionRecorder, raceRecorder, auditRecorder].map((each) => each.stop()));
+    await Promise.all([stateRecorder, recorder, decisionRecorder, congestionRecorder, raceRecorder, auditRecorder].map((each) => each.stop()));
     await client.close();
     process.exit(exitCode);
   }
@@ -181,6 +218,7 @@ async function main() {
     shutdown(1);
   });
   server.listen(config.port, config.host, () => {
+    listening = true;
     hub = createHub({
       server,
       allowedOrigins: config.allowedOrigins,

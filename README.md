@@ -452,7 +452,8 @@ After the login, a driver sees a checklist: confirm the ambulance and its hospit
 - **Without GPS**, the driver taps the map or uses demo mode. Then the simulator drives.
 - **One tap per step.** If the phone does not notice that the crew has arrived or left, the driver taps the button of the current step.
 - **A silent phone** gets no new calls and no help from signals after 30 seconds, and the driver sees a warning. The trip goes on, and
-  the driver can let the simulator finish it.
+  the driver can let the simulator finish it. The saved trip then says so and is left out of the average times. A dispatcher can close
+  a trip whose phone stays silent after reaching the patient.
 - **No connection.** After 5 seconds without news from the server, the driver page says that it is not live and hides arrival times and
   signal priority. The page can be installed on a phone, but nothing is stored for use without internet.
 - **No location history.** The server keeps only the newest place, in memory. The roads of a GPS trip are left out of the saved trip.
@@ -478,7 +479,7 @@ Places must be in Indiranagar. The planned waiting spots stay at six, because th
   arrival time, and its severity log. The server builds this list in `backend/src/http/hospitalView.js`. If another hospital's
   ambulance brings a patient, its code and driver are not shown.
 - **Manage drivers:** each driver gets an own random password. It is shown once and saved only as a hash. Disabling a driver or
-  resetting a password ends open logins at once. The simulator finishes the trip of a disabled driver, and then the ambulance waits for another driver.
+  resetting a password ends open logins at once. If a driver is disabled during a trip, a simulated trip goes on. A trip with GPS stays open without a location, until a dispatcher closes it.
 - **Notice critical patients:** a new critical patient is shown in a red box, with a sound if the hospital switched it on.
 - **See how often each driver chose critical** in the last 30 days, out of all patients the driver assessed. This is information, not
   proof of misuse: some drivers get more critical patients, and confirming a reported "critical" counts too.
@@ -513,6 +514,7 @@ npm run dev
 | `HOST`, `PORT` | No, `127.0.0.1` and `4000` | Where the server listens. On Render it accepts visitors from outside by itself |
 | `ALLOWED_ORIGINS` | When online | Websites that may use the server, separated by commas |
 | `SIM_SPEED` | No, `1` | Speed at the start: 1, 5 or 10 |
+| `FLEET_MODE` | No, `simulation` | `real`: only drivers on duty who share the location of their phone get calls, and nobody can pause or speed up time |
 | `SEED_ADMIN_PASSWORD`, `SEED_DISPATCHER_PASSWORD`, `SEED_DRIVER_PASSWORD` | For `npm run seed` | First passwords. `npm run setup:env` makes them |
 
 In a second terminal:
@@ -660,7 +662,11 @@ The page policy is made in `frontend/vite.config.js` and the headers in `fronten
 
 ## Known limits
 
-- The live state is in memory: a restart ends active trips, and only one server can run.
+- Only one server can run. Its live state is saved every 2 seconds and at every step of a call, and a restart continues the open calls.
+  The place of a real phone is not saved, so the driver has to share it again. When a new version starts while the old one still runs, a call
+  that the old one accepts in that time is not continued. It is listed under "Ended without confirmation".
+- `FLEET_MODE=real` keeps simulated ambulances away from calls, but signals, traffic and hospital beds stay simulated. Changing this setting
+  ends the open calls, which are then listed under "Ended without confirmation".
 - Errors are written only to the log of the server. No service sends a warning, and errors in a visitor's browser are not collected.
 - Each junction has two phases, without separate turn signals. Turn restrictions are ignored.
 - Queues of other vehicles exist only in the cost experiment, not on the live map or in races.

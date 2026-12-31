@@ -139,6 +139,8 @@ export function moveByGps(graph, world, id, position) {
   const old = world.ambulances.find((item) => item.id === id);
   if (old?.mode !== 'GPS') throw new RuleError('This ambulance does not use the location of a phone');
   const ambulance = { ...old, position, fresh: true, nodeId: findNearestNode(graph, position).node.id };
+  // After a restart nobody knows any more where the crew stopped.
+  if (old.status === 'ON_SCENE') ambulance.scene ??= position;
   const events = [];
   if (old.route) {
     ambulance.route = followRoute(graph, old.route, position);
@@ -326,7 +328,7 @@ function rerouteAmbulances(graph, world, changed, cost) {
 function updateAmbulance(graph, world, ambulance, changed, cost) {
   const byPhone = ambulance.mode === 'GPS';
   const told = ambulance.told === ambulance.status; // the driver pressed the button for this step, see gps.js
-  const move = () => (byPhone ? told || isAtGoal(graph, ambulance) : drive(graph, world, ambulance, cost));
+  const move = () => (byPhone ? told || (!isLost(ambulance) && isAtGoal(graph, ambulance)) : drive(graph, world, ambulance, cost));
   if (ambulance.status === 'AVAILABLE') {
     if (!ambulance.route || !move()) return;
     park(graph, ambulance);
@@ -337,7 +339,7 @@ function updateAmbulance(graph, world, ambulance, changed, cost) {
 
   if (ambulance.status === 'ON_SCENE') {
     const ready = byPhone
-      ? told || distanceMeters(ambulance.position, ambulance.scene) > LEFT_SCENE_M
+      ? told || (ambulance.scene && distanceMeters(ambulance.position, ambulance.scene) > LEFT_SCENE_M)
       : world.simTime >= emergency.times.atPatient + ON_SCENE_SECONDS;
     if (!ready || !emergency.hospitalId) return; // stay with the patient until a bed is found
     ambulance.told = null;
@@ -367,6 +369,7 @@ function updateAmbulance(graph, world, ambulance, changed, cost) {
   } else {
     ambulance.status = 'AVAILABLE';
     ambulance.emergencyId = null;
+    if (ambulance.duty === 'NEW') ambulance.mode = null; // its driver was taken off during the trip
     emergency.status = 'COMPLETED';
     recordTime(emergency, 'atHospital', world.simTime);
     const hospital = world.hospitals.find(({ id }) => id === emergency.hospitalId);

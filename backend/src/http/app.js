@@ -58,7 +58,7 @@ export function createApp(allDeps) {
   app.use('/api', authenticate(deps.sessions));
   app.use('/api', recordChanges(deps.audit));
   app.use('/api/audit', auditRoutes(deps));
-  app.use('/api/simulation', simulationRoutes(deps.runner));
+  app.use('/api/simulation', simulationRoutes(deps));
   app.use('/api/emergencies', emergencyRoutes(deps));
   app.use('/api/driver', driverRoutes(deps));
   app.use('/api/hospital', hospitalRoutes(deps));

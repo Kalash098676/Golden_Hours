@@ -66,10 +66,18 @@ export function createEmergencyRepository(db) {
       return document && toPublic(document);
     },
 
-    /** Live trips exist only in memory, so a restart ends them. */
-    async interruptUnfinished() {
+    /** For a restart: every open call, and those with these ids, whatever became of them. */
+    async listForRestore(ids) {
+      const documents = await collection
+        .find({ $or: [{ status: { $in: UNFINISHED } }, { _id: { $in: ids.map((id) => new ObjectId(id)) } }] }, { projection: { runId: 0, createdAt: 0 } })
+        .toArray();
+      return documents.map(toPublic);
+    },
+
+    /** Ends the open calls that a restart could not continue. @param {string[]} restored  ids that go on */
+    async interruptUnfinished(restored = []) {
       const result = await collection.updateMany(
-        { status: { $in: UNFINISHED } },
+        { status: { $in: UNFINISHED }, _id: { $nin: restored.map((id) => new ObjectId(id)) } },
         { $set: { status: 'INTERRUPTED' } },
       );
       return result.modifiedCount;

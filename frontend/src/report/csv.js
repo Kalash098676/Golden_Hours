@@ -7,6 +7,7 @@ const COLUMNS = [
   ['Area', ({ area }) => area],
   ['Status', ({ status }) => STATUSES[status] ?? 'Interrupted'],
   ['Found by the driver', ({ foundByDriver }) => (foundByDriver ? 'yes' : 'no')],
+  ['Finished by the simulator', ({ finishedBySimulator }) => (finishedBySimulator ? 'yes' : 'no')],
   ['Ambulance', ({ ambulance }) => ambulance],
   ['Hospital', ({ hospital }) => hospital],
   ['Dispatch time (s)', ({ dispatch }) => seconds(dispatch)],

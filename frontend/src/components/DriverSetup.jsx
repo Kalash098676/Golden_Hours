@@ -16,7 +16,7 @@ function Step({ number, title, done, active, text, children }) {
 }
 
 /** What a driver does before the first call: confirm the ambulance, set the location, go on duty. */
-export default function DriverSetup({ text, ambulance, hospitalName, steps, location }) {
+export default function DriverSetup({ text, ambulance, hospitalName, steps, location, realOnly = false }) {
   const { confirmed, located } = steps;
   const [busy, setBusy] = useState(false);
   const { error, attempt } = useAttempt();
@@ -41,7 +41,7 @@ export default function DriverSetup({ text, ambulance, hospitalName, steps, loca
           )}
         </Step>
         <Step number={2} title={text.stepLocation} done={located} active={confirmed && !located} text={text}>
-          <LocationStep text={text} located={located} mode={ambulance.location} location={location} />
+          <LocationStep text={text} located={located} mode={ambulance.location} location={location} realOnly={realOnly} />
         </Step>
         <Step number={3} title={text.stepDuty} done={false} active={located} text={text}>
           <p>{text.dutyInfo}</p>
@@ -52,7 +52,7 @@ export default function DriverSetup({ text, ambulance, hospitalName, steps, loca
   );
 }
 
-function LocationStep({ text, located, mode, location }) {
+function LocationStep({ text, located, mode, location, realOnly }) {
   const [changing, setChanging] = useState(false);
   if (located && !changing) {
     return (
@@ -87,9 +87,13 @@ function LocationStep({ text, located, mode, location }) {
       {location.problem && <p className="notice" role="alert">{text.locationProblems[location.problem]}</p>}
       <p className="muted">{text.consent} {text.gpsStops}</p>
       <button type="button" className={location.problem ? undefined : 'primary'} onClick={choose(location.share)}>{text.useGps}</button>
-      <button type="button" className={location.problem && location.problem !== 'outside' ? 'primary' : undefined} onClick={choose(location.pick)}>{text.useMap}</button>
-      <button type="button" className={location.problem === 'outside' ? 'primary' : undefined} onClick={choose(() => location.demo())}>{text.useDemo}</button>
-      <p className="muted">{text.demoInfo}</p>
+      {!realOnly && (
+        <>
+          <button type="button" className={location.problem && location.problem !== 'outside' ? 'primary' : undefined} onClick={choose(location.pick)}>{text.useMap}</button>
+          <button type="button" className={location.problem === 'outside' ? 'primary' : undefined} onClick={choose(() => location.demo())}>{text.useDemo}</button>
+          <p className="muted">{text.demoInfo}</p>
+        </>
+      )}
     </div>
   );
 }

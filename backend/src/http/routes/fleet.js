@@ -17,7 +17,7 @@ import {
 
 const notFound = (what) => new HttpError(404, 'NOT_FOUND', `No active ${what} has that id`);
 
-export function fleetRoutes({ graph, runner, ambulances, hospitals, users, sessions }) {
+export function fleetRoutes({ graph, runner, ambulances, hospitals, users, sessions, realOnly = false }) {
   const router = Router();
   const adminOnly = allow('admin');
 
@@ -33,10 +33,11 @@ export function fleetRoutes({ graph, runner, ambulances, hospitals, users, sessi
     const { code, position } = requireObject(req.body, ['code', 'position']);
     if (typeof code !== 'string' || !/^AMB-[1-9]\d{0,2}$/.test(code)) throw invalidInput('code must look like AMB-7');
     const node = requireNodeNear(graph, position, 'position');
-    const ambulance = await ambulances.create({ code, homeNodeId: node.id, duty: 'SIMULATED', mode: 'DEMO' });
+    const start = realOnly ? { duty: 'NEW', mode: null } : { duty: 'SIMULATED', mode: 'DEMO' };
+    const ambulance = await ambulances.create({ code, homeNodeId: node.id, ...start });
     // A code that was used before still belongs to its hospital.
     if (!ambulance) throw new HttpError(409, 'CODE_TAKEN', `${code} is already in use`);
-    runner.change((world) => addAmbulance(graph, world, { id: ambulance.id, code, nodeId: node.id, hospitalId: ambulance.hospitalId }));
+    runner.change((world) => addAmbulance(graph, world, { id: ambulance.id, code, nodeId: node.id, hospitalId: ambulance.hospitalId, ...start }));
     describe(res, code);
     res.status(201).json(ambulance);
   });

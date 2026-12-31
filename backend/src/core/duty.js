@@ -49,13 +49,25 @@ export const confirmAmbulance = (world, id) => change(world, id, (old) => {
  * Without a place this also works during a trip, so a trip can still be
  * finished when the phone has no location any more.
  */
-export const useDemo = (graph, world, id, nodeId = null) => change(world, id, (old) => {
+export const useDemo = (graph, world, id, nodeId = null) => markSimulated(id, world, change(world, id, (old) => {
   requireConfirmed(old);
   if (nodeId !== null) requireNoTrip(old);
   if (old.route && nodeId === null) return { mode: 'DEMO', fresh: false };
   const node = getNode(graph, nodeId ?? old.nodeId, old.code);
   return { mode: 'DEMO', fresh: false, nodeId: node.id, position: [node.lat, node.lon], route: null, speedKmh: 0 };
-});
+}));
+
+/** From now on the simulator, and no real crew, decides when this trip is done. Its record has to say so. */
+function markSimulated(id, before, { world, events }) {
+  const [old, ambulance] = [before, world].map(({ ambulances }) => ambulances.find((item) => item.id === id));
+  const call = world.emergencies.find((item) => item.id === ambulance.emergencyId);
+  if (!call || old.mode !== 'GPS') return { world, events };
+  const emergency = { ...call, finishedBySimulator: true };
+  return {
+    world: { ...world, emergencies: world.emergencies.map((item) => (item === call ? emergency : item)) },
+    events: [...events, { type: 'EMERGENCY_UPDATED', emergency }],
+  };
+}
 
 /** The phone moves the ambulance from now on. Its later positions go to moveByGps() in engine.js. */
 export const startGps = (graph, world, id, position) => change(world, id, (old) => {
@@ -70,10 +82,19 @@ export const startGps = (graph, world, id, position) => change(world, id, (old) 
 /** The phone is silent: no new calls and no help from signals until it is back. A trip goes on. */
 export const loseLocation = (world, id) => change(world, id, ({ mode }) => (mode === 'GPS' ? { fresh: false } : {}));
 
-/** Its driver may not drive any more. The simulator finishes a trip, and then the ambulance waits for another driver. */
-export const releaseAmbulance = (world, id) => change(world, id, ({ status }) => (
-  { duty: 'NEW', mode: status === 'AVAILABLE' ? null : 'DEMO', fresh: false }
+/**
+ * Its driver may not drive any more, and the ambulance waits for another one. The simulator finishes a trip only if
+ * it was driving already. A real trip stays open without a location, until a dispatcher decides, see assignment.js.
+ */
+export const releaseAmbulance = (world, id) => change(world, id, ({ status, mode }) => (
+  { duty: 'NEW', mode: status === 'AVAILABLE' ? null : mode, fresh: false }
 ));
+
+/** With real ambulances only, the simulator drives none. So each one waits for its driver, or for a new location. */
+export function asReal({ duty = 'SIMULATED', mode }) {
+  if (duty === 'SIMULATED') return { duty: 'NEW', mode: null };
+  return mode === 'GPS' ? { duty, mode } : { duty: duty === 'ON' ? 'OFF' : duty, mode: null };
+}
 
 export const setDuty = (world, id, onDuty) => change(world, id, (old) => {
   requireConfirmed(old);

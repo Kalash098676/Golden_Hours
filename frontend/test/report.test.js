@@ -14,7 +14,7 @@ test('the CSV has one line per trip, and says that the data is simulated', () =>
   const lines = tripsCsv([row, { ...row, response: null }]).trimEnd().split('\r\n');
   assert.equal(lines.length, 3);
   assert.match(lines[0], /^\uFEFFSaved at/);
-  assert.equal(lines[1], '2026-12-01T10:00:00.000Z,Cardiac,Critical,north-east,Completed,no,AMB-1,"City, ""Main""",0.1,99.9,100,500,simulated');
+  assert.equal(lines[1], '2026-12-01T10:00:00.000Z,Cardiac,Critical,north-east,Completed,no,no,AMB-1,"City, ""Main""",0.1,99.9,100,500,simulated');
   assert.match(lines[2], /,99.9,,500,/);
 });
 

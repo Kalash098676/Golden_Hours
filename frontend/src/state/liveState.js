@@ -8,6 +8,7 @@ export const initialState = {
   ambulances: [],
   emergencies: [], // unfinished ones
   finished: [], // completed ones, newest first
+  interrupted: [], // calls of the last day that ended without being followed to the end
   congestion: [], // areas slowed down by an admin
   decisions: [], // signal conflicts, newest first
   notices: [], // short messages about what just happened, newest last
@@ -40,6 +41,7 @@ export function liveReducer(state, { type, payload }) {
       const others = state.emergencies.filter(({ id }) => id !== payload.id);
       const notices = addNotice(state, payload);
       if (payload.status === 'CANCELLED') return { ...state, notices, emergencies: others };
+      if (payload.status === 'INTERRUPTED') return { ...state, notices, emergencies: others, interrupted: addNewest(state.interrupted, [payload]) };
       if (payload.status !== 'COMPLETED') {
         return { ...state, notices, emergencies: sortByUrgency([...others, payload]) };
       }
@@ -54,6 +56,7 @@ export function liveReducer(state, { type, payload }) {
       return {
         ...state,
         finished: addNewest(payload.finished, state.finished),
+        interrupted: addNewest(payload.interrupted ?? [], state.interrupted),
         decisions: addNewest(payload.decisions, state.decisions),
       };
     case 'traffic.updated':
@@ -83,6 +86,7 @@ function addNotice({ notices, emergencies, ambulances }, emergency) {
     TO_HOSPITAL: `${code} is driving to ${hospitalName}`,
     COMPLETED: `${code} has arrived at ${hospitalName}`,
     CANCELLED: `Cancelled: ${patient}`,
+    INTERRUPTED: `Closed by hand: ${patient}`,
   }[status];
   return text ? [...notices, { id: `${id}-${status}-${ambulanceId}`, text }].slice(-MAX_NOTICES) : notices;
 }

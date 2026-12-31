@@ -21,7 +21,9 @@ export function createAreas(graph) {
 const between = (from, to) => (from == null || to == null ? null : to - from);
 
 /** The durations of one trip in simulated seconds. Null where there is nothing to measure. */
-export function durationsOf({ times, foundByDriver }) {
+export function durationsOf({ times, foundByDriver, finishedBySimulator }) {
+  // The phone of a real trip failed, and the simulator made up the rest. That is no measurement.
+  if (finishedBySimulator) return { dispatch: null, travel: null, response: null, total: null, busy: null };
   // A patient whom a driver finds waited for nobody, so these trips would make the averages look too good.
   const since = (from, to) => (foundByDriver ? null : between(from, to));
   return {
@@ -175,7 +177,7 @@ export function tripRows(graph, { trips, fleet, filter }) {
     const { busy, ...durations } = durationsOf(trip);
     return {
       createdAt: trip.createdAt.toISOString(), type: trip.type, severity: trip.severity, area: areaOf(trip.position), status: trip.status,
-      foundByDriver: trip.foundByDriver === true, ambulance: codes.get(trip.ambulanceId) ?? null, hospital: trip.hospitalName, ...durations,
+      foundByDriver: trip.foundByDriver === true, finishedBySimulator: trip.finishedBySimulator === true, ambulance: codes.get(trip.ambulanceId) ?? null, hospital: trip.hospitalName, ...durations,
     };
   });
 }

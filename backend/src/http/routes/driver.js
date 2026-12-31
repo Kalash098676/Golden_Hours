@@ -18,7 +18,7 @@ function requireReason(reason = null) {
   return reason;
 }
 
-export function driverRoutes({ graph, runner, emergencies, ambulances, hospitals, phoneStaleMs }) {
+export function driverRoutes({ graph, runner, emergencies, ambulances, hospitals, phoneStaleMs, realOnly = false }) {
   const router = Router();
   router.use(allow('driver'));
   const signature = ({ user }) => ({ ambulanceId: user.ambulanceId, by: user.username, at: new Date().toISOString() });
@@ -60,6 +60,7 @@ export function driverRoutes({ graph, runner, emergencies, ambulances, hospitals
     const { mode, position } = requireObject(req.body, ['mode', 'position']);
     const { ambulanceId } = req.user;
     if (mode === 'DEMO') {
+      if (realOnly) throw new HttpError(409, 'REAL_ONLY', 'Only the location of a phone is allowed here');
       const nodeId = position === undefined ? null : requireNodeNear(graph, position, 'position').id;
       await changeOwn(req, (world, id) => useDemo(graph, world, id, nodeId));
       phones.clear(ambulanceId);

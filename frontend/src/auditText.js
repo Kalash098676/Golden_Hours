@@ -21,6 +21,7 @@ const TEXT = {
   'emergency.assign': () => 'Sent another ambulance to a patient',
   'emergency.route': () => 'Chose another route for an ambulance',
   'emergency.cancel': () => 'Cancelled an emergency',
+  'emergency.close': () => 'Closed a trip by hand',
   'phone.invite': () => 'Made a link for a phone',
   'phone.stopAll': () => 'Stopped all phones',
   'plan.choose': () => 'Chose a demo plan',
