@@ -15,11 +15,11 @@ import { createHub, NOT_LOGGED_IN } from '../src/ws/hub.js';
 import { visibleTo } from '../src/ws/visibility.js';
 import { eventMessage, snapshotMessage, stateMessage } from '../src/ws/messages.js';
 import { squareGraph } from './helpers.js';
+import { ID, ROUTES } from './routeRoles.js';
 
 const ORIGIN = 'http://localhost:5173';
 const graph = squareGraph();
 const tokens = createTokens('x'.repeat(40));
-const ID = 'a'.repeat(24);
 const everyHour = Array(24).fill(0.1);
 const demand = { zoneMeters: 300, zones: [{ id: '0-0', position: [0, 0], nodeIds: [...graph.nodes.keys()], weekday: everyHour, weekend: everyHour }] };
 let server;
@@ -79,42 +79,6 @@ const request = (method, path, token, body) => fetch(`http://${base}/api${path}`
   headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) },
   body: body && JSON.stringify(body),
 });
-
-const STAFF = ['admin', 'dispatcher'];
-const ROUTES = [
-  ['GET', '/auth/me', ['admin', 'dispatcher', 'driver', 'hospital']],
-  ['GET', '/network', ['admin', 'dispatcher', 'driver', 'hospital']],
-  ['GET', '/ambulances', STAFF], ['POST', '/ambulances', ['admin']],
-  ['PATCH', `/ambulances/${ID}`, ['admin']], ['DELETE', `/ambulances/${ID}`, ['admin']],
-  ['POST', `/ambulances/${ID}/reposition`, STAFF], ['POST', `/ambulances/${ID}/tracker`, ['admin']], ['POST', `/ambulances/${ID}/duty`, STAFF], ['GET', '/trackers', ['admin']],
-  ['GET', '/coverage', STAFF], ['GET', '/coverage/expected', STAFF],
-  ['GET', '/hospitals', STAFF], ['POST', '/hospitals', ['admin']],
-  ['PATCH', `/hospitals/${ID}`, ['admin']], ['DELETE', `/hospitals/${ID}`, ['admin']], ['POST', `/hospitals/${ID}/password`, ['admin']],
-  ['GET', '/registrations', ['admin']], ['POST', `/registrations/${ID}/approve`, ['admin']],
-  ['POST', `/registrations/${ID}/reject`, ['admin']],
-  ['GET', '/signals', STAFF], ['PATCH', '/signals/J1', ['admin']], ['GET', '/signal-decisions', STAFF], ['GET', '/signal-priority', STAFF], ['POST', '/signal-priority', STAFF], ['POST', '/signal-priority/1-1/cancel', STAFF], ['POST', `/emergencies/${ID}/place`, STAFF],
-  ['GET', '/emergencies', STAFF], ['POST', '/emergencies', STAFF], ['GET', `/emergencies/${ID}`, STAFF],
-  ['GET', `/emergencies/${ID}/options`, STAFF], ['POST', `/emergencies/${ID}/assign`, STAFF], ['POST', `/emergencies/${ID}/cancel`, STAFF],
-  ['GET', `/emergencies/${ID}/routes`, STAFF], ['POST', `/emergencies/${ID}/route`, STAFF], ['POST', '/driver/step', ['driver']],
-  ['POST', '/routes/compare', STAFF], ['PATCH', '/simulation', ['admin']],
-  ['GET', '/traffic/levels', STAFF], ['GET', '/traffic/congestion', STAFF],
-  ['POST', '/traffic/congestion', ['admin']], ['DELETE', '/traffic/congestion/x', ['admin']],
-  ['GET', '/races', STAFF], ['POST', '/races', STAFF], ['GET', '/races/x', STAFF],
-  ['GET', '/phones', STAFF], ['POST', '/phones', STAFF], ['DELETE', '/phones', STAFF],
-  ['GET', '/driver/contact', ['driver']], ['POST', '/driver/push', ['driver']], ['POST', '/driver/push/stop', ['driver']], ['POST', `/ambulances/${ID}/phone`, ['admin']], ['POST', `/ambulances/${ID}/level`, ['admin']],
-  ['POST', '/driver/answer', ['driver']], ['POST', `/emergencies/${ID}/accepted`, STAFF],
-  ['POST', '/driver/condition', ['driver']], ['POST', '/driver/found-patient', ['driver']],
-  ['GET', '/driver/ambulance', ['driver']], ['POST', '/driver/confirm', ['driver']], ['POST', '/driver/location', ['driver']],
-  ['POST', '/driver/location/stop', ['driver']], ['POST', '/driver/duty', ['driver']],
-  ['GET', '/hospital', ['hospital']], ['GET', '/hospital/account', ['hospital']], ['POST', '/hospital/plan', ['hospital']], ['POST', '/hospital/beds', ['hospital']], ['POST', `/hospital/patients/${ID}/answer`, ['hospital']],
-  ['GET', `/emergencies/${ID}/hospitals`, STAFF], ['GET', `/emergencies/${ID}/patient`, STAFF], ['DELETE', `/emergencies/${ID}/patient`, ['admin']], ['POST', `/emergencies/${ID}/hospital`, STAFF],
-  ['POST', '/hospital/ambulances', ['hospital']], ['POST', '/hospital/drivers', ['hospital']],
-  ['PATCH', `/hospital/drivers/${ID}`, ['hospital']], ['POST', `/hospital/drivers/${ID}/password`, ['hospital']],
-  ['POST', '/emergencies/missed', STAFF], ['POST', `/emergencies/${ID}/reason`, STAFF],
-  ['GET', '/audit', ['admin']], ['GET', '/overview', ['admin']],
-  ['GET', '/users', ['admin']], ['POST', '/users', ['admin']], ['PATCH', `/users/${ID}`, ['admin']], ['POST', `/users/${ID}/password`, ['admin']], ['DELETE', `/users/${ID}/two-factor`, ['admin']],
-  ['GET', '/analytics/summary', STAFF], ['GET', '/analytics/model', STAFF], ['GET', '/analytics/report', STAFF], ['GET', '/analytics/trips', STAFF], ['GET', '/analytics/shadow', STAFF],
-];
 
 test('every route checks the role, and nothing works without a login', async () => {
   for (const [method, path, allowed] of ROUTES) {

@@ -37,7 +37,7 @@ Practise: one normal call, one with a different ambulance, one with a vehicle th
 
 ## Admin and person on call (about 1 hour)
 
-1. Read [RUNBOOKS.md](RUNBOOKS.md) and fill in the names.
+1. Read [INCIDENT_RESPONSE.md](INCIDENT_RESPONSE.md) and fill in the names.
 2. Make a login for each person, pair the trackers, and compare each number with the vehicle.
 3. Make a backup and restore it into an empty database.
 4. Switch the server off once on staging, and see that the alert arrives.

@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { defineConfig } from '@playwright/test';
+import { FLEETS } from './fleets.js';
 
 // Not the ports of "npm run dev", so the test can never reach a server that uses the real database.
 const BACKEND_PORT = 4100;
@@ -7,6 +8,12 @@ const SITE = 'http://localhost:5174';
 
 // New passwords for every run. The test itself runs in other processes, which inherit them.
 for (const name of ['E2E_ADMIN_PASSWORD', 'E2E_DRIVER_PASSWORD']) process.env[name] ??= randomBytes(12).toString('hex');
+
+/** The complete servers for real ambulances. They need a MongoDB, and show the site that was built for the first one. Vite allows that only with --bypass-lock. */
+const realServers = Object.entries(process.env.E2E_MONGODB_URI ? FLEETS : {}).flatMap(([fleet, { port, site }]) => [
+  { command: 'node backend.js', url: `http://127.0.0.1:${port}/api/health`, env: { E2E_FLEET: fleet, PORT: String(port), ALLOWED_ORIGINS: site } },
+  { command: `npx vite preview --port ${new URL(site).port} --strictPort --bypass-lock`, cwd: '../frontend', url: site, env: { BACKEND_URL: `http://127.0.0.1:${port}` } },
+]);
 
 export default defineConfig({
   testDir: 'tests',
@@ -33,5 +40,6 @@ export default defineConfig({
       url: SITE,
       env: { BACKEND_URL: `http://127.0.0.1:${BACKEND_PORT}` },
     },
+    ...realServers,
   ],
 });

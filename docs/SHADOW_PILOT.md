@@ -3,7 +3,7 @@
 GoldenHour watches real ambulances and writes down what it would have done. People dispatch as they always do. **No pilot has started, no hospital has agreed,
 and everything here was tried only with fake trackers and made-up patients.**
 
-Also needed: [RUNBOOKS.md](RUNBOOKS.md) for trouble, [TRAINING.md](TRAINING.md) for the people, [OPERATIONS.md](OPERATIONS.md) for the server.
+Also needed: [INCIDENT_RESPONSE.md](INCIDENT_RESPONSE.md) for trouble, [TRAINING.md](TRAINING.md) for the people, [DEPLOYMENT.md](DEPLOYMENT.md) for the server.
 
 ## What it does
 
@@ -55,7 +55,12 @@ All must be "yes". **None is yet.**
 | The pilot server runs, a backup was restored, and alerts reach a person | You |
 | Names for each hour: who answers alerts, who leads the pilot at the hospital | You and the hospital |
 | The area of the hospital is on the map. Today it is about 3 x 3 km of Indiranagar | You, then code |
+| Trackers are fitted with the consent of the owner, and paired under **Manage > Ambulances** with their equipment | Hospital and tracker seller |
 | Every vehicle was followed for a day with a written protocol: route, arrival times by a watch, gaps | You and the crews |
+| One backup a day is scheduled, and its alert was tried | You |
+| Everybody knows who to call when something is wrong, and in which order: [INCIDENT_RESPONSE.md](INCIDENT_RESPONSE.md) | You and the hospital |
+| The numbers under [Go or no-go](#go-or-no-go-for-leaving-shadow-mode) are agreed in writing | Hospital, a doctor, a lawyer |
+| Traffic police: **not needed**, because nothing asks a real signal. Needed before anybody plans that | |
 | Dispatchers did the [training](TRAINING.md) with made-up calls, and paper forms lie ready | Hospital |
 
 ## Stop at once
@@ -74,13 +79,13 @@ Stop the pilot, and go on without GoldenHour, if one of these happens:
 | | Go only if | Where to look |
 |---|---|---|
 | Length | 8 weeks or more, with nights and weekends | Report |
-| Size | 200 or more compared calls, and 30 or more that were critical | Report, trips. The report does not split by severity yet |
+| Size | 200 or more compared calls, and 30 or more that were critical | Report, "By urgency" |
 | Missed calls | At most 5% of the hospital's own register | Register, by hand |
 | Estimate to the patient | Usual error at most 2 minutes, and at most 5 in 9 of 10 trips | Report |
 | Location | No place for at most 5% of the time on trips | Report |
 | Different choices | A doctor and a dispatcher looked at **every** one. In none would the suggestion have harmed the patient | By hand |
 | Wrong data as a reason | At most 2% of the calls | Report |
-| Server | The targets for the pilot in [OPERATIONS.md](OPERATIONS.md#6-proposed-targets) were met | Alerts, uptime |
+| Server | The targets for the pilot in [DEPLOYMENT.md](DEPLOYMENT.md#6-proposed-targets) were met | Alerts, uptime |
 | Safety | None of the reasons to stop, and every hazard of [PILOT_READINESS.md](PILOT_READINESS.md) closed | Pilot plan |
 | Stage G | Accepting calls, loud alerts, offline steps and a second server are tried on the road with real phones and two servers. They are built, but only tried on one computer | Pilot plan |
 

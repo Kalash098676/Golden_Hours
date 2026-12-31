@@ -42,7 +42,7 @@ export const ROLES = [
 export const STAGES = [
   ['Works today', 'badge-green', ['Choosing waiting places, sending ambulances and changing routes', 'Live map, and pages for admins, dispatchers, hospitals and drivers', 'A phone that moves an ambulance on the map by GPS', 'Reports, activity log, accounts and permissions']],
   ['Simulated', 'badge-blue', ['Patients, and ambulances without a phone', 'Traffic, and the predictions learned from it', 'The traffic lights', 'Hospital beds and specialties']],
-  ['Planned, needs partners', 'badge-amber', ['Live positions of real ambulances', 'Real call records and traffic data', 'Signal controllers of the city, with its approval', 'A connection to hospital systems']],
+  ['Planned, needs partners', 'badge-amber', ['Trackers in real ambulances. Receiving them is built, but was tried only with a fake one', 'Real call records and traffic data', 'Signal controllers of the city, with its approval', 'A connection to hospital systems']],
 ];
 
 /** The zigzag on the solution page. */

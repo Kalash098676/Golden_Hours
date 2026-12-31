@@ -57,6 +57,7 @@ async function serve() {
     onProblem(problem) { throw problem.error ?? problem; },
   });
   const server = createServer(createApp({
+    requestLog: { write() {} }, // its lines would hide the result
     graph, runner, sessions, realOnly: true, allowedOrigins: [ORIGIN], pingDb: async () => {}, isSavingLate: () => recorder.isLate(3000),
     waitUntilSaved: (id) => recorder.waitUntilSaved(id),
     ambulances: { listActive: async () => fleet, update: async () => {} },

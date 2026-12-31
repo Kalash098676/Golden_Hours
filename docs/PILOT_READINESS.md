@@ -3,8 +3,32 @@
 **Goal:** a supervised shadow pilot with one private hospital in Bengaluru. GoldenHour watches real ambulances and suggests.
 People dispatch by their existing process and never depend on it.
 
-**Status, 31 December 2026: stages A, B and C are coded and tested on one computer. Not ready for real ambulances.** Stages D to G have not
-started, and there is no partner, no approval and no real data. Nothing was ever tried with a real phone, vehicle, crew or hospital.
+**Status, 31 December 2026: the software of all stages, A to G, is built and tested, but only with made-up data on one computer and on GitHub. Not ready for real
+ambulances.** There is no partner, no approval, no pilot server and no real data. Nothing was ever tried with a real tracker, vehicle, crew or hospital.
+What each part can do today is in [What exists](#what-exists), what is missing for a pilot in [SHADOW_PILOT.md](SHADOW_PILOT.md#before-the-first-day).
+
+## What exists
+
+**1** built and tested in the complete program. **2** built, but hardly tested as it would be used. **3** partly built. **4** simulated. **5** waits for somebody outside. **6** not built.
+
+| Part | Class | Why |
+|---|---|---|
+| Calls: entering, doubles, choosing, cancelling, closing, history | 1 | `real.spec.js` plays one with the complete server, `backend/test` the exceptions |
+| Crews accept, decline or do not answer | 2 | Accepting is tested in a browser. No real phone was ever woken |
+| Hospitals: registration, beds, ICU, accepting, refusing | 2 | Works, but no hospital has used it. **Capacity of an emergency department is not a number of its own (6)** |
+| GPS of a phone | 2 | Tested with made-up places in a browser. A test in a vehicle is open |
+| GPS trackers | 2, 5 | The door for them is tested with a fake one. No real tracker was connected |
+| Routes and times | 1 for the road network, 4 for traffic | Real roads and one-way rules. Traffic is made up, turn restrictions are ignored |
+| Priority at signals | 4, 5 | A simulated controller answers. Nothing can reach a real light |
+| Equipment of ambulances | 3 | Shown, with a warning for critical patients. The program does not choose by it: that rule has to come from a doctor |
+| Shadow mode and its report | 2 | Tested in a browser and with made-up calls. Never used beside a real dispatcher |
+| Logins, roles, second step, activity log | 1 | Every route is tried with every role. Drivers and hospital staff have no second step |
+| New password by email | 6 | An admin or the hospital gives a new one by hand |
+| Alerts, health checks, numbered log | 2 | Tested. A real chat is set up by nobody yet, and nobody is on call |
+| Backup and restore | 2 | Tested with a real MongoDB. No schedule, never done with the live database |
+| Second server | 2 | Tested on one computer. Costs money |
+| Predicted calls and waiting spots | 4 | Learned from simulated calls |
+| Address search outside our area, satellite pictures, own app | 6 | On purpose, see [LOCATION_SOURCE.md](LOCATION_SOURCE.md) and the limits in the [README](../README.md#known-limits) |
 
 Sections 1 and 2 describe the state **before** stage A (commit `c749ea3`), so that every fix can be compared with its problem.
 
@@ -73,8 +97,9 @@ a wrong record or a misleading suggestion. The names of tests are plans. Those t
 | H19 | Real calls and demo data mix | Wrong reports, leaked data | Reports skip trips finished by the simulator | Separate server, database and address for the pilot | A pilot server refuses to start with simulated ambulances |
 | H20 | A wrong claim about time saved | Bad decision by the partner | `docs.test.js` checks numbers in the pitch | Sample sizes in every report, no savings claims | `shadowReport`: no result without a sample size |
 
-H1 to H3, H5 to H10, H13 to H15 and H18 to H20 now have passing tests, see the results of [stage A](#result-of-stage-a), [B](#result-of-stage-b),
-[C](#result-of-stage-c), [D](#result-of-stage-d) and [F](#result-of-stage-f). H14 stays open until a lawyer has read the notice. Every other hazard stays **open**. Open hazards get a named owner before the pilot. Until you name others, that is you.
+Every hazard except H11 now has passing tests, see the results of [stage A](#result-of-stage-a), [B](#result-of-stage-b), [C](#result-of-stage-c),
+[D](#result-of-stage-d), [F](#result-of-stage-f) and [G](#result-of-stage-g). **A test closes no hazard by itself.** H4, H11, H12, H16 and H17 stay open until they were tried on the road,
+H14 until a lawyer has read the notice. Open hazards get a named owner before the pilot. Until you name others, that is you.
 
 ## 3. Plan
 
@@ -127,8 +152,7 @@ If you prefer your own order, I follow it. The work is the same, but the shadow 
 Also done: finding 11 and 13 (`closeAnyTrip`), 14 (`shareLocation` in `frontend/test`) and 15 (`badRecord`). `unchanged` recomputes four published races
 and a fixed city, so a changed simulation is noticed.
 
-One trip with `FLEET_MODE=real` was also played in a browser, with a made-up patient, a fake phone GPS and storage in memory. That was a check by hand:
-the browser tests in `e2e` cover only the simulation.
+One trip with `FLEET_MODE=real` was also played in a browser by hand, with a made-up patient and a fake phone GPS. Since then `e2e/tests/real.spec.js` does it on every push.
 
 **A larger map.** Measured with made-up copies of our map, on one computer:
 
@@ -174,7 +198,7 @@ of different hospitals. That was a check by hand, with storage in memory.
 - **Login.** With real ambulances, admins and dispatchers need a code from an app. Logging out ends the login on the server.
 - **One login per person.** An admin adds dispatchers, hospital staff and admins, with a name. The shared logins of the demo are refused.
 - **Places of patients (16).** Hidden until a dispatcher asks, each look is written down, deleted after `PATIENT_DATA_DAYS`. The 30 days are a guess.
-- **Documents.** [PRIVACY.md](PRIVACY.md) with a data map and a draft notice, and [THREAT_MODEL.md](THREAT_MODEL.md). Both are drafts.
+- **Documents.** [PRIVACY.md](PRIVACY.md) with a data map and a draft notice, and [SECURITY.md](SECURITY.md). Both are drafts.
 - **Scans.** Each push is checked for mistakes, secrets in Git, and packages with known problems.
 
 Login, setup of the app, hidden places and logout were also tried once in a browser with `FLEET_MODE=real`, with storage in memory. Deleting old places was
@@ -184,7 +208,7 @@ tested with a stand-in for the database, never with a real MongoDB.
 
 | Hazard | Test in `backend/test` | What is still open |
 |---|---|---|
-| H15 database down | `degradedMode`, `realMongo` | A call is still answered before it is saved, see the decision below. Nothing starts a backup by itself |
+| H15 database down | `degradedMode`, `realMongo` | A call is still answered before it is saved, see the decision below. Nothing starts a backup by itself, but the server says when one is missing |
 | H19 real and demo data mix | `databaseKind`, `realMongo` | **No pilot server exists.** You have to rent and set it up |
 
 - **Separate databases.** A database is marked as real or demo, and a server of the other kind refuses to start.
@@ -194,7 +218,7 @@ tested with a stand-in for the database, never with a real MongoDB.
 - **Outage.** With real ambulances the page and the alert say to use the paper process, and an alert is repeated every 10 minutes.
 - **Load.** Ten times an assumed pilot worked on this computer. The test found that 20 phones behind one address would have locked each other out. That is fixed.
 - **Map pictures.** The provider is a setting now. None was ordered.
-- **Hosting, targets, prices, steps:** [OPERATIONS.md](OPERATIONS.md). They are proposals.
+- **Hosting, targets, prices, steps:** [DEPLOYMENT.md](DEPLOYMENT.md). They are proposals.
 
 ### Result of stage E, so far
 
@@ -215,7 +239,7 @@ You chose a tracker in the vehicle. **H11 stays open: only a fake tracker was ev
 - **The suggestion** is saved when a call is entered and hidden until the real decision is recorded, also in the lists to choose from.
 - **The report** has the error of the estimates (median and 9 of 10 trips), agreement, reasons, gaps and missed calls, each with its sample size. Trips that cannot be measured are counted with the reason.
 - **Past calls** are read from a CSV file and tested against simple averages (`ml/evaluate_calls.py`). No real file was ever read.
-- **Documents:** [SHADOW_PILOT.md](SHADOW_PILOT.md) with go / no-go, [RUNBOOKS.md](RUNBOOKS.md), [TRAINING.md](TRAINING.md). The numbers in them are proposals.
+- **Documents:** [SHADOW_PILOT.md](SHADOW_PILOT.md) with go / no-go, [INCIDENT_RESPONSE.md](INCIDENT_RESPONSE.md), [TRAINING.md](TRAINING.md). The numbers in them are proposals.
 - One call was also played by hand in a browser, with fake trackers and storage in memory: entered, recorded, explained, seen in the report.
 - **The software for a shadow pilot is there. The pilot cannot start**: see the list "Before the first day" in [SHADOW_PILOT.md](SHADOW_PILOT.md#before-the-first-day).
 
@@ -244,7 +268,7 @@ It is used only when GoldenHour really sends ambulances (`SHADOW_MODE=off`). In 
   use the paper process.
 - **App or tracker** (stage E). Trackers do not depend on a driver's phone, but need the vendor's data feed. Decided: a
   tracker for the shadow pilot. No own app in stage G, see [LOCATION_SOURCE.md](LOCATION_SOURCE.md#an-app-of-our-own-not-built).
-- **New services** cost money: hosting that never sleeps, map tiles, SMS, a monitoring service. Prices for the first three are in [OPERATIONS.md](OPERATIONS.md#7-what-it-would-cost). SMS comes with stage G.
+- **New services** cost money: hosting that never sleeps, map tiles, SMS, a monitoring service. Prices for the first three are in [DEPLOYMENT.md](DEPLOYMENT.md#7-what-it-would-cost). SMS comes with stage G.
 - **New packages**, if any, one by one with a reason.
 
 ## 4. Blocked until someone else acts
@@ -285,3 +309,5 @@ I can build the interface and a clearly labelled fake for these, not the real th
 | The caller gave a wrong place | "Correct location" on the call. The ambulance gets a new route, the driver sees a warning, and a restart keeps the correction. **The crew still has to be phoned**, because an open navigation app does not hear of it | `placeCorrection.test.js` |
 | ICU beds look free but the number is old | A hospital can report them with its free beds. After 2 hours they are unknown. Nothing is decided with them, so a dispatcher has to ask | `realBeds.test.js` |
 | A dispatcher believes that a signal request is cancelled | "Cancelled" needs a yes of the controller, otherwise it says offline. Simulated only | `priorityDesk.test.js` |
+| A critical patient gets an ambulance without the right equipment | The level is shown when choosing, and a warning stays on the call. If the program chose a basic one, an alert. **Nobody has checked with a doctor what "critical" needs** | `suitability.test.js` |
+| Somebody guesses passwords, or no backup is made, and nobody notices | An alert for each | `watch.test.js` |

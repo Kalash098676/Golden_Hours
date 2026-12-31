@@ -186,7 +186,7 @@ export default function AdminPage({ onRequests }) {
 
   return (
     <main className="page">
-      <PageHead title="Manage">Ambulances, hospitals, signals and logins. Changes apply to the live simulation at once and are saved.</PageHead>
+      <PageHead title="Manage">Ambulances, hospitals, signals and logins. Changes apply at once and are saved.</PageHead>
       {error && <p className="error" role="alert">{error}</p>}
       <p className="saved" role="status">{done}</p>
 

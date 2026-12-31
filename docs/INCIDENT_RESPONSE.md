@@ -16,7 +16,7 @@ These steps were never practised with a hospital.
 
 1. **Dispatcher:** go on as usual. Write calls on the [paper form](#paper-form). Tell the person on call.
 2. **On call:** open `/api/health` of the server.
-   - No answer: look at the page of the host. Is it starting again? If the last version is the cause, go back to the one before, see [OPERATIONS.md](OPERATIONS.md).
+   - No answer: look at the page of the host. Is it starting again? If the last version is the cause, go back to the one before, see [DEPLOYMENT.md](DEPLOYMENT.md).
    - `database: unavailable`: look at the page of the database provider. **Do not restart the server**, that loses what is not saved.
    - `calls: not saved`: the same. Paper until it says `saved`.
 3. **When it works again:** look at "Ended without confirmation" on the live map. Open calls go on by themselves.
@@ -52,6 +52,14 @@ If the only admin lost it, run `npm run reset:two-factor` in `backend`.
 3. Wrong pin: cancel the call here with "Reported twice", and enter it again. That changes nothing for the real ambulance.
 4. A trip that does not end: close it by hand with a reason. It is then not measured.
 5. If a suggestion was different because of this, choose the reason "GoldenHour had wrong data".
+
+## Somebody guesses passwords
+
+*An alert says that many logins fail.*
+
+1. Look at **Manage > Activity**: which usernames?
+2. One real person who forgot the password: give a new one. Many names, or one again and again: an attack. The limits hold it back.
+3. If a guess could have worked, disable that login, and go on with the next section.
 
 ## Data was seen by the wrong person
 

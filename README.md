@@ -43,7 +43,7 @@ GoldenHour works on all four, and measures each of them on its own, so it is cle
 
 | Works | Simulated | Planned, needs partners |
 |---|---|---|
-| Choosing waiting spots, sending ambulances, finding and changing routes | Ambulances without a phone, and their speed | A live GPS feed from real ambulances |
+| Choosing waiting spots, sending ambulances, finding and changing routes | Ambulances without a phone, and their speed | Trackers in real ambulances. The receiving side is built, but was tried only with a fake tracker |
 | Live map, and pages for admins, dispatchers, hospitals and drivers | Calls, and the prediction that was learned from them | Real call records |
 | A phone or tracker that moves an ambulance by GPS, with its age and exactness. Search, own place and ruler on the map | Traffic, and the model that was trained on it | Real traffic data |
 | Rules for signal priority, by severity. Each request is tracked, with its answer | The traffic lights and the controller that answers | Signal controllers of the city, with its approval |
@@ -284,7 +284,7 @@ waiting spots and green lights, with the same patients, on one city's roads.
 ## Path to a real pilot
 
 No pilot has started, and no hospital, tracker or signal is connected. The software for step 1 is built: in shadow mode GoldenHour watches,
-and its suggestion stays hidden until the real decision is recorded ([docs/SHADOW_PILOT.md](docs/SHADOW_PILOT.md), with [runbooks](docs/RUNBOOKS.md) and [training](docs/TRAINING.md)).
+and its suggestion stays hidden until the real decision is recorded ([docs/SHADOW_PILOT.md](docs/SHADOW_PILOT.md), with [runbooks](docs/INCIDENT_RESPONSE.md) and [training](docs/TRAINING.md)).
 It was tried only with fake trackers and made-up patients. [docs/PILOT_READINESS.md](docs/PILOT_READINESS.md) lists what is missing before a hospital could even watch along, and
 what is done. Steps 4 and 5 must work before the first real signal changes.
 
@@ -338,51 +338,8 @@ what is done. Steps 4 and 5 must work before the first real signal changes.
 
 ## Architecture
 
-```mermaid
-flowchart LR
-  subgraph Browser
-    pages["React pages, Leaflet map"]
-    demo["Public demo and comparison<br/>src/core in a Web Worker"]
-  end
-  subgraph Server["Node server"]
-    http["src/http<br/>routes, validation, roles"]
-    ws["src/ws<br/>live news, what each role may see"]
-    sim["src/sim<br/>clock, saves in the background"]
-    core["src/core<br/>pure rules: dispatch, routing, spots, signals"]
-    db["src/db<br/>the only code that talks to MongoDB"]
-  end
-  phone["Driver's phone, GPS"] --> http
-  pages -- "commands and lists" --> http
-  ws -- "state, 5 per second" --> pages
-  http --> sim
-  sim --> core
-  sim --> ws
-  http --> db
-  sim --> db
-  db --> mongo[("MongoDB")]
-  ml["ml/ Python, offline<br/>traffic and calls"] -- "predictions.json, demand.json" --> core
-```
-
-
-- `src/core` knows nothing about Express or MongoDB. `tick(graph, world)`
-  returns the next world, so tests can run whole trips in milliseconds.
-- The server simulates 10 ticks per second and sends 5 updates. The browser
-  draws slightly in the past and slides markers between known positions.
-- The simulation never waits for the database. Failed saves are retried.
-- Every request and live message is described in [docs/API.md](docs/API.md).
-
-### Speed
-
-| Measured | Result |
-|---|---|
-| One step of the simulation, six calls at once | 0.2 ms, 10 steps per second |
-| One live message | 2.4 kB, before compression |
-| Options for another ambulance or route | about 2 ms |
-| Coverage of the whole map, once for each new hour of the simulation | about 0.2 s |
-| Headline of the home page, new visitor, slow 4G | 1.7 s |
-
-These are from one laptop on 30 December 2026. A small server is slower. Files with a fingerprint in their name are kept by the browser for a
-year. The map library, the engine and the road data load only on pages that need them.
+React pages and a Node server with one pure engine (`backend/src/core`) that also runs in the browser for the public demo. MongoDB keeps what must
+survive a restart. The diagram, the way of a call, the database and what happens when a part fails are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## From a call to the hospital
 
@@ -519,27 +476,7 @@ npm run load:predictions
 npm run dev
 ```
 
-| Setting in `backend/.env` | Needed | Meaning |
-|---|---|---|
-| `MONGODB_URI` | Yes | Address of the database, with its password |
-| `JWT_SECRET` | Yes, at least 32 characters | Signs logins. `npm run setup:env` makes one |
-| `MONGODB_DB` | No, `goldenhour` | Name of the database |
-| `HOST`, `PORT` | No, `127.0.0.1` and `4000` | Where the server listens. On Render it accepts visitors from outside by itself |
-| `ALLOWED_ORIGINS` | When online | Websites that may use the server, separated by commas |
-| `SIM_SPEED` | No, `1` | Speed at the start: 1, 5 or 10 |
-| `FLEET_MODE` | No, `simulation` | `real`: no simulated ambulances. Only those on duty with a real location count. Real time, no signals, every arrival time is an estimate, and nobody can pause or speed up time |
-| `SHADOW_MODE` | No, `on` with `FLEET_MODE=real` | `on`: GoldenHour only watches real ambulances. People dispatch as usual and record what they decided, see [docs/SHADOW_PILOT.md](docs/SHADOW_PILOT.md). `off`: it sends them itself, which was never proven safe |
-| `SERVICE_AREA` | No, the whole road map | `south,west,north,east`: where drivers can share their place while they are free. On a trip they are followed everywhere |
-| `AMBULANCE_SHARING` | No, `all` | Only with `FLEET_MODE=real`. `own`: an ambulance serves only the patients of its own hospital, unless a dispatcher decides otherwise |
-| `ALERT_WEBHOOK_URL` | No | Where the server sends problems: a webhook of Slack, Discord or Google Chat, or an ntfy topic. Keep it secret. `npm run test:alert` tries it |
-| `BACKUP_PASSWORD`, `BACKUP_FOLDER`, `BACKUP_KEEP_DAYS` | For `npm run backup` | Password of at least 12 characters, folder (`backups`) and days until own files are deleted (`30`) |
-| `TRACKER_SECRET` | No | Only with `FLEET_MODE=real`: lets GPS trackers in vehicles send places, see [docs/LOCATION_SOURCE.md](docs/LOCATION_SOURCE.md) |
-| `PUSH_PRIVATE_KEY` | No | Only for sending real crews: rings a locked phone. `npm run make:push-key` makes it |
-| `SMS_PROVIDER` | No | If a crew does not answer. Only `fake` exists: it writes into the log and reaches nobody |
-| `DISPATCH_PHONE` | No | The number that a driver calls with one tap |
-| `STANDBY` | No, `off` | `on`: a second server waits and takes over, see [docs/OPERATIONS.md](docs/OPERATIONS.md#8-a-second-server) |
-| `PATIENT_DATA_DAYS` | No, `30` | Only with `FLEET_MODE=real`: days until the exact place of a patient is deleted from a closed call |
-| `SEED_ADMIN_PASSWORD`, `SEED_DISPATCHER_PASSWORD`, `SEED_DRIVER_PASSWORD` | For `npm run seed` | First passwords. `npm run setup:env` makes them |
+Every setting is explained in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#9-settings).
 
 In a second terminal:
 
@@ -571,20 +508,7 @@ message. Hiding buttons in the browser is only for convenience.
 `npm run seed` puts the starting data and passwords back, including changes made on
 the Manage page to seeded ambulances, hospitals and signals.
 
-Run `npm test` in `backend` or `frontend`. GitHub Actions runs every test on each push.
-
-**Browser test:** a hospital registers, an admin approves it, its driver goes on duty and changes a patient from critical to normal,
-and the test checks the signals and the hospital page each time. It needs Google Chrome and `npm install` in all three folders:
-
-```powershell
-cd e2e
-npm install
-npm test
-```
-
-It starts its own servers on ports 4100 and 5174, with new random passwords, and never reads `backend/.env`. On your computer it
-keeps its data in memory. On GitHub it uses an empty MongoDB that exists only for that run. `E2E_MONGODB_URI` accepts only a
-database on the same computer, because the test deletes the database `goldenhour_e2e` before it starts.
+Run `npm test` in `backend` or `frontend`. All tests, also the ones in a browser, are explained in [docs/TESTING.md](docs/TESTING.md).
 
 **Video guide:** the page `#/guide` shows seven short videos of the real app, one for each kind of user. After the app has changed,
 film them again with `npm run guide` in `e2e`. It takes about four minutes, uses the same storage in memory, and writes the videos to
@@ -596,38 +520,8 @@ do run it, run `npm run seed` afterwards so all locations match the new roads.
 
 ## Put it online
 
-The frontend can run on Vercel and the backend on Render. The browser then talks to Render directly.
-
-| Where | Setting | Value |
-|---|---|---|
-| Render | Root directory, build, start | `backend`, `npm install`, `npm start` |
-| Render | `MONGODB_URI`, `JWT_SECRET` | The same values as in `backend/.env` |
-| Render | `ALLOWED_ORIGINS` | The Vercel address, such as `https://example.vercel.app` |
-| Vercel | Root directory | `frontend` |
-| Vercel | `VITE_BACKEND_URL` | The Render address, such as `https://example.onrender.com` |
-| Vercel (optional) | `VITE_STANDBY_URL` | The address of a second server. The page changes to it when the first one does not answer |
-| Vercel (optional) | `VITE_TILE_URL`, `VITE_TILE_CREDIT` | Another provider for the map pictures, such as `https://tiles.example.com/{z}/{x}/{y}.png?key=...`, and its name. The key is visible to visitors, so limit it to your address |
-| Vercel (optional) | `SITE_URL` | Your own domain, for link previews. Without it, the project's Vercel address is used |
-
-On Render, use `/api/alive` as the health check. **Not** `/api/health`: that one answers 503 when the database is out of reach, and a
-restart would then lose the calls that are not saved yet.
-
-A server for real ambulances needs its own database: see [docs/OPERATIONS.md](docs/OPERATIONS.md), also for backups, new versions and the load test.
-
-### Monitoring and alerts
-
-| Who notices | What | How you hear about it |
-|---|---|---|
-| The server, every 30 seconds | Database down, calls not saved, many failed requests, a crash, calls that a restart ended. With `FLEET_MODE=real` also a call waiting more than 5 minutes, a lost ambulance on a trip, a patient without a hospital, a refusal during the drive, and a call without an ambulance of its own hospital | In its log as `ALERT`, and in your chat if `ALERT_WEBHOOK_URL` is set |
-| GitHub, about every 15 minutes ([uptime.yml](.github/workflows/uptime.yml)) | The server or the website is gone, or `/api/health` reports a problem | An email from GitHub to whoever last changed the schedule |
-| The pages of users | Errors in the browser | In the server log as `PAGE ERROR` |
-
-Alerts contain no patients, places or names. A failed request shows an error code that you can search for in the server log.
-GitHub stops scheduled checks in a public repository after 60 days without a change. For real use this is not enough: use a paid
-monitoring service with checks every minute and someone on call.
-
-Vercel reads `VITE_BACKEND_URL` while building, so deploy again after changing it. MongoDB Atlas must
-allow connections from Render under **Network Access**.
+The website runs on Vercel and the server on Render. The steps, all settings, monitoring and the way back to an older version are in
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## How a race stays fair
 
@@ -687,27 +581,9 @@ Password hashing uses `scrypt`, which is built into Node.
 
 ## Security
 
-| Protection | How it works |
-|---|---|
-| Passwords | Salted `scrypt` hashes. A new password is shown once and never logged |
-| Logins | Signed JWT for 8 hours. Logging out, disabling a login or resetting a password ends it on the server at once |
-| Second login step | A code from an app. With `FLEET_MODE=real`, admins and dispatchers must use it. In the demo, an admin can turn it on under **Manage > Users** |
-| One login per person | An admin adds dispatchers, hospital staff and other admins. With `FLEET_MODE=real`, the shared logins of the demo do not work |
-| Places of real patients | Hidden until somebody asks, every look is written down, deleted after `PATIENT_DATA_DAYS`. See [docs/PRIVACY.md](docs/PRIVACY.md) |
-| Roles | Checked on the server for every route and every WebSocket message. A test tries each route with each role |
-| Guessing passwords | 10 failures per visitor and username, and 50 per visitor, in 15 minutes |
-| Floods | 600 requests per visitor and minute, 50 open sockets per visitor, 60 messages per socket in 10 seconds, 20 kB per request |
-| Input | Only known fields with checked types and ranges, and places on the map |
-| Other websites | Only the addresses in `ALLOWED_ORIGINS` may use the API and the sockets |
-| Browser | A content security policy lets pages run only their own scripts. Pages cannot be shown inside another website |
-| Activity log | Logins and changes by admins, dispatchers and hospitals, under **Manage > Activity**. Kept for 180 days |
-| Each push | GitHub looks for mistakes (ESLint), secrets in Git, and packages with known problems |
-
-Who could attack what is in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md). If an admin loses the phone with the codes, run
-`npm run reset:two-factor -- admin` in `backend` and restart the server. After a new `JWT_SECRET`, everyone with a second step needs this.
-
-The page policy is made in `frontend/vite.config.js` and the headers in `frontend/vercel.json` and
-`backend/src/http/securityHeaders.js`. A page that should load something from a new address needs that address in the policy.
+Roles are checked on the server for every request and every live message, and a test tries each route with each role. Passwords are salted hashes, guesses
+are limited, and staff with real ambulances need a second login step. Everything else, who may do what, and what is left open is in
+[docs/SECURITY.md](docs/SECURITY.md). No security company has checked it.
 
 ## Known limits
 
@@ -728,12 +604,13 @@ The page policy is made in `frontend/vite.config.js` and the headers in `fronten
 - In the demo, all seeded drivers share one password.
 - A hospital that does not answer is not replaced by another one, and no patient is turned around without a dispatcher. The 2 hours for bed numbers are a guess.
 - A call can be at most 300 m away from a road on the map. The map covers only a small part of Bengaluru.
+- The equipment of an ambulance is only shown. For a critical patient there is a warning, but the program still suggests the closest one.
 - Two calls close together give a warning only for calls of the last half hour within 150 m, and only for pages that send a request key.
 - The time of the server is trusted. If its clock is set forward, waiting times look longer than they were.
 - GPS trackers in vehicles were tried only with a fake one. A step is noticed after three places, so with one every 10 seconds its time is about 20 to 30 seconds late.
 - No backup is made by itself, and backups still hold places of patients that were deleted since. The restore was tested on a real MongoDB only by the tests on GitHub.
 - Alerts reach a chat only if `ALERT_WEBHOOK_URL` is set, and nobody is on call. Errors in a visitor's browser are only written to the log of
-  the server, see [Monitoring and alerts](#monitoring-and-alerts).
+  the server, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#10-monitoring-and-alerts).
 - Each junction has two phases, without separate turn signals. Turn restrictions are ignored.
 - Queues of other vehicles exist only in the cost experiment, not on the live map or in races.
 - Ambulances drive exactly at the predicted speed, so predictions are never wrong here.
