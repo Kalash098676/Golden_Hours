@@ -3,8 +3,9 @@ import { useState } from 'react';
 /**
  * The small form shown over the map after choosing a place.
  * fields: [{ name, label, options: [[value, text], ...], wide? }], or without options for a text: { name, label, maxLength }
+ * @param {React.ReactNode} [warning]  shown above the buttons, for example about a call nearby
  */
-export default function MapForm({ title, fields, submitLabel, disabled, onSubmit, onCancel }) {
+export default function MapForm({ title, fields, submitLabel, disabled, warning, onSubmit, onCancel }) {
   // Remember positions in the lists, so values keep their type (number or text).
   const [chosen, setChosen] = useState(() => fields.map(({ options }) => (options ? 0 : '')));
   const [sending, setSending] = useState(false);
@@ -35,6 +36,7 @@ export default function MapForm({ title, fields, submitLabel, disabled, onSubmit
           )}
         </label>
       ))}
+      {warning}
       <button type="button" onClick={onCancel}>Cancel</button>
       <button type="submit" className="primary" disabled={disabled || sending}>{submitLabel}</button>
     </form>

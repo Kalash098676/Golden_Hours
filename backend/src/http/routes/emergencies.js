@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { assignmentOptions, CANCEL_REASONS, cancelEmergency, CLOSE_OUTCOMES, closeTrip, reassign } from '../../core/assignment.js';
+import { isSameRequest, nearbyCalls } from '../../core/duplicates.js';
 import { chooseRoute } from '../../core/routing/alternatives.js';
 import { describe } from '../audit.js';
 import { allow } from '../auth.js';
@@ -14,17 +15,59 @@ const requireId = (id) => {
   return id;
 };
 
-export function emergencyRoutes({ graph, runner, emergencies, waitUntilSaved = async () => true }) {
+/** Made by the page for each new call and sent again with every retry. */
+function requireKey(key, needed) {
+  if (key === undefined && !needed) return null;
+  if (typeof key !== 'string' || !/^[\w-]{16,100}$/.test(key)) throw invalidInput('requestKey must have 16 to 100 letters, digits or - and _');
+  return key;
+}
+
+export function emergencyRoutes({ graph, runner, emergencies, realOnly = false, waitUntilSaved = async () => true }) {
   const router = Router();
+  // Calls of this server that are closed but perhaps not saved yet.
+  const byKey = new Map();
+  const KEYS_KEPT = 1000;
+  const LOOK_UP_MS = 1500;
+
+  const findLive = (key) => runner.getWorld().emergencies.find(({ requestKey }) => requestKey === key) ?? byKey.get(key);
+  async function findSaved(key) {
+    try {
+      const tooSlow = new Promise((resolve, reject) => { setTimeout(() => reject(new Error('the database is too slow')), LOOK_UP_MS).unref(); });
+      return await Promise.race([emergencies.findByRequestKey(key), tooSlow]);
+    } catch (error) {
+      console.error(`Could not look for an earlier request: ${error.message}`);
+      return null; // help must not wait for the database
+    }
+  }
   router.use(allow('admin', 'dispatcher'));
 
   router.post('/', async (req, res) => {
-    const body = requireObject(req.body, ['position', 'type', 'severity', ...Object.keys(PLACE_FIELDS)]);
+    const body = requireObject(req.body, ['position', 'type', 'severity', ...Object.keys(PLACE_FIELDS), 'requestKey', 'evenIfNearby']);
     const { type, severity } = requireEmergencyDetails(body);
     const node = requireNodeNear(graph, body.position, 'position');
     const place = requirePlace(body);
+    const requestKey = requireKey(body.requestKey, realOnly);
+    if (body.evenIfNearby !== undefined && typeof body.evenIfNearby !== 'boolean') throw invalidInput('evenIfNearby must be true or false');
+    const by = req.user.username;
+    if (requestKey) {
+      // Looked up again after the database has answered, because the same request may have arrived twice at once.
+      const earlier = findLive(requestKey) ?? (await findSaved(requestKey)) ?? findLive(requestKey);
+      if (earlier) {
+        if (!isSameRequest(earlier, { type, severity, position: body.position, by })) {
+          throw new HttpError(409, 'KEY_USED', 'This request was already used for another call. Look at the list of calls, then add it again.');
+        }
+        res.status(200).json({ ...earlier, saved: await waitUntilSaved(earlier.id) });
+        return;
+      }
+      const nearby = body.evenIfNearby ? [] : nearbyCalls(runner.getWorld(), body.position);
+      if (nearby.length > 0) throw new HttpError(409, 'NEARBY_CALL', 'There is already a call near this place. It may be the same patient.', { nearby });
+    }
     requireRoomForEmergency(runner.getWorld());
-    const emergency = runner.createEmergency({ id: emergencies.newId(), type, severity, nodeId: node.id, pin: body.position, place });
+    const emergency = runner.createEmergency({ id: emergencies.newId(), type, severity, nodeId: node.id, pin: body.position, place, requestKey, createdBy: by });
+    if (requestKey) {
+      byKey.set(requestKey, emergency);
+      if (byKey.size > KEYS_KEPT) byKey.delete(byKey.keys().next().value);
+    }
     describe(res, emergency.id, { type, severity });
     // The ambulance is on its way already, because a slow database must not hold up help. The answer says if the call is safe.
     res.status(201).json({ ...emergency, saved: await waitUntilSaved(emergency.id) });

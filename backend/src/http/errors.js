@@ -2,10 +2,12 @@ import { RuleError } from '../core/errors.js';
 
 /** An error that is safe to show to the client. */
 export class HttpError extends Error {
-  constructor(status, code, message) {
+  /** @param {object} [details]  more fields for the page */
+  constructor(status, code, message, details = {}) {
     super(message);
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -16,7 +18,7 @@ export function notFound(req, res, next) {
 // Express recognises error handlers by their four parameters.
 export const errorHandler = (onServerError = () => {}) => (error, req, res, next) => {
   if (error instanceof HttpError) {
-    return res.status(error.status).json({ error: { code: error.code, message: error.message } });
+    return res.status(error.status).json({ error: { ...error.details, code: error.code, message: error.message } });
   }
   if (error instanceof RuleError) {
     return res.status(409).json({ error: { code: 'NOT_POSSIBLE_NOW', message: error.message } });

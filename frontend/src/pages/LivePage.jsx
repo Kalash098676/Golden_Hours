@@ -12,6 +12,7 @@ import LiveNumbers from '../components/LiveNumbers.jsx';
 import MapForm from '../components/MapForm.jsx';
 import MapLegend from '../components/MapLegend.jsx';
 import RouteCard from '../components/RouteCard.jsx';
+import NearbyCalls from '../components/NearbyCalls.jsx';
 import MoveSuggestion from '../components/MoveSuggestion.jsx';
 import Notices from '../components/Notices.jsx';
 import PhonePanel from '../components/PhonePanel.jsx';
@@ -48,6 +49,8 @@ export default function LivePage({ user, onConnection }) {
   // What a click on the map does: 'emergency' | 'congestion' | 'compare'
   const [mode, setMode] = useState('emergency');
   const [place, setPlace] = useState(null); // the clicked place, while its form is open
+  const [nearby, setNearby] = useState([]); // open calls close to the new one
+  const request = useRef(null); // the key of the new call: a retry sends the same one, so it stays one call
   const [comparePoints, setComparePoints] = useState([]);
   const [showTraffic, setShowTraffic] = useState(false);
   const [comparison, setComparison] = useState(null);
@@ -160,13 +163,18 @@ export default function LivePage({ user, onConnection }) {
     handleAmbulance.current = follow;
     handleMapClick.current = (position) => {
       if (mode === 'compare') chooseComparePoint(position);
-      else setPlace(position);
+      else {
+        setPlace(position);
+        setNearby([]); // the warning was about the other place
+      }
     };
   });
 
   function changeMode(next) {
     setMode(next);
     setPlace(null);
+    setNearby([]);
+    request.current = null;
     setComparison(null);
     setComparePoints([]);
   }
@@ -174,7 +182,16 @@ export default function LivePage({ user, onConnection }) {
   async function submitPlace(details) {
     // The result comes back over the socket, like for every other client.
     const send = mode === 'congestion' ? addCongestion : createEmergency;
-    if (await attempt(() => send({ ...details, position: place }))) changeMode('emergency');
+    const isRealCall = mode !== 'congestion' && live.sim?.realOnly;
+    if (isRealCall) request.current ??= crypto.randomUUID();
+    const done = await attempt(() => send({
+      ...details, position: place, ...(isRealCall && { requestKey: request.current, evenIfNearby: nearby.length > 0 }),
+    }).catch((failure) => {
+      if (failure.nearby) setNearby(failure.nearby);
+      if (failure.code === 'KEY_USED') request.current = null; // the first try did arrive
+      throw failure;
+    }));
+    if (done) changeMode('emergency');
   }
 
   function toggleRoads(event) {
@@ -237,7 +254,8 @@ export default function LivePage({ user, onConnection }) {
             key={mode}
             title={mode === 'congestion' ? 'Add congestion' : 'New emergency'}
             fields={mode === 'congestion' ? CONGESTION_FIELDS : live.sim?.realOnly ? [...EMERGENCY_FIELDS, ...PLACE_FIELDS] : EMERGENCY_FIELDS}
-            submitLabel={mode === 'congestion' ? 'Slow traffic here' : 'Send ambulance'}
+            submitLabel={mode === 'congestion' ? 'Slow traffic here' : nearby.length > 0 ? 'It is another patient, send' : 'Send ambulance'}
+            warning={nearby.length > 0 && <NearbyCalls calls={nearby} />}
             disabled={offline}
             onSubmit={submitPlace}
             onCancel={() => changeMode('emergency')}

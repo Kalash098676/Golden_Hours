@@ -66,6 +66,12 @@ export function createEmergencyRepository(db) {
       return document && toPublic(document);
     },
 
+    /** The call that this request has already made, open or closed. */
+    async findByRequestKey(requestKey) {
+      const document = await collection.findOne({ requestKey });
+      return document && toPublic(document);
+    },
+
     /** For a restart: every open call, and those with these ids, whatever became of them. */
     async listForRestore(ids) {
       const documents = await collection

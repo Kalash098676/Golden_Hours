@@ -21,7 +21,7 @@ async function request(method, path, body) {
   const answer = await response.json().catch(() => null);
   if (!response.ok) {
     if (response.status === 401 && token) endSession('Your login has expired. Please log in again.');
-    throw Object.assign(new Error(answer?.error?.message ?? `The server is not available (${response.status})`), { status: response.status });
+    throw Object.assign(new Error(answer?.error?.message ?? `The server is not available (${response.status})`), { status: response.status, code: answer?.error?.code, nearby: answer?.error?.nearby });
   }
   return answer;
 }

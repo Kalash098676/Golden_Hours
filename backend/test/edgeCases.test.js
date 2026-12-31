@@ -24,7 +24,7 @@ async function start({ ambulances = 1, hospitals = 1, ...options } = {}) {
   const server = createServer(createApp({
     graph, runner, tokens, allowedOrigins: [], pingDb: async () => {},
     ambulances: memoryNamed('code', fleet), hospitals: memoryNamed('name', list),
-    emergencies: { newId: () => String(++ids).padStart(24, '0'), listRecent: async () => [] },
+    emergencies: { newId: () => String(++ids).padStart(24, '0'), listRecent: async () => [], findByRequestKey: async () => null },
     ...options,
   }));
   servers.push(server);
@@ -133,7 +133,7 @@ test('with a real fleet the simulator drives nobody, and time cannot be changed'
   const { send, seconds, world } = await start({ ambulances: 0, realOnly: true });
   assert.equal((await send('POST', '/ambulances', { code: 'AMB-9', position: [0, 0] })).status, 201);
   assert.deepEqual([world().ambulances[0].duty, world().ambulances[0].mode], ['NEW', null]);
-  await send('POST', '/emergencies', call);
+  await send('POST', '/emergencies', { ...call, requestKey: 'x'.repeat(20) });
   seconds(60);
   assert.equal(world().emergencies[0].status, 'WAITING');
   for (const body of [{ paused: true }, { speed: 10 }]) assert.equal((await send('PATCH', '/simulation', body)).status, 409);
