@@ -2,6 +2,7 @@
 // The texts never contain a patient, a place or a name, because they leave the system.
 
 import { isLost } from './core/duty.js';
+import { isStuck } from './core/isolate.js';
 
 const WAITING_TOO_LONG = 5 * 60; // seconds
 const MANY_ERRORS = 5;
@@ -24,6 +25,7 @@ export function findProblems({ world, realOnly, databaseOk, savingLate, errors }
   if (realOnly) { // simulated patients wait without anybody being in danger
     const waiting = world.emergencies.filter(({ status, times }) => status === 'WAITING' && world.simTime - times.created > WAITING_TOO_LONG);
     if (waiting.length > 0) problems.set('waiting', 'A call has been waiting for an ambulance for more than 5 minutes.');
+    if ([...world.emergencies, ...world.ambulances].some(isStuck)) problems.set('stuck', 'The system cannot go on with a call by itself. A dispatcher has to decide.');
     const onTrip = world.ambulances.filter(({ emergencyId }) => emergencyId);
     if (onTrip.some(isLost)) problems.set('lost', 'An ambulance on a trip sends no location.');
     if (world.emergencies.some(({ status, hospitalId }) => status === 'ON_SCENE' && !hospitalId)) {

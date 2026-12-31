@@ -15,7 +15,7 @@ const MAX_CATCH_UP_SECONDS = 0.5;
  * @param {object} [planner]  from core/redeploy.js. Without it, ambulances cannot move by themselves.
  * @param {object} [clock]    from realClock.js, for real ambulances. Without it, time is simulated.
  */
-export function createSimRunner({ graph, world, speed = 1, planner = null, realOnly = false, clock = null, onState, onEvents, onError }) {
+export function createSimRunner({ graph, world, speed = 1, planner = null, realOnly = false, clock = null, onState, onEvents, onError, onProblem = () => {} }) {
   let currentWorld = world;
   let paused = false;
   let timer = null;
@@ -33,9 +33,10 @@ export function createSimRunner({ graph, world, speed = 1, planner = null, realO
       unspentSeconds += realSeconds * speed;
       // Higher speed means MORE ticks, never bigger ones, so results match.
       while (unspentSeconds >= TICK_SECONDS - 1e-9) {
-        const result = tick(graph, currentWorld);
+        const result = tick(graph, currentWorld, { isolate: realOnly });
         currentWorld = result.world;
-        if (result.events.length > 0) onEvents(result.events);
+        result.failures.forEach(onProblem);
+        if (result.events.length > 0) tell(() => onEvents(result.events));
         unspentSeconds -= TICK_SECONDS;
         if (autoMove && currentWorld.tick % 10 === 0) apply(autoMove(currentWorld));
       }
@@ -43,7 +44,22 @@ export function createSimRunner({ graph, world, speed = 1, planner = null, realO
     sinceBroadcast += elapsedMs;
     if (sinceBroadcast >= BROADCAST_MS) {
       sinceBroadcast %= BROADCAST_MS;
-      onState(currentWorld);
+      tell(() => onState(currentWorld));
+    }
+  }
+
+  let lastProblem = '';
+  /** A message that cannot be made or sent must not stop calls of real patients. The same problem is reported once. */
+  function tell(send) {
+    if (!realOnly) {
+      send();
+      return;
+    }
+    try {
+      send();
+    } catch (error) {
+      if (error.message !== lastProblem) onProblem(error);
+      lastProblem = error.message;
     }
   }
 
@@ -60,7 +76,7 @@ export function createSimRunner({ graph, world, speed = 1, planner = null, realO
   /** Commands run between ticks, so they never see a half-finished world. */
   function apply(result) {
     currentWorld = result.world;
-    if (result.events.length > 0) onEvents(result.events);
+    if (result.events.length > 0) tell(() => onEvents(result.events));
     return result;
   }
 

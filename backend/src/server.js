@@ -65,13 +65,17 @@ async function main() {
   const saved = await liveState.claim();
   // A state that has stopped the server twice would do it again and again, so then the city starts new.
   let crashes = saved?.crashes ?? 0;
-  const isBroken = crashes >= 2;
-  if (isBroken) console.error('The saved live state stopped the server twice. Starting without it.');
+  // With real ambulances only the snapshot is left out then, and every open call starts again from its own record.
+  const isBroken = crashes >= (realOnly ? 4 : 2);
+  const onlyCalls = realOnly && crashes >= 2;
+  if (onlyCalls && !isBroken) console.error('The saved live state stopped the server twice. Continuing with the saved calls only.');
+  if (isBroken) console.error(`The saved live state stopped the server ${crashes} times. Starting without it.`);
   let canGoOn = saved !== null && saved.realOnly === realOnly && !isBroken;
   if (canGoOn) {
-    const stored = await emergencies.listForRestore(saved.state.emergencies.map(({ id }) => id));
+    const state = onlyCalls ? { ...saved.state, ambulances: [], hospitals: [], congestion: [], emergencies: [] } : saved.state;
+    const stored = await emergencies.listForRestore(state.emergencies.map(({ id }) => id));
     try {
-      ({ world } = restoreWorld(graph, world, saved.state, stored));
+      ({ world } = restoreWorld(graph, world, state, stored));
     } catch (error) {
       canGoOn = false; // a damaged record must not keep the server from starting
       console.error('Could not continue the saved live state:', error);
@@ -167,6 +171,7 @@ async function main() {
         if (event.type === 'SIGNAL_DECISION') decisionRecorder.record(event.decision);
       }
     },
+    onProblem: (error) => console.error('One call could not go on, the others do:', error),
     onError: (error) => {
       console.error('The simulation stopped:', error);
       crash('The simulation stopped because of an error. The server restarts.');

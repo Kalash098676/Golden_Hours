@@ -30,8 +30,8 @@ export function visibleTo(user, message) {
   }
 }
 
-/** Which other ambulances had the job, and what a dispatcher decided, is not for drivers. */
-const ownJob = ({ reassigned, cancelled, closed, ...job }) => job;
+/** Which other ambulances had the job, what a dispatcher decided and what failed is not for drivers. */
+const ownJob = ({ reassigned, cancelled, closed, problems, ...job }) => job;
 
 function ownState(user, { tick, simTime, paused, realOnly, ambulances }) {
   return {

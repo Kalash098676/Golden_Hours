@@ -80,6 +80,7 @@ export function reassign(graph, world, { emergencyId, from, to, by }) {
     ...old,
     ambulanceId: to,
     times: { ...old.times, assigned: old.times.assigned ?? world.simTime },
+    ...(old.problems && { problems: [] }), // a person has decided now
     reassigned: [...(old.reassigned ?? []), { from, to, by, simTime: world.simTime }],
   };
   startLeg(graph, ambulance, emergency, 'TO_PATIENT', emergency.nodeId, cost);

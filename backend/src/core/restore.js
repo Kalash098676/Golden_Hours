@@ -44,7 +44,10 @@ export function restoreWorld(graph, world, snapshot, stored) {
   const savedAmbulances = new Map(snapshot.ambulances.map((ambulance) => [ambulance.id, ambulance]));
   const savedHospitals = new Map(snapshot.hospitals.map((hospital) => [hospital.id, hospital]));
   const ids = [...new Set([...savedCalls.keys(), ...storedById.keys()])];
-  const calls = ids.map((id) => newestOf(savedCalls.get(id), storedById.get(id))).filter(Boolean).map((call) => ({ ...call }));
+  const found = ids.map((id) => newestOf(savedCalls.get(id), storedById.get(id))).filter(Boolean).map((call) => ({ ...call }));
+  // One damaged record must not take the others with it. It is reported as lost.
+  const calls = found.filter(({ times }) => typeof times?.created === 'number');
+  const lostIds = found.filter((call) => !calls.includes(call)).map(({ id }) => id);
 
   // A call can be newer than the snapshot. Time must never run backwards for it.
   const latest = Math.max(snapshot.simTime, ...calls.flatMap(({ times }) => Object.values(times).filter((time) => time !== null)));
@@ -63,7 +66,6 @@ export function restoreWorld(graph, world, snapshot, stored) {
     emergencies: [],
   };
   const cost = travelTimesNow(graph, next);
-  const lostIds = [];
 
   for (const [id, saved] of savedCalls) keepBed(next, saved, calls.find((call) => call.id === id), storedById.get(id));
   for (const call of calls) {
@@ -71,7 +73,7 @@ export function restoreWorld(graph, world, snapshot, stored) {
       const hospital = next.hospitals.find((item) => item.id === call.hospitalId);
       if (hospital) hospital.freeBeds = Math.max(0, hospital.freeBeds - 1);
     }
-    if (goOn(graph, next, call, savedAmbulances.get(call.ambulanceId), cost)) next.emergencies.push(call);
+    if (canGoOn(graph, next, call, savedAmbulances.get(call.ambulanceId), cost)) next.emergencies.push(call);
     else {
       lostIds.push(call.id);
       const hospital = next.hospitals.find((item) => item.id === call.hospitalId);
@@ -86,11 +88,11 @@ export function restoreWorld(graph, world, snapshot, stored) {
  * counts as now. The times stay useful for the order of the calls, but nothing is measured with them.
  */
 function toRealTime(now, snapshot, stored) {
-  const all = [...snapshot.emergencies, ...stored].flatMap(({ times }) => Object.values(times));
+  const all = [...snapshot.emergencies, ...stored].flatMap(({ times }) => Object.values(times ?? {}));
   const ahead = now - Math.max(snapshot.simTime, ...all.filter((time) => time !== null));
   const moveCall = (call) => ({
     ...call, realTime: true, timesEstimated: true,
-    times: Object.fromEntries(Object.entries(call.times).map(([step, time]) => [step, time === null ? null : time + ahead])),
+    times: call.times && Object.fromEntries(Object.entries(call.times).map(([step, time]) => [step, time === null ? null : time + ahead])),
   });
   return [{
     ...snapshot, realTime: true, simTime: snapshot.simTime + ahead,
@@ -116,6 +118,16 @@ function keepBed(world, saved, open, stored) {
   if (!hospital) return;
   if (stored.status === 'COMPLETED') hospital.bedsFreeAt = [...hospital.bedsFreeAt, world.simTime + BED_STAY_SECONDS];
   else hospital.freeBeds = Math.min(hospital.totalBeds, hospital.freeBeds + 1);
+}
+
+function canGoOn(graph, world, call, ...rest) {
+  const before = world.ambulances.map((ambulance) => ({ ...ambulance }));
+  try {
+    return goOn(graph, world, call, ...rest);
+  } catch {
+    world.ambulances = before; // nobody drives for a call that is reported as lost
+    return false;
+  }
 }
 
 /** Puts a call and its ambulance back together. False if that is not possible. */

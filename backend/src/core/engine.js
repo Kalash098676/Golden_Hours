@@ -11,6 +11,7 @@ import { severityEntry } from './condition.js';
 import { chooseAmbulance, chooseHospital, compareUrgency } from './dispatch.js';
 import { canDispatch, isLost } from './duty.js';
 import { RuleError } from './errors.js';
+import { createIsolation } from './isolate.js';
 import { newAmbulance, newHospital, requireIdleAmbulance } from './fleet.js';
 import { distanceMeters } from './geo.js';
 import { followRoute, isAtGoal, LEFT_SCENE_M, routeFromPosition } from './gps.js';
@@ -202,8 +203,11 @@ export function updateSignalTimings(world, junctionId, timings) {
   };
 }
 
-/** Advances the world by one tick and reports what happened. */
-export function tick(graph, world) {
+/**
+ * Advances the world by one tick and reports what happened.
+ * @param {boolean} [options.isolate]  a call that fails is set aside instead of stopping everything, see isolate.js
+ */
+export function tick(graph, world, { isolate = false } = {}) {
   // We change a copy, so the caller's world stays exactly as it was.
   const next = {
     tick: world.tick + 1,
@@ -221,6 +225,14 @@ export function tick(graph, world) {
     emergencies: world.emergencies.map((emergency) => ({ ...emergency })),
   };
   const changed = { emergencies: new Set(), ambulances: new Set(), hospitals: new Set(), decisions: [] };
+  const failures = [];
+  const alone = createIsolation({
+    isolate, tick: next.tick,
+    onFailure(target, error) {
+      failures.push(error);
+      if (next.emergencies.includes(target)) changed.emergencies.add(target);
+    },
+  });
 
   if (!next.fixedTraffic && next.congestion.some(({ endsAt }) => endsAt <= next.simTime)) {
     next.congestion = next.congestion.filter(({ endsAt }) => endsAt > next.simTime);
@@ -232,14 +244,18 @@ export function tick(graph, world) {
   // Signals first: an ambulance only enters on the light as it is now.
   next.signals = updateSignals(graph, next, world.signals, changed, cost);
   if (next.queues) next.queues = stepQueues(graph, next, next.signals, next.queues);
-  if (!next.fixedTraffic && next.tick % REROUTE_CHECK_TICKS === 0) rerouteAmbulances(graph, next, changed, cost);
-  for (const ambulance of next.ambulances) updateAmbulance(graph, next, ambulance, changed, cost);
-  sendAmbulances(graph, next, changed, cost);
-  reserveHospitals(graph, next, changed, cost);
+  if (!next.fixedTraffic && next.tick % REROUTE_CHECK_TICKS === 0) rerouteAmbulances(graph, next, changed, cost, alone);
+  for (const ambulance of next.ambulances) {
+    const emergency = next.emergencies.find(({ id }) => id === ambulance.emergencyId);
+    alone('move', emergency ?? ambulance, [ambulance, ...(emergency ? [emergency] : [])], () => updateAmbulance(graph, next, ambulance, changed, cost));
+  }
+  sendAmbulances(graph, next, changed, cost, alone);
+  reserveHospitals(graph, next, changed, cost, alone);
 
   next.emergencies = next.emergencies.filter((emergency) => emergency.status !== 'COMPLETED');
   return {
     world: next,
+    failures,
     events: [
       ...[...changed.emergencies].map((emergency) => ({ type: 'EMERGENCY_UPDATED', emergency })),
       ...[...changed.ambulances].map((ambulance) => ({ type: 'ROUTE_UPDATED', ambulance })),
@@ -320,13 +336,17 @@ function collectRequests(graph, world, cost) {
 }
 
 /** Moves ambulances to a clearly faster route, if traffic has created one. */
-function rerouteAmbulances(graph, world, changed, cost) {
+function rerouteAmbulances(graph, world, changed, cost, alone) {
   for (const ambulance of world.ambulances) {
     if (!ambulance.route || !ambulance.emergencyId) continue;
-    const better = findBetterRoute(graph, ambulance.route, cost);
-    if (!better) continue;
-    ambulance.route = better.route;
     const emergency = world.emergencies.find(({ id }) => id === ambulance.emergencyId);
+    alone('route', emergency ?? ambulance, [ambulance, ...(emergency ? [emergency] : [])], () => reroute(ambulance, emergency));
+  }
+
+  function reroute(ambulance, emergency) {
+    const better = findBetterRoute(graph, ambulance.route, cost);
+    if (!better) return;
+    ambulance.route = better.route;
     const change = { simTime: world.simTime, savedSeconds: Math.round(better.savedSeconds) };
     emergency.reroutes = [...emergency.reroutes, change];
     emergency.routes = [
@@ -441,11 +461,17 @@ function mayLeaveQueue(graph, world, ambulance, edge, isGreen, cost) {
 }
 
 /** Gives waiting emergencies an ambulance, most urgent first. */
-function sendAmbulances(graph, world, changed, cost) {
+function sendAmbulances(graph, world, changed, cost, alone) {
   const waiting = world.emergencies.filter(({ status }) => status === 'WAITING').sort(compareUrgency);
   for (const emergency of waiting) {
+    if (!world.ambulances.some(canDispatch)) return; // all busy: the rest stay in the queue
+    // Which ambulance it will be is not known yet, so all are put back if this fails.
+    alone('dispatch', emergency, [emergency, ...world.ambulances], () => send(emergency));
+  }
+
+  function send(emergency) {
     const ambulance = chooseAmbulance(graph, world.ambulances, emergency.nodeId, cost);
-    if (!ambulance) return; // all busy: the rest stay in the queue
+    if (!ambulance) throw new Error(`No free ambulance has a route to ${emergency.nodeId}`);
     ambulance.emergencyId = emergency.id;
     emergency.ambulanceId = ambulance.id;
     recordTime(emergency, 'assigned', world.simTime);
@@ -456,11 +482,13 @@ function sendAmbulances(graph, world, changed, cost) {
 }
 
 /** Reserves a bed for every patient who has an ambulance but no hospital yet. */
-function reserveHospitals(graph, world, changed, cost) {
+function reserveHospitals(graph, world, changed, cost, alone) {
   const needed = world.emergencies.filter((e) => e.ambulanceId && !e.hospitalId).sort(compareUrgency);
-  for (const emergency of needed) {
+  for (const emergency of needed) alone('hospital', emergency, [emergency], () => reserve(emergency));
+
+  function reserve(emergency) {
     const hospital = chooseHospital(graph, world.hospitals, emergency.nodeId, emergency.type, cost);
-    if (!hospital) continue; // none has a bed now, so try again next tick
+    if (!hospital) return; // none has a bed now, so try again next tick
     hospital.freeBeds -= 1;
     emergency.hospitalId = hospital.id;
     emergency.hospitalName = hospital.name;
