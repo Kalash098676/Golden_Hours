@@ -65,6 +65,8 @@ A failed request answers with a code for programs and a message for people:
 | `GET /api/emergencies/:id` | Staff | One saved emergency |
 | `GET /api/emergencies/:id/options` | Staff | The free ambulances and how long each would need |
 | `POST /api/emergencies/:id/assign` | Staff | `from`: the ambulance that the page showed, or `null`. `to`: the new one. Refused if someone else changed it in the meantime |
+| `POST /api/emergencies/:id/reason` | Staff | Only in shadow mode: why people decided differently from the suggestion. `part`: `ambulance` or `hospital`. `reason`: from a fixed list |
+| `POST /api/emergencies/missed` | Staff | Only in shadow mode: a call that was handled without entering it. `reason`: `too_busy`, `forgotten`, `system_down`, `no_login` or `other`. Optional: `at`, a time of the last 31 days |
 | `GET /api/emergencies/:id/patient` | Staff | The exact place, address and notes. For real patients, every other answer has only `hasPatientPlace`. Each look is written to the activity log |
 | `DELETE /api/emergencies/:id/patient` | Admin | Deletes the exact place from a closed call of a real patient. This happens by itself after `PATIENT_DATA_DAYS` |
 | `GET /api/emergencies/:id/hospitals` | Staff | Every hospital with its drive, beds and refusals |
@@ -159,6 +161,7 @@ Each request is about the hospital's own data.
 | `GET /api/analytics/summary` | Staff | Totals of all trips and races |
 | `GET /api/analytics/report` | Staff | The report. `from`, `to`, `type`, `severity`, `area`, and `offset` for the time zone |
 | `GET /api/analytics/trips` | Staff | One line per trip for the CSV, without exact places |
+| `GET /api/analytics/shadow` | Staff | The report of the shadow pilot with sample sizes. `from`, `to`. Only `active: false` outside shadow mode |
 | `GET /api/analytics/model` | Staff | How well the traffic model did |
 
 ## Administration

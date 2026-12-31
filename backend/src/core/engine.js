@@ -16,6 +16,7 @@ import { RuleError } from './errors.js';
 import { createIsolation } from './isolate.js';
 import { newAmbulance, newHospital, requireIdleAmbulance } from './fleet.js';
 import { distanceMeters } from './geo.js';
+import { noteSilences } from './silences.js';
 import { countSteps, judgeReading, STEP_READINGS } from './gpsQuality.js';
 import { followRoute, isAtGoal, isOffMap, LEFT_SCENE_M, routeFromPosition } from './gps.js';
 import { advanceAlongRoute, departure, locateOnEdge } from './movement.js';
@@ -234,6 +235,7 @@ export function tick(graph, world, { isolate = false } = {}) {
     simTime: world.realTime ? world.simTime : (world.tick + 1) / TICKS_PER_SECOND,
     ...(world.realTime && { realTime: true }),
     ...(world.ownOnly && { ownOnly: true }),
+    ...(world.shadow && { shadow: true }),
     corridor: world.corridor,
     clock: world.clock,
     congestion: world.congestion,
@@ -269,8 +271,11 @@ export function tick(graph, world, { isolate = false } = {}) {
     const emergency = next.emergencies.find(({ id }) => id === ambulance.emergencyId);
     alone('move', emergency ?? ambulance, [ambulance, ...(emergency ? [emergency] : [])], () => updateAmbulance(graph, next, ambulance, changed, cost));
   }
-  sendAmbulances(graph, next, changed, cost, alone);
-  reserveHospitals(graph, next, changed, cost, alone);
+  if (next.shadow) noteSilences(next, (call) => changed.emergencies.add(call)); // people decide, see shadow.js
+  else {
+    sendAmbulances(graph, next, changed, cost, alone);
+    reserveHospitals(graph, next, changed, cost, alone);
+  }
 
   next.emergencies = next.emergencies.filter((emergency) => emergency.status !== 'COMPLETED');
   return {
@@ -530,7 +535,7 @@ function reserveHospitals(graph, world, changed, cost, alone) {
 }
 
 /** The nearest suitable one with a free bed, except those that refused this patient. If nobody has confirmed any, the nearest one that could still have a bed. */
-function pickHospital(graph, world, { nodeId, type, ambulanceId, refusals = [] }, cost) {
+export function pickHospital(graph, world, { nodeId, type, ambulanceId, refusals = [] }, cost) {
   const ambulance = world.ambulances.find(({ id }) => id === ambulanceId);
   const open = world.hospitals.filter(({ id }) => mayBring(world, ambulance, id) && !refusals.some(({ hospitalId }) => hospitalId === id));
   const choose = (test) => {

@@ -64,6 +64,15 @@ export function createAnalyticsRepository(db) {
       .limit(limit)
       .toArray(),
 
+    /** The calls that were compared with a suggestion. No place and nothing about the patient. */
+    listShadowCalls: ({ from, to, limit }) => db.collection('emergencies')
+      .find({ createdAt: { ...(from && { $gte: from }), $lt: to }, suggestion: { $exists: true } }, {
+        projection: { _id: 0, status: 1, times: 1, timesEstimated: 1, suggestion: 1, decision: 1, silences: 1, closed: 1, reassigned: 1, 'routes.leg': 1, 'routes.seconds': 1, 'routes.reroute': 1 },
+      })
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .toArray(),
+
     /** How many emergencies ended in which way. */
     async emergencyCounts() {
       const groups = await db.collection('emergencies').aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]).toArray();

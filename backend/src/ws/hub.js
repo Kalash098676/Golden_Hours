@@ -13,7 +13,7 @@ export const NOT_LOGGED_IN = 4401; // our own close code, like HTTP 401
 export const TOO_MANY = 4429; // like HTTP 429
 const MAX_MESSAGES = 60; // in 10 seconds. A page sends a few in its whole life
 
-export function createHub({ server, allowedOrigins, verifyToken, getSnapshot, getRaceMessages, ownerOf, authTimeoutMs = 5000, behindProxy = false, maxPerVisitor = 50 }) {
+export function createHub({ server, allowedOrigins, verifyToken, getSnapshot, getRaceMessages, ownerOf, authTimeoutMs = 5000, shadow = false, behindProxy = false, maxPerVisitor = 50 }) {
   const clients = new Map(); // logged-in socket -> { user, raceId, expiry }
   const open = new Map(); // visitor -> number of open sockets. After the login, each login counts for itself
   const wss = new WebSocketServer({
@@ -78,7 +78,7 @@ export function createHub({ server, allowedOrigins, verifyToken, getSnapshot, ge
   // The token comes in the first message. In the URL it could end up in logs.
   function logIn(socket, message, countFor) {
     const user = message?.type === 'auth' ? verifyToken(message.payload?.token) : null;
-    if (!user) {
+    if (!user || (shadow && user.role === 'driver')) { // in shadow mode no crew gets anything from us
       endLogin(socket, 'Invalid or expired login');
       return;
     }

@@ -120,7 +120,7 @@ export default function HospitalPage() {
     const problem = liveError || error;
     return <main className="page">{problem ? <p className="error" role="alert">{problem}</p> : <p className="muted" role="status">Loading…</p>}</main>;
   }
-  const { name, freeBeds, totalBeds, ambulances, incoming, realOnly = false } = live;
+  const { name, freeBeds, totalBeds, ambulances, incoming, realOnly = false, shadow = false } = live;
   const { plan, plans, drivers, severityLog, countedDays, arrived = [] } = account; // an older server sends no arrivals
   const onDuty = ambulances.filter(({ duty }) => duty === 'ON').length;
   const newCritical = incoming.filter(({ id }) => alerts.includes(id));
@@ -159,7 +159,7 @@ export default function HospitalPage() {
             <input type="checkbox" checked={sound} onChange={toggleSound} />Play a sound for a new critical patient (until you close or reload this page)
           </label>
         )}
-        {incoming.length === 0 ? <EmptyState icon="hospital" title="Nobody is on the way.">New patients appear here by themselves.</EmptyState> : (
+        {incoming.length === 0 ? <EmptyState icon="hospital" title={shadow ? 'GoldenHour only watches here.' : 'Nobody is on the way.'}>{shadow ? 'You hear of patients in your usual way.' : 'New patients appear here by themselves.'}</EmptyState> : (
           <div className="table-scroll">
             <table className="text-table">
               <thead><tr><th scope="col">Type</th><th scope="col">Severity</th><th scope="col">Now</th><th scope="col">Ambulance</th><th scope="col">Arrives in about</th>{realOnly && <th scope="col">Can you take this patient?</th>}</tr></thead>

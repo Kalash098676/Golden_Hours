@@ -6,6 +6,7 @@ import { isDemoLogin } from '../core/seedData.js';
 import { clientAddress } from './clientAddress.js';
 import { HttpError } from './errors.js';
 import { scopeOf } from './scope.js';
+import { watchesOnly } from './shadow.js';
 import { createLimiter } from './rateLimit.js';
 import { invalidInput, requireObject } from './validate.js';
 
@@ -36,7 +37,7 @@ const SETUP_MS = 10 * 60 * 1000;
  * @param {object} deps.vault  encrypts the secrets of the second step, see auth/twoFactor.js
  * @param {boolean} deps.realOnly  real ambulances: staff must use the second step
  */
-export function authRoutes({ users, tokens, sessions = createSessions({ tokens }), vault, realOnly = false, behindProxy = false, audit = { record() {} } }) {
+export function authRoutes({ users, tokens, sessions = createSessions({ tokens }), vault, realOnly = false, shadow = false, behindProxy = false, audit = { record() {} } }) {
   const router = Router();
   const perUser = createLimiter({ max: 10, windowMs: 15 * 60 * 1000 });
   // Stops someone who tries one password with many usernames. Higher, because a hospital can share one address.
@@ -71,6 +72,11 @@ export function authRoutes({ users, tokens, sessions = createSessions({ tokens }
     if (!user || !correct || user.disabled || (realOnly && isDemoLogin(user.username))) {
       note(user, 'login.failed');
       throw new HttpError(401, 'WRONG_LOGIN', 'Wrong username or password'); // does not say which
+    }
+    if (shadow && user.role === 'driver') {
+      perUser.reset(key);
+      perVisitor.undo(visitor);
+      throw watchesOnly(403);
     }
     if (user.twoFactor) {
       perVisitor.undo(visitor);

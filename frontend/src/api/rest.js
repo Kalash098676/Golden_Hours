@@ -51,6 +51,10 @@ export const getPatientPlace = (id) => get(`/emergencies/${id}/patient`);
 export const erasePatientPlace = (id) => request('DELETE', `/emergencies/${id}/patient`);
 /** Every hospital for a call, the current one first. */
 export const getHospitalOptions = (id) => get(`/emergencies/${id}/hospitals`);
+/** Shadow mode: why people decided differently, a call that was not entered, and the report. */
+export const explainDecision = (id, change) => request('POST', `/emergencies/${id}/reason`, change);
+export const reportMissedCall = (call) => request('POST', '/emergencies/missed', call);
+export const getShadowReport = (from) => get(`/analytics/shadow?from=${from}`);
 export const changeHospital = (id, change) => request('POST', `/emergencies/${id}/hospital`, change);
 /** The route of its ambulance and other ways, with their shapes. */
 export const getRouteOptions = (id) => get(`/emergencies/${id}/routes`);

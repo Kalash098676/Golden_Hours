@@ -759,3 +759,10 @@ button.link:hover { text-decoration: underline; }
 .map-legend .short-key .ambulance-marker { width: 28px; height: 20px; font-size: 0.7rem; }
 .map-legend .short-key .hospital-marker, .map-legend .short-key .emergency-marker { width: 21px; height: 21px; font-size: 0.7rem; }
 .map-legend[open] .short-key { display: none; }
+
+/* Shadow mode: recording what people decided */
+.shadow-form { display: grid; gap: 8px; }
+.shadow-form label:not(.crew) { display: grid; gap: 4px; color: var(--muted); font-size: 0.8125rem; }
+.missed-call { padding: 4px 18px 18px; }
+.page .tiles + .notice { margin-top: 12px; }
+.missed-call summary { min-height: 36px; cursor: pointer; }

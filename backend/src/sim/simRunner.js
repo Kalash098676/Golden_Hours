@@ -5,6 +5,7 @@ import {
   addCongestion, atRealTime, createEmergency, removeCongestion, tick, updateClock, updateCorridor, updateSignalTimings,
 } from '../core/engine.js';
 import { createAutoMove } from '../core/autoMove.js';
+import { createShadowCall } from '../core/shadow.js';
 import { TICK_SECONDS } from '../core/time.js';
 
 const LOOP_MS = 50;
@@ -84,6 +85,7 @@ export function createSimRunner({ graph, world, speed = 1, planner = null, realO
     paused,
     speed,
     realOnly,
+    ...(currentWorld.shadow && { shadow: true }),
     corridorEnabled: currentWorld.corridor.enabled,
     corridorThreshold: currentWorld.corridor.thresholdSeconds,
     dayType: currentWorld.clock.dayType,
@@ -113,7 +115,7 @@ export function createSimRunner({ graph, world, speed = 1, planner = null, realO
         }
       }, LOOP_MS);
     },
-    createEmergency: (input) => apply(createEmergency(graph, worldNow(), input)).emergency,
+    createEmergency: (input) => apply((currentWorld.shadow ? createShadowCall : createEmergency)(graph, worldNow(), input)).emergency,
     addCongestion: (input) => apply(addCongestion(graph, worldNow(), input)).congestion,
     /** Applies any change: a function from the current world to { world, events }. */
     change: (makeChange) => { apply(makeChange(worldNow())); },

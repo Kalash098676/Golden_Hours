@@ -4,6 +4,7 @@ import { isSameRequest, nearbyCalls } from '../../core/duplicates.js';
 import { canSeeCall, hideBeds, ownerIn, scopeOf } from '../scope.js';
 import { ownAmbulances } from '../hospitalView.js';
 import { changeHospital, hospitalOptions } from '../../core/hospitalChoice.js';
+import { ambulanceChoices, DISAGREE_REASONS, explainDecision, hideSuggestion, hospitalChoices, MISSED_REASONS, OUTSIDE, recordAmbulance, recordHospital } from '../../core/shadow.js';
 import { hidePatient, patientPlaceOf } from '../../core/patientData.js';
 import { chooseRoute } from '../../core/routing/alternatives.js';
 import { describe } from '../audit.js';
@@ -13,6 +14,9 @@ import { HttpError } from '../errors.js';
 import { invalidInput, PLACE_FIELDS, requireEmergencyDetails, requireNodeNear, requireObject, requirePlace, requireRoomForEmergency } from '../validate.js';
 
 const STATUSES = ['WAITING', 'TO_PATIENT', 'ON_SCENE', 'TO_HOSPITAL', 'COMPLETED', 'CANCELLED', 'INTERRUPTED'];
+
+const forStaff = (emergency) => hideSuggestion(hidePatient(emergency));
+const MISSED_DAYS = 31;
 
 const requireId = (id) => {
   if (!/^[0-9a-f]{24}$/.test(id)) throw invalidInput('That is not a valid emergency id');
@@ -26,7 +30,7 @@ function requireKey(key, needed) {
   return key;
 }
 
-export function emergencyRoutes({ graph, runner, emergencies, audit, realOnly = false, waitUntilSaved = async () => true }) {
+export function emergencyRoutes({ graph, runner, emergencies, audit, missedCalls, realOnly = false, shadow = false, waitUntilSaved = async () => true }) {
   const router = Router();
   // Calls of this server that are closed but perhaps not saved yet.
   const byKey = new Map();
@@ -60,7 +64,7 @@ export function emergencyRoutes({ graph, runner, emergencies, audit, realOnly = 
         if (!isSameRequest(earlier, { type, severity, position: body.position, by })) {
           throw new HttpError(409, 'KEY_USED', 'This request was already used for another call. Look at the list of calls, then add it again.');
         }
-        res.status(200).json({ ...hidePatient(earlier), saved: await waitUntilSaved(earlier.id) });
+        res.status(200).json({ ...forStaff(earlier), saved: await waitUntilSaved(earlier.id) });
         return;
       }
       const nearby = body.evenIfNearby ? [] : nearbyCalls(runner.getWorld(), body.position, (call) => canSeeCall(req.user, call, runner.getWorld()));
@@ -74,7 +78,22 @@ export function emergencyRoutes({ graph, runner, emergencies, audit, realOnly = 
     }
     describe(res, emergency.id, { type, severity });
     // The ambulance is on its way already, because a slow database must not hold up help. The answer says if the call is safe.
-    res.status(201).json({ ...hidePatient(emergency), saved: await waitUntilSaved(emergency.id) });
+    res.status(201).json({ ...forStaff(emergency), saved: await waitUntilSaved(emergency.id) });
+  });
+
+  const requireShadow = () => { if (!shadow) throw new HttpError(409, 'NOT_IN_SHADOW_MODE', 'This is only possible in shadow mode'); };
+
+  // A call that people handled without entering it here. Without these, the reports would look too good.
+  router.post('/missed', async (req, res) => {
+    requireShadow();
+    const { reason, at = new Date().toISOString() } = requireObject(req.body, ['reason', 'at']);
+    if (!MISSED_REASONS.includes(reason)) throw invalidInput(`reason must be one of ${MISSED_REASONS.join(', ')}`);
+    const time = typeof at === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(at) ? new Date(at) : new Date(NaN);
+    const age = Date.now() - time;
+    if (!(age >= -60_000 && age <= MISSED_DAYS * 86_400_000)) throw invalidInput(`at must be a time of the last ${MISSED_DAYS} days`);
+    await missedCalls.add({ at: time, reason, by: req.user.username });
+    describe(res, null, { reason });
+    res.status(204).end();
   });
 
   // For a dispatcher of one hospital, the call of another one does not exist.
@@ -94,13 +113,13 @@ export function emergencyRoutes({ graph, runner, emergencies, audit, realOnly = 
     }
     const hospitalId = scopeOf(req.user);
     const scope = hospitalId && { hospitalId, ambulanceIds: ownAmbulances(runner.getWorld(), hospitalId).map(({ id }) => id) };
-    res.json((await emergencies.listRecent({ limit, status, ...(scope && { scope }) })).map(hidePatient));
+    res.json((await emergencies.listRecent({ limit, status, ...(scope && { scope }) })).map(forStaff));
   });
 
   router.get('/:id', async (req, res) => {
     const emergency = await emergencies.findById(requireId(req.params.id));
     if (!emergency) throw new HttpError(404, 'NOT_FOUND', 'No emergency has that id');
-    res.json(hidePatient(emergency));
+    res.json(forStaff(emergency));
   });
 
   // The exact place of a patient. Every look is written down with the name of the login.
@@ -126,24 +145,42 @@ export function emergencyRoutes({ graph, runner, emergencies, audit, realOnly = 
   // Which ambulances could go, and how long each would need.
   router.get('/:id/options', (req, res) => {
     const mayTake = (ambulanceId) => !scopeOf(req.user) || ownerIn(runner.getWorld())(ambulanceId) === scopeOf(req.user);
+    if (shadow) {
+      res.json(ambulanceChoices(runner.getWorld()).filter(({ ambulanceId }) => mayTake(ambulanceId)));
+      return;
+    }
     res.json(assignmentOptions(graph, runner.getWorld(), requireId(req.params.id)).filter(({ ambulanceId }) => mayTake(ambulanceId)));
   });
 
   // `from` is the ambulance the dispatcher saw, so two dispatchers never undo each other without knowing.
   router.post('/:id/assign', (req, res) => {
     const emergencyId = requireId(req.params.id);
-    const { from, to } = requireObject(req.body, ['from', 'to']);
+    const { from, to, late } = requireObject(req.body, ['from', 'to', 'late']);
+    if (late !== undefined && typeof late !== 'boolean') throw invalidInput('late must be true or false');
+    if (late !== undefined || to === OUTSIDE) requireShadow();
     if (from !== null && typeof from !== 'string') throw invalidInput('from must be the id of an ambulance, or null');
     if (typeof to !== 'string') throw invalidInput('to must be the id of an ambulance');
     const own = scopeOf(req.user);
-    if (own && ownerIn(runner.getWorld())(to) !== own) throw new HttpError(409, 'NOT_POSSIBLE_NOW', 'You can send only ambulances of your hospital');
-    const codeOf = (id) => runner.getWorld().ambulances.find((item) => item.id === id)?.code ?? 'none';
+    if (own && to !== OUTSIDE && ownerIn(runner.getWorld())(to) !== own) throw new HttpError(409, 'NOT_POSSIBLE_NOW', 'You can send only ambulances of your hospital');
+    const codeOf = (id) => runner.getWorld().ambulances.find((item) => item.id === id)?.code ?? (id === OUTSIDE ? 'another vehicle' : 'none');
     describe(res, emergencyId, { from: codeOf(from), to: codeOf(to) });
-    runner.change((world) => reassign(graph, world, { emergencyId, from, to, by: req.user.username }));
+    runner.change((world) => (shadow ? recordAmbulance : reassign)(graph, world, { emergencyId, from, to, by: req.user.username, ...(shadow && { late }) }));
     res.status(204).end();
   });
 
-  router.get('/:id/hospitals', (req, res) => res.json(hideBeds(req.user, hospitalOptions(graph, runner.getWorld(), requireId(req.params.id)), ({ hospitalId }) => hospitalId)));
+  // Why people decided differently from the suggestion.
+  router.post('/:id/reason', (req, res) => {
+    requireShadow();
+    const emergencyId = requireId(req.params.id);
+    const { part, reason } = requireObject(req.body, ['part', 'reason']);
+    if (typeof part !== 'string' || !Object.hasOwn(DISAGREE_REASONS, part)) throw invalidInput('part must be ambulance or hospital');
+    if (!DISAGREE_REASONS[part].includes(reason)) throw invalidInput(`reason must be one of ${DISAGREE_REASONS[part].join(', ')}`);
+    describe(res, emergencyId, { part, reason });
+    runner.change((world) => explainDecision(world, { emergencyId, part, reason }));
+    res.status(204).end();
+  });
+
+  router.get('/:id/hospitals', (req, res) => res.json(shadow ? hospitalChoices(runner.getWorld()) : hideBeds(req.user, hospitalOptions(graph, runner.getWorld(), requireId(req.params.id)), ({ hospitalId }) => hospitalId)));
 
   router.post('/:id/hospital', (req, res) => {
     const emergencyId = requireId(req.params.id);
@@ -152,7 +189,7 @@ export function emergencyRoutes({ graph, runner, emergencies, audit, realOnly = 
     if (typeof to !== 'string') throw invalidInput('to must be the id of a hospital');
     const nameOf = (id) => runner.getWorld().hospitals.find((item) => item.id === id)?.name ?? 'none';
     describe(res, emergencyId, { from: nameOf(from), to: nameOf(to) });
-    runner.change((world) => changeHospital(graph, world, { emergencyId, from, to, by: req.user.username }));
+    runner.change((world) => (shadow ? recordHospital : changeHospital)(graph, world, { emergencyId, from, to, by: req.user.username }));
     res.status(204).end();
   });
 

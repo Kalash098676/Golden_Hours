@@ -26,6 +26,11 @@ export function readConfig(env = process.env) {
   if (!['simulation', 'real'].includes(fleetMode)) problems.push('FLEET_MODE must be simulation or real');
   if (fleetMode === 'real' && simSpeed !== 1) problems.push('SIM_SPEED must be 1 when FLEET_MODE is real');
 
+  // Real ambulances are only watched, unless somebody turns that off on purpose.
+  const shadowMode = env.SHADOW_MODE?.trim() || (fleetMode === 'real' ? 'on' : 'off');
+  if (!['on', 'off'].includes(shadowMode)) problems.push('SHADOW_MODE must be on or off');
+  if (shadowMode === 'on' && fleetMode !== 'real') problems.push('SHADOW_MODE=on needs FLEET_MODE=real');
+
   const sharing = env.AMBULANCE_SHARING?.trim() || 'all';
   if (!['all', 'own'].includes(sharing)) problems.push('AMBULANCE_SHARING must be all or own');
   if (sharing === 'own' && fleetMode !== 'real') problems.push('AMBULANCE_SHARING=own needs FLEET_MODE=real');
@@ -69,6 +74,7 @@ export function readConfig(env = process.env) {
     port,
     simSpeed,
     realOnly: fleetMode === 'real',
+    shadow: shadowMode === 'on',
     patientDataDays,
     ownOnly: sharing === 'own',
     alertUrl,

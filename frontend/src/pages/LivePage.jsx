@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import {
-  addCongestion, assignAmbulance, cancelEmergency, changeHospital, getHospitalOptions, closeTrip, compareRoutes, createEmergency, chooseRoute, getAssignmentOptions, getCoverage, getExpectedCalls, getRouteOptions, getFinishedEmergencies, getHospitals, getInterrupted, getNetwork, getPhones,
+  addCongestion, assignAmbulance, cancelEmergency, changeHospital, getHospitalOptions, closeTrip, compareRoutes, createEmergency, chooseRoute, explainDecision, getAssignmentOptions, getCoverage, getExpectedCalls, getRouteOptions, getFinishedEmergencies, getHospitals, getInterrupted, getNetwork, getPhones,
   erasePatientPlace, getPatientPlace, getSignalDecisions, getTrafficLevels, removeCongestion, repositionAmbulance, updateSimulation,
 } from '../api/rest.js';
 import { openSocket } from '../api/socket.js';
@@ -10,6 +10,7 @@ import EmergencyList from '../components/EmergencyList.jsx';
 import CrewDuty from '../components/CrewDuty.jsx';
 import FleetList from '../components/FleetList.jsx';
 import LiveNumbers from '../components/LiveNumbers.jsx';
+import MissedCall from '../components/MissedCall.jsx';
 import MapForm from '../components/MapForm.jsx';
 import MapLegend from '../components/MapLegend.jsx';
 import RouteCard from '../components/RouteCard.jsx';
@@ -31,7 +32,7 @@ import { createCityMap } from '../map/cityMap.js';
 import { CONGESTION_FIELDS, EMERGENCY_FIELDS, PLACE_FIELDS } from '../mapFields.js';
 import { initialState, liveReducer } from '../state/liveState.js';
 
-const CALLS = { getOptions: getAssignmentOptions, assign: assignAmbulance, getRoutes: getRouteOptions, chooseRoute, cancel: cancelEmergency, close: closeTrip, getHospitals: getHospitalOptions, changeHospital, getPatientPlace };
+const CALLS = { getOptions: getAssignmentOptions, assign: assignAmbulance, getRoutes: getRouteOptions, chooseRoute, cancel: cancelEmergency, close: closeTrip, explain: explainDecision, getHospitals: getHospitalOptions, changeHospital, getPatientPlace };
 const ADMIN_CALLS = { ...CALLS, erasePatientPlace };
 const DAY_MS = 86_400_000;
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -59,6 +60,7 @@ export default function LivePage({ user, onConnection }) {
   const [phones, setPhones] = useState([]); // real phones that share their movement
   const ownHospital = Boolean(user.hospitalId); // this dispatcher sees only the calls of one hospital
   const realOnly = live.sim?.realOnly === true;
+  const shadow = live.sim?.shadow === true; // people dispatch elsewhere, and this page only records it
   const offline = connection !== 'live' || !live.sim;
   const coverage = useCoverage({ live, cityMap, load: getCoverage, active: !offline && !ownHospital, setError });
   const expected = useExpectedCalls({ live, cityMap, load: getExpectedCalls, active: !offline && !ownHospital, setError });
@@ -253,7 +255,7 @@ export default function LivePage({ user, onConnection }) {
         )}
         {live.sim?.savingLate && !offline && (
           <p className="map-warning" role="alert">
-            <strong>Calls are not being saved.</strong> The database does not answer. Ambulances still get their calls, but a restart
+            <strong>Calls are not being saved.</strong> The database does not answer. {!shadow && 'Ambulances still get their calls, but a'}{shadow && 'A'} restart
             could lose them. {realOnly ? 'Use the paper process until this message is gone.' : 'Write down the open calls.'}
           </p>
         )}
@@ -267,7 +269,7 @@ export default function LivePage({ user, onConnection }) {
             key={mode}
             title={mode === 'congestion' ? 'Add congestion' : 'New emergency'}
             fields={mode === 'congestion' ? CONGESTION_FIELDS : realOnly ? [...EMERGENCY_FIELDS, ...PLACE_FIELDS] : EMERGENCY_FIELDS}
-            submitLabel={mode === 'congestion' ? 'Slow traffic here' : nearby.length > 0 ? 'It is another patient, send' : 'Send ambulance'}
+            submitLabel={mode === 'congestion' ? 'Slow traffic here' : nearby.length > 0 ? (shadow ? 'It is another patient, record' : 'It is another patient, send') : shadow ? 'Record call' : 'Send ambulance'}
             warning={nearby.length > 0 && <NearbyCalls calls={nearby} />}
             disabled={offline}
             onSubmit={submitPlace}
@@ -278,8 +280,9 @@ export default function LivePage({ user, onConnection }) {
 
       <aside className="panel">
         {error && <p className="error" role="alert">{error}</p>}
+        {shadow && <p className="notice"><strong>Shadow mode: GoldenHour only watches.</strong> Dispatch as usual. No crew and no hospital hears anything from here. Record each call and what you decided.</p>}
         <SimControls canAdmin={canAdmin} sim={live.sim} disabled={offline} onChange={change} />
-        <LiveNumbers ambulances={live.ambulances} emergencies={live.emergencies} />
+        <LiveNumbers shadow={shadow} ambulances={live.ambulances} emergencies={live.emergencies} />
         <Tabs
           label="Simulation details"
           tabs={[
@@ -301,7 +304,9 @@ export default function LivePage({ user, onConnection }) {
                     onAdd={() => { changeMode('emergency'); setPlace(cityMap.current.getCenter()); }}
                     onAddRandom={realOnly ? undefined : city && addRandomEmergency}
                     realOnly={realOnly}
+                    shadow={shadow}
                   />
+                  {shadow && <MissedCall disabled={offline} />}
                   {/* It follows made-up calls, so it is no advice for real ambulances. */}
                   {!realOnly && !ownHospital && <MoveSuggestion suggestion={coverage.data?.suggestion} disabled={offline} onMove={moveAmbulance} />}
                   <FleetList ambulances={live.ambulances} followed={followed} onFollow={follow} realOnly={realOnly} />

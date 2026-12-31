@@ -158,3 +158,15 @@ export function describeCritical({ critical, assessed }, days) {
   if (assessed === 0) return `No patients assessed in the last ${days} days`;
   return `Chose critical for ${critical} of ${assessed} assessed ${assessed === 1 ? 'patient' : 'patients'} in the last ${days} days`;
 }
+
+/** Shadow mode. The keys are those of backend/src/core/shadow.js. */
+export const DISAGREE_REASONS = {
+  ambulance: { closer_in_reality: 'Mine was closer in reality', crew_busy: 'Its crew was not ready', equipment: 'Equipment or staff on board', habit: 'We always do it this way', wrong_data: 'GoldenHour had wrong data', other: 'Something else' },
+  hospital: { no_bed: 'No free bed there', no_specialist: 'No specialist there', family_wish: 'Wish of the family', habit: 'We always do it this way', wrong_data: 'GoldenHour had wrong data', other: 'Something else' },
+};
+export const MISSED_REASONS = { too_busy: 'Too busy', forgotten: 'Forgotten', system_down: 'GoldenHour did not work', no_login: 'Nobody could log in', other: 'Something else' };
+/** Why a trip is not in the error of the estimates. The keys are those of backend/src/core/shadowReport.js. */
+export const LEFT_OUT = {
+  not_reached: 'Still on the way, or the end of the drive was not seen', times_guessed: 'Its times had to be guessed', recorded_late: 'It was recorded after the vehicle had left', changed: 'The plan changed during the drive',
+  no_estimate: 'There was no location or no road map', silent: 'The location was missing during the drive', very_short: 'The vehicle was less than a minute away',
+};

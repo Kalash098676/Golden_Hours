@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getCoverage, getModel, getRaces, getSummary } from '../api/rest.js';
+import { getCoverage, getModel, getRaces, getShadowReport, getSummary } from '../api/rest.js';
 import BarChart from '../components/charts/BarChart.jsx';
 import CostResult from '../components/CostResult.jsx';
 import DayResult from '../components/DayResult.jsx';
@@ -7,6 +7,7 @@ import ExperimentResult from '../components/ExperimentResult.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import PageHead from '../components/PageHead.jsx';
 import PlacementResult from '../components/PlacementResult.jsx';
+import ShadowReport from '../components/ShadowReport.jsx';
 import Tabs from '../components/Tabs.jsx';
 import TripReport from '../components/TripReport.jsx';
 import { useAttempt } from '../hooks/useAttempt.js';
@@ -22,11 +23,15 @@ const orDash = (seconds) => (seconds == null ? <span className="no-data">Nothing
 
 export default function AnalyticsPage() {
   const [data, setData] = useState(null);
+  const [shadow, setShadow] = useState(false);
   const { error, attempt } = useAttempt();
 
   useEffect(() => {
     let active = true;
     attempt(async () => {
+      const { active: watching } = await getShadowReport(new Date(Date.now() - 86_400_000).toISOString()).catch(() => ({ active: false }));
+      if (active) setShadow(watching);
+      if (watching) return;
       const [summary, races, model, coverage] = await Promise.all([
         getSummary(), getRaces(RACES_SHOWN), getModel().catch(() => null), getCoverage().catch(() => null), // the rest is useful without them
       ]);
@@ -35,6 +40,15 @@ export default function AnalyticsPage() {
     return () => { active = false; };
   }, [attempt]);
 
+  // Everything else on this page is about simulated trips. Next to real ones it would only confuse.
+  if (shadow) {
+    return (
+      <main className="page">
+        <PageHead title="Shadow pilot">What people decided, next to what GoldenHour would have done. It sent nothing to anyone.</PageHead>
+        <ShadowReport />
+      </main>
+    );
+  }
   if (!data) return <main className="page"><p className="muted" role="status">{error || 'Loading…'}</p></main>;
   const { races, recent, model, coverage } = data;
 

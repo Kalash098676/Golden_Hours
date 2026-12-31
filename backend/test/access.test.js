@@ -108,9 +108,10 @@ const ROUTES = [
   ['GET', `/emergencies/${ID}/hospitals`, STAFF], ['GET', `/emergencies/${ID}/patient`, STAFF], ['DELETE', `/emergencies/${ID}/patient`, ['admin']], ['POST', `/emergencies/${ID}/hospital`, STAFF],
   ['POST', '/hospital/ambulances', ['hospital']], ['POST', '/hospital/drivers', ['hospital']],
   ['PATCH', `/hospital/drivers/${ID}`, ['hospital']], ['POST', `/hospital/drivers/${ID}/password`, ['hospital']],
+  ['POST', '/emergencies/missed', STAFF], ['POST', `/emergencies/${ID}/reason`, STAFF],
   ['GET', '/audit', ['admin']], ['GET', '/overview', ['admin']],
   ['GET', '/users', ['admin']], ['POST', '/users', ['admin']], ['PATCH', `/users/${ID}`, ['admin']], ['POST', `/users/${ID}/password`, ['admin']], ['DELETE', `/users/${ID}/two-factor`, ['admin']],
-  ['GET', '/analytics/summary', STAFF], ['GET', '/analytics/model', STAFF], ['GET', '/analytics/report', STAFF], ['GET', '/analytics/trips', STAFF],
+  ['GET', '/analytics/summary', STAFF], ['GET', '/analytics/model', STAFF], ['GET', '/analytics/report', STAFF], ['GET', '/analytics/trips', STAFF], ['GET', '/analytics/shadow', STAFF],
 ];
 
 test('every route checks the role, and nothing works without a login', async () => {

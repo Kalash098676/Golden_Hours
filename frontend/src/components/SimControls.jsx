@@ -13,7 +13,7 @@ export default function SimControls({ sim, canAdmin, disabled, onChange }) {
         <p className="muted">
           {sim && `${sim.dayType === 'weekend' ? 'Weekend' : 'Weekday'}, ${sim.realOnly ? 'real time in India' : sim.paused ? 'paused' : `${sim.speed}x speed`}`}
         </p>
-        {sim && <p className="muted">{sim.realOnly ? 'Only real ambulances with a driver on duty get calls. All driving times are estimates from made-up traffic.' : 'Simulation: simulated ambulances get calls too.'}</p>}
+        {sim && <p className="muted">{sim.shadow ? 'All driving times are estimates from made-up traffic.' : sim.realOnly ? 'Only real ambulances with a driver on duty get calls. All driving times are estimates from made-up traffic.' : 'Simulation: simulated ambulances get calls too.'}</p>}
       </div>
       {canAdmin && !sim?.realOnly && (
         <div className="sim-buttons">

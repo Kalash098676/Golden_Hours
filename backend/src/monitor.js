@@ -24,7 +24,7 @@ export function findProblems({ world, realOnly, databaseOk, savingLate, errors }
   if (errors >= MANY_ERRORS) problems.set('errors', 'Many requests fail because of an error in the server. See its log.');
   if (realOnly) { // simulated patients wait without anybody being in danger
     const waiting = world.emergencies.filter(({ status, times }) => status === 'WAITING' && world.simTime - times.created > WAITING_TOO_LONG);
-    if (waiting.length > 0) problems.set('waiting', 'A call has been waiting for an ambulance for more than 5 minutes.');
+    if (waiting.length > 0) problems.set('waiting', world.shadow ? 'The real ambulance of a call has not been recorded for more than 5 minutes.' : 'A call has been waiting for an ambulance for more than 5 minutes.');
     if ([...world.emergencies, ...world.ambulances].some(isStuck)) problems.set('stuck', 'The system cannot go on with a call by itself. A dispatcher has to decide.');
     const onTrip = world.ambulances.filter(({ emergencyId }) => emergencyId);
     if (onTrip.some(isLost)) problems.set('lost', 'An ambulance on a trip sends no location.');
@@ -35,7 +35,7 @@ export function findProblems({ world, realOnly, databaseOk, savingLate, errors }
       problems.set('refused', 'A hospital refused a patient who is on the way to it. A dispatcher has to decide.');
     }
     if (world.emergencies.some(({ status, hospitalId }) => status === 'ON_SCENE' && !hospitalId)) {
-      problems.set('hospital', 'An ambulance with a patient has no suitable hospital.');
+      problems.set('hospital', world.shadow ? 'The hospital of a patient has not been recorded.' : 'An ambulance with a patient has no suitable hospital.');
     }
   }
   return problems;

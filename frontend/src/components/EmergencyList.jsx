@@ -4,6 +4,7 @@ import EmptyState from './EmptyState.jsx';
 import HiddenPlace from './HiddenPlace.jsx';
 import HospitalChoice from './HospitalChoice.jsx';
 import PatientPlace from './PatientPlace.jsx';
+import ShadowCall from './ShadowCall.jsx';
 import TripSteps from './TripSteps.jsx';
 import { CLOSE_OUTCOMES, CLOSE_REASONS, describeAssessment, describeWalk, formatDuration, formatEstimate, PLACE_LABELS, SEVERITIES, STATUSES, TYPES } from '../labels.js';
 
@@ -22,7 +23,7 @@ function Trip({ ambulance, realOnly }) {
 }
 
 /** @param {object} calls  what a dispatcher can do with a call, see CallActions.jsx */
-export default function EmergencyList({ calls, emergencies, finished, interrupted = [], realOnly = false, ambulances, onShow, onAdd, onAddRandom, disabled, onRoutes }) {
+export default function EmergencyList({ calls, emergencies, finished, interrupted = [], realOnly = false, shadow = false, ambulances, onShow, onAdd, onAddRandom, disabled, onRoutes }) {
   const ambulanceOf = (id) => ambulances.find((ambulance) => ambulance.id === id);
   const urgentFirst = [...emergencies].sort((a, b) => a.severity - b.severity);
 
@@ -31,13 +32,13 @@ export default function EmergencyList({ calls, emergencies, finished, interrupte
       <h2>Emergencies</h2>
       {emergencies.length === 0 && <EmptyState icon="check" title="No open emergencies">{realOnly ? 'Click the map to add one.' : 'Click the map to add one, or start with a random one.'}</EmptyState>}
       <ul className="cards">
-        {urgentFirst.map(({ id, type, severity, status, ambulanceId, hospitalName, reroutes, severityLog, position, pin, pinMeters, place, problems, hospitalId, hospitalAnswer, bedUnconfirmed, refusals, noOwnAmbulance, hasPatientPlace }) => (
+        {urgentFirst.map(({ id, type, severity, status, ambulanceId, hospitalName, reroutes, severityLog, position, pin, pinMeters, place, problems, hospitalId, hospitalAnswer, bedUnconfirmed, refusals, noOwnAmbulance, hasPatientPlace, decision, suggestion }) => (
           <li key={id} className={`call severity-${severity}`}>
             <span className="card-title">
               <strong>{TYPES[type]}</strong>
               <span className={`severity severity-${severity}`}>{SEVERITIES[severity]}</span>
             </span>
-            {ambulanceId ? <TripSteps status={status} /> : <span className="badge badge-amber">{STATUSES[status]}</span>}
+            {ambulanceId ? <TripSteps status={status} /> : <span className="badge badge-amber">{shadow ? 'Ambulance not recorded yet' : STATUSES[status]}</span>}
             {ambulanceId && <Trip ambulance={ambulanceOf(ambulanceId)} realOnly={realOnly} />}
             <PatientPlace emergency={{ place, pinMeters }} labels={PLACE_LABELS} describeWalk={describeWalk} />
             {hasPatientPlace && <HiddenPlace id={id} onLook={calls.getPatientPlace} onShow={onShow} disabled={disabled} />}
@@ -50,12 +51,13 @@ export default function EmergencyList({ calls, emergencies, finished, interrupte
                 {formatDuration(reroutes.at(-1).savedSeconds)}
               </span>
             )}
-            {ambulanceId && <HospitalChoice calls={calls} emergency={{ id, hospitalId, hospitalName, hospitalAnswer, bedUnconfirmed, refusals }} disabled={disabled} realOnly={realOnly} />}
+            {shadow && <ShadowCall calls={calls} emergency={{ id, ambulanceId, hospitalId, hospitalName, status, decision, suggestion }} disabled={disabled} />}
+            {!shadow && ambulanceId && <HospitalChoice calls={calls} emergency={{ id, hospitalId, hospitalName, hospitalAnswer, bedUnconfirmed, refusals }} disabled={disabled} realOnly={realOnly} />}
             <span className="call-place">
               <button type="button" className="link" onClick={() => onShow(pin ?? position)}>Show on map</button>
             </span>
             {calls.close && <CloseTrip onClose={(outcome, reason) => calls.close(id, outcome, reason)} status={status} lost={ambulanceOf(ambulanceId)?.location === 'LOST'} hospital={hospitalName} disabled={disabled} realOnly={realOnly} />}
-            {status !== 'ON_SCENE' && <CallActions key={status} calls={calls} emergency={{ id, ambulanceId, status }} disabled={disabled} onRoutes={onRoutes} realOnly={realOnly} />}
+            {status !== 'ON_SCENE' && !(shadow && status === 'TO_HOSPITAL') && <CallActions shadow={shadow} key={status} calls={calls} emergency={{ id, ambulanceId, status }} disabled={disabled} onRoutes={onRoutes} realOnly={realOnly} />}
           </li>
         ))}
       </ul>

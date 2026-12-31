@@ -35,7 +35,9 @@ export function hospitalOverview(graph, world, hospitalId) {
       id: ambulance.id, code: ambulance.code, status: ambulance.status, duty: ambulance.duty,
       location: isLost(ambulance) ? 'LOST' : ambulance.mode, free: canDispatch(ambulance),
     })),
-    incoming: patients.map((emergency) => {
+    ...(world.shadow && { shadow: true }),
+    // In shadow mode the hospital hears of patients in its usual way, and must not rely on us.
+    incoming: (world.shadow ? [] : patients).map((emergency) => {
       const ambulance = world.ambulances.find(({ id }) => id === emergency.ambulanceId);
       const seconds = arrivalSeconds(graph, world, emergency, ambulance, fromPatient, cost);
       return {

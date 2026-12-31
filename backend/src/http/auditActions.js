@@ -25,6 +25,8 @@ export const ACTIONS = [
   ['DELETE', '/traffic/congestion/:id', 'congestion.remove'],
   ['POST', '/emergencies', 'emergency.create'],
   ['POST', '/emergencies/:id/assign', 'emergency.assign'],
+  ['POST', '/emergencies/missed', 'emergency.missed'],
+  ['POST', '/emergencies/:id/reason', 'emergency.reason'],
   ['POST', '/emergencies/:id/hospital', 'emergency.hospital'],
   ['POST', '/emergencies/:id/route', 'emergency.route'],
   ['POST', '/emergencies/:id/cancel', 'emergency.cancel'],

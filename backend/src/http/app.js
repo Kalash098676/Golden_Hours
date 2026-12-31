@@ -7,6 +7,7 @@ import { errorHandler, notFound } from './errors.js';
 import { limitRequests } from './rateLimit.js';
 import { trackerRoutes } from './routes/tracker.js';
 import { createTrackers } from '../sim/trackers.js';
+import { refuseInstructions } from './shadow.js';
 import { roadShapes } from './roadShapes.js';
 import { analyticsRoutes } from './routes/analytics.js';
 import { clientErrorRoutes } from './routes/clientErrors.js';
@@ -66,6 +67,7 @@ export function createApp(allDeps) {
 
   // Every route below needs a valid token. Each one then checks the role.
   app.use('/api', authenticate(deps.sessions));
+  if (deps.shadow) app.use('/api', refuseInstructions);
   app.use('/api', limitToHospital);
   app.use('/api', recordChanges(deps.audit));
   app.use('/api/audit', auditRoutes(deps));

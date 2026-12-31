@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { SEVERITIES, SPECIALTY_FOR_TYPE } from '../../core/dispatch.js';
 import { AREAS, tripReport, tripRows } from '../../core/tripReport.js';
+import { shadowReport } from '../../core/shadowReport.js';
 import { allow } from '../auth.js';
 import { HttpError } from '../errors.js';
 import { invalidInput, requireObject } from '../validate.js';
@@ -35,7 +36,7 @@ export function parseFilters(query, now = new Date()) {
   };
 }
 
-export function analyticsRoutes({ analytics, graph, runner }) {
+export function analyticsRoutes({ analytics, graph, runner, missedCalls, shadow = false }) {
   const router = Router();
   router.use(allow('admin', 'dispatcher'));
 
@@ -58,6 +59,17 @@ export function analyticsRoutes({ analytics, graph, runner }) {
       ...tripReport(graph, { trips, before: complete ? before : null, fleet: fleet(), filter, from, to, offsetMinutes }),
       limited: trips.length === MOST_TRIPS ? MOST_TRIPS : null,
     });
+  });
+
+  // What the shadow pilot has shown. `active` tells the page whether this server watches real ambulances.
+  router.get('/shadow', async (req, res) => {
+    if (!shadow) {
+      res.json({ active: false });
+      return;
+    }
+    const { from, to } = parseFilters(req.query);
+    const [calls, missed] = await Promise.all([analytics.listShadowCalls({ from, to, limit: MOST_TRIPS }), missedCalls.list({ from, to })]);
+    res.json({ active: true, from, to, ...shadowReport({ calls, missed }), limited: calls.length === MOST_TRIPS ? MOST_TRIPS : null });
   });
 
   router.get('/trips', async (req, res) => {

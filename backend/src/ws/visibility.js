@@ -4,17 +4,20 @@
 // get nothing here: their page asks for http/hospitalView.js instead.
 
 import { hidePatient } from '../core/patientData.js';
+import { hideSuggestion } from '../core/shadow.js';
 import { isCallOf } from '../core/ownership.js';
 import { hideBeds, scopeOf } from '../http/scope.js';
+
+const forStaff = (emergency) => hideSuggestion(hidePatient(emergency));
 
 /** Staff ask for the exact place of a real patient when they need it, so that every look is written down. */
 function withoutPlaces(message) {
   if (message?.type === 'emergency.updated') {
-    const payload = hidePatient(message.payload);
+    const payload = forStaff(message.payload);
     return payload === message.payload ? message : { ...message, payload };
   }
   if (message?.type !== 'snapshot') return message;
-  return { ...message, payload: { ...message.payload, emergencies: message.payload.emergencies.map(hidePatient) } };
+  return { ...message, payload: { ...message.payload, emergencies: message.payload.emergencies.map(forStaff) } };
 }
 
 export function visibleTo(user, message, ownerOf = () => null) {
@@ -79,7 +82,7 @@ function visibleToHospital(hospitalId, message, ownerOf) {
 }
 
 /** Which other ambulances had the job, what a dispatcher decided, who took the call, what hospitals answered and what failed is not for drivers. */
-const ownJob = ({ reassigned, cancelled, closed, problems, requestKey, createdBy, forHospital, noOwnAmbulance, hospitalAnswer, refusals, hospitalChanges, ...job }) => job;
+const ownJob = ({ reassigned, cancelled, closed, problems, requestKey, createdBy, forHospital, noOwnAmbulance, hospitalAnswer, refusals, hospitalChanges, suggestion, decision, silences, ...job }) => job;
 
 function ownState(user, { tick, simTime, paused, realOnly, ambulances }) {
   return {

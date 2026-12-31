@@ -17,6 +17,7 @@ import { createEmergencyRepository } from './db/repositories/emergencies.js';
 import { createAmbulanceRepository, createHospitalRepository } from './db/repositories/named.js';
 import { createAnalyticsRepository, createRaceRepository } from './db/repositories/races.js';
 import { createLiveStateRepository } from './db/repositories/liveState.js';
+import { createMissedCallRepository } from './db/repositories/missedCalls.js';
 import { createRegistrationRepository } from './db/repositories/registrations.js';
 import { createDecisionRepository, createSignalRepository } from './db/repositories/signals.js';
 import { createCongestionRepository, createPredictionRepository } from './db/repositories/traffic.js';
@@ -70,7 +71,7 @@ async function main() {
 
   const { realOnly } = config;
   let world = createWorld(graph, { ambulances: startingFleet(fleet, realOnly), hospitals: hospitalList, signals: signalList });
-  if (realOnly) ({ world } = atRealTime({ ...world, ...(config.ownOnly && { ownOnly: true }) }, Date.now() / 1000));
+  if (realOnly) ({ world } = atRealTime({ ...world, ...(config.ownOnly && { ownOnly: true }), ...(config.shadow && { shadow: true }) }, Date.now() / 1000));
   // Calls go on after a restart, unless the server now runs another kind of fleet.
   const liveState = createLiveStateRepository(db, randomUUID());
   const saved = await liveState.claim();
@@ -209,6 +210,8 @@ async function main() {
     isSavingLate: () => recorder.isLate(10_000),
     onServerError: serverErrors.add,
     realOnly,
+    shadow: config.shadow,
+    missedCalls: createMissedCallRepository(db),
     serviceArea: config.serviceArea ?? undefined, // the box around the map
     graph,
     demand,
@@ -306,6 +309,7 @@ async function main() {
     listening = true;
     hub = createHub({
       server,
+      shadow: config.shadow,
       allowedOrigins: config.allowedOrigins,
       verifyToken: sessions.verify,
       behindProxy: config.behindProxy,
@@ -315,6 +319,7 @@ async function main() {
     });
     runner.start();
     console.log(`GoldenHour server: http://${config.host}:${config.port}`);
+    if (realOnly) console.log(config.shadow ? 'Shadow mode: it only watches real ambulances.' : 'SHADOW_MODE is off: this server sends real ambulances. It was never proven safe for that.');
   });
 }
 
