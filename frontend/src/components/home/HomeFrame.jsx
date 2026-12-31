@@ -48,9 +48,6 @@ export default function HomeFrame({ user, area, section, children }) {
           <a className="cta" href="#/demo">Live simulation</a>
         </nav>
         <ThemeButton />
-        <div className="scroll-road" aria-hidden="true"><i /><span>
-          <svg viewBox="0 0 30 18"><path fill="#fff" d="M1 3a2 2 0 0 1 2-2h16v3h4.500L29 9v6H1z" /><path fill="#2f6fe0" d="M21 5.500h2L26.200 9H21z" /><path fill="#e5484d" d="M9 3.500h3V6h2.500v3H12v2.500H9V9H6.500V6H9zM15 0h3v1.500h-3z" /><g fill="#050b1a" stroke="#fff"><circle cx="8" cy="15" r="2.500" /><circle cx="23" cy="15" r="2.500" /></g></svg>
-        </span></div>
       </header>
 
       <main>{children}</main>
