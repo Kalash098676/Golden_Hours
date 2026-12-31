@@ -3,8 +3,10 @@
 **Goal:** a supervised shadow pilot with one private hospital in Bengaluru. GoldenHour watches real ambulances and suggests.
 People dispatch by their existing process and never depend on it.
 
-**Status, 31 December 2026: Phase 0 (plan). Not ready for real ambulances.** No fix below has been started, and there is no
-partner, no approval and no real data. Checked against commit `c749ea3`.
+**Status, 31 December 2026: stage A is coded and tested on one computer. Not ready for real ambulances.** Stages B to G have not
+started, and there is no partner, no approval and no real data. Stage A was never tried with a real phone, vehicle or crew.
+
+Sections 1 and 2 describe the state **before** stage A (commit `c749ea3`), so that every fix can be compared with its problem.
 
 How each finding was checked:
 
@@ -46,7 +48,7 @@ collected. Both have worked since `039d94e`.
 ## 2. Hazards
 
 "Harm" assumes real use without a second process. In a shadow pilot the existing process still protects the patient. The harm there is
-a wrong record or a misleading suggestion. Names of tests are planned, none exists yet.
+a wrong record or a misleading suggestion. The names of tests are plans. Those that exist now are listed in section 3.
 
 | ID | Failure | Harm | Protection today | Fix | Test |
 |---|---|---|---|---|---|
@@ -71,7 +73,7 @@ a wrong record or a misleading suggestion. Names of tests are planned, none exis
 | H19 | Real calls and demo data mix | Wrong reports, leaked data | Reports skip trips finished by the simulator | Separate server, database and address for the pilot | A pilot server refuses to start with simulated ambulances |
 | H20 | A wrong claim about time saved | Bad decision by the partner | `docs.test.js` checks numbers in the pitch | Sample sizes in every report, no savings claims | `shadowReport`: no result without a sample size |
 
-Every hazard stays **open** until its test passes. Open hazards get a named owner before the pilot. Until you name others, that is you.
+H1 to H3, H5, H6, H8 and H9 now have passing tests, see [the result of stage A](#result-of-stage-a). Every other hazard stays **open**. Open hazards get a named owner before the pilot. Until you name others, that is you.
 
 ## 3. Plan
 
@@ -109,6 +111,38 @@ If you prefer your own order, I follow it. The work is the same, but the shadow 
 9. Closing any trip by hand, with a reason (13). Time of the call instead of the first save (11).
 10. README corrected.
 
+### Result of stage A
+
+| Hazard | Test in `backend/test` | What is still open |
+|---|---|---|
+| H1 time | `realTime` | A server clock that is set *forward* is not noticed |
+| H2 place | `patientPlace` | Places more than 300 m from a road on our map are refused |
+| H3 double calls | `duplicateCall` | The warning covers 150 m and 30 minutes. Both numbers are guesses, to be checked with real calls |
+| H5 GPS | `gpsQuality` | The limits (100 m, 50 m, 15 s, three readings) were never tried with real phones |
+| H6 outside the map | `outsideArea` | Outside the road map there is no route and no time |
+| H8 simulated values | `realLabels`, also in `frontend/test` | Traffic is still made up, so estimates can be far off. Beds follow in stage B |
+| H9 bad record | `badRecord` | After four crashes the server still starts without the live state |
+
+Also done: finding 11 and 13 (`closeAnyTrip`), 14 (`shareLocation` in `frontend/test`) and 15 (`badRecord`). `unchanged` recomputes four published races
+and a fixed city, so a changed simulation is noticed.
+
+One trip with `FLEET_MODE=real` was also played in a browser, with a made-up patient, a fake phone GPS and storage in memory. That was a check by hand:
+the browser tests in `e2e` cover only the simulation.
+
+**A larger map.** Measured with made-up copies of our map, on one computer:
+
+| Crossings | New call | Phone that left its route |
+|---|---|---|
+| 1,895 (today) | 4.5 ms | 1.5 ms |
+| 17,055 (9 copies) | 62 ms | 26 ms |
+| 68,220 (36 copies) | 357 ms | 107 ms |
+
+The loop has 100 ms for each step, so a map of the whole city needs a faster route search first. A district of about nine times
+today's map should work, but was only measured, not used.
+
+**New since stage A:** addresses and notes of patients are now saved, without a time limit (problem 16). So **no real patient data before
+stage C**, not even for a trial.
+
 ### Decisions I will bring to you
 
 - **Saving before confirming.** Today an ambulance goes even if the database is down, on purpose. Your Phase 4 wants the opposite. For
@@ -139,7 +173,7 @@ I can build the interface and a clearly labelled fake for these, not the real th
 - Passing tests show that known failures are handled. They do not show that the system is safe for patients.
 - The ambulance suggestions and ETAs have never been compared with real trips. The shadow pilot exists to find that out.
 
-## 6. Questions before stage A
+## 6. Open questions
 
 1. Which hospital, how many ambulances, and what area?
 2. Who takes calls today, and with what tool?
@@ -147,4 +181,4 @@ I can build the interface and a clearly labelled fake for these, not the real th
 4. May one hospital's ambulance serve another hospital's patients?
 5. Monthly budget, and who is on call at night?
 
-"Not decided yet" is a fine answer. Stage A needs none of them, except the area for step 5.
+"Not decided yet" is a fine answer. Stage A used today's map as the area. Stage B needs an answer to 4.

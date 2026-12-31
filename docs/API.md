@@ -7,7 +7,7 @@ The server speaks JSON over HTTP under `/api`, and sends live news over a WebSoc
 
 - **Login:** send `Authorization: Bearer <token>`. The token comes from `POST /api/auth/login` and is valid for 8 hours
   (7 days for a driver who chose to stay logged in).
-- **Places** are `[latitude, longitude]` and must be within 300 m of a road on the map.
+- **Places** are `[latitude, longitude]` and must be within 300 m of a road on the map. Only an ambulance on a trip may be anywhere.
 - **Severity** is `1` critical, `2` serious or `3` normal. **Type** is `cardiac`, `accident`, `stroke`, `maternity` or `other`.
 - **Unknown fields are refused**, so a typing mistake never goes unnoticed.
 - **Changes** by admins, dispatchers and hospitals are written to the activity log.
@@ -15,7 +15,7 @@ The server speaks JSON over HTTP under `/api`, and sends live news over a WebSoc
 A failed request answers with a code for programs and a message for people:
 
 ```json
-{ "error": { "code": "OUTSIDE_AREA", "message": "That point is too far from the roads in this simulation" } }
+{ "error": { "code": "OUTSIDE_AREA", "message": "That point is too far from the roads on our map" } }
 ```
 
 | Status | Meaning |
@@ -56,7 +56,7 @@ A failed request answers with a code for programs and a message for people:
 
 | Request | Role | What it does |
 |---|---|---|
-| `POST /api/emergencies` | Staff | `position`, `type`, `severity`. The nearest suitable ambulance is sent by itself. `saved` in the answer is false if the database did not store the call within 3 seconds |
+| `POST /api/emergencies` | Staff | `position`, `type`, `severity`. The nearest suitable ambulance is sent by itself. `saved` in the answer is false if the database did not store the call within 3 seconds. Optional: `address`, `landmark`, `floor`, `access`, `requestKey`, `evenIfNearby`, see below |
 | `GET /api/emergencies` | Staff | Saved emergencies, newest first. `limit` (1 to 100), `status` |
 | `GET /api/emergencies/:id` | Staff | One saved emergency |
 | `GET /api/emergencies/:id/options` | Staff | The free ambulances and how long each would need |
@@ -64,7 +64,14 @@ A failed request answers with a code for programs and a message for people:
 | `GET /api/emergencies/:id/routes` | Staff | The route now and up to two others |
 | `POST /api/emergencies/:id/route` | Staff | `via`: the road that belongs to the chosen route |
 | `POST /api/emergencies/:id/cancel` | Staff | `reason`: `duplicate`, `false_alarm` or `not_needed`. Only until someone has reached the patient |
-| `POST /api/emergencies/:id/close` | Staff | `outcome`: `arrived`, `other_vehicle` or `not_needed`. Only after someone has reached the patient, when the phone is silent or no hospital was found. The call ends as `INTERRUPTED` |
+| `POST /api/emergencies/:id/close` | Staff | `outcome`: `arrived`, `other_vehicle` or `not_needed`. Only after someone has reached the patient, when the phone is silent or no hospital was found. With real ambulances also any other trip, with a `reason`: `phone_left`, `steps_not_pressed`, `plan_changed` or `mistake`. The call ends as `INTERRUPTED` |
+
+**A call that is sent twice.** The page makes a `requestKey` (16 to 100 letters, digits, `-` or `_`) for each new call and sends the same one with
+every retry. The first request answers 201, every later one 200 with the same call, also after a restart. The same key for another call answers 409
+`KEY_USED`. If an open call from the last half hour is within 150 m, the answer is 409 `NEARBY_CALL` with a list `nearby`, and nothing is created.
+`evenIfNearby: true` creates it anyway. With `FLEET_MODE=real` the key is required. Without a key there is no check.
+
+**The place.** `pin` in the answer is the exact place that was sent, `position` is the crossing that the route leads to, and `pinMeters` is the distance between them.
 
 ## Drivers
 
@@ -72,14 +79,17 @@ Each request is about the driver's own ambulance, which the server takes from th
 
 | Request | Role | What it does |
 |---|---|---|
-| `GET /api/driver/ambulance` | Driver | The code of the ambulance and its hospital |
+| `GET /api/driver/ambulance` | Driver | The code of the ambulance, its hospital and the `serviceArea` (`south, west, north, east`) |
 | `POST /api/driver/confirm` | Driver | "This is my ambulance" |
-| `POST /api/driver/location` | Driver | `mode` `GPS` with `position`, sent again and again, or `DEMO` with or without one |
+| `POST /api/driver/location` | Driver | `mode` `GPS` with `position`, sent again and again, or `DEMO` with or without one. GPS also has `accuracy` (metres), `capturedAt` and `sentAt` (ms by the clock of the phone) and `sequence`, all four required with `FLEET_MODE=real`. 204, or 200 with `ignored` and `message` if the reading was too old, inaccurate, out of order or an impossible jump |
 | `POST /api/driver/location/stop` | Driver | The phone stops sharing its place |
 | `POST /api/driver/duty` | Driver | `onDuty` true or false |
 | `POST /api/driver/step` | Driver | `status`: the step that is finished now, such as `TO_PATIENT` |
 | `POST /api/driver/condition` | Driver | `emergencyId`, `severity`, and a `reason` when raising it to critical |
 | `POST /api/driver/found-patient` | Driver | `type`, `severity`, `reason`. Starts a trip for a patient found on the way |
+
+GPS finishes a step only after three good readings in a row (within 40 m to arrive, more than 60 m away to leave).
+A free ambulance outside the service area is refused. On a trip it is followed everywhere.
 
 ## Hospitals
 
@@ -178,5 +188,9 @@ connection with code 4401. The token is never part of the address, because addre
 | `phones.updated` | Guest phones |
 | `race.state`, `race.finished` | After `{ "type": "race.subscribe", "payload": { "raceId": "..." } }` |
 | `error` | The last message was not understood or not allowed |
+
+With `FLEET_MODE=real`, times in calls are seconds since 1970 (UTC), `signals` is empty, everything about signals is `null`, and `etaSeconds` is an
+estimate from made-up traffic. An ambulance has `offMap: true` outside the road map, and `noRoute: true` while no route can be found.
+`problems` in a call names steps that the server cannot do by itself, so a person has to act.
 
 Drivers receive only their own ambulance, route and job. Hospitals receive nothing here and use `GET /api/hospital` instead.

@@ -283,7 +283,8 @@ waiting spots and green lights, with the same patients, on one city's roads.
 
 ## Path to a real pilot
 
-None of this exists yet. Steps 4 and 5 must work before the first real signal changes.
+None of this exists yet. [docs/PILOT_READINESS.md](docs/PILOT_READINESS.md) lists what is missing before a hospital could even watch along, and
+what is done. Steps 4 and 5 must work before the first real signal changes.
 
 1. **Watch first:** read a live GPS feed and only make suggestions. Compare them with what really happened.
 2. **Use real data:** past call times and places, vehicle counts, real signal timings, and spots where ambulances may legally park.
@@ -514,7 +515,8 @@ npm run dev
 | `HOST`, `PORT` | No, `127.0.0.1` and `4000` | Where the server listens. On Render it accepts visitors from outside by itself |
 | `ALLOWED_ORIGINS` | When online | Websites that may use the server, separated by commas |
 | `SIM_SPEED` | No, `1` | Speed at the start: 1, 5 or 10 |
-| `FLEET_MODE` | No, `simulation` | `real`: only drivers on duty who share the location of their phone get calls, and nobody can pause or speed up time |
+| `FLEET_MODE` | No, `simulation` | `real`: only drivers on duty who share the location of their phone get calls. Real time, no signals, every arrival time is an estimate, and nobody can pause or speed up time |
+| `SERVICE_AREA` | No, the whole road map | `south,west,north,east`: where drivers can share their place while they are free. On a trip they are followed everywhere |
 | `ALERT_WEBHOOK_URL` | No | Where the server sends problems: a webhook of Slack, Discord or Google Chat, or an ntfy topic. Keep it secret. `npm run test:alert` tries it |
 | `SEED_ADMIN_PASSWORD`, `SEED_DISPATCHER_PASSWORD`, `SEED_DRIVER_PASSWORD` | For `npm run seed` | First passwords. `npm run setup:env` makes them |
 
@@ -679,9 +681,17 @@ The page policy is made in `frontend/vite.config.js` and the headers in `fronten
 - Only one server can run. Its live state is saved every 2 seconds and at every step of a call, and a restart continues the open calls.
   The place of a real phone is not saved, so the driver has to share it again. When a new version starts while the old one still runs, a call
   that the old one accepts in that time is not continued. It is listed under "Ended without confirmation".
-- `FLEET_MODE=real` keeps simulated ambulances away from calls, but signals, traffic and hospital beds stay simulated. Changing this setting
-  ends the open calls, which are then listed under "Ended without confirmation".
-- Errors are written only to the log of the server. No service sends a warning, and errors in a visitor's browser are not collected.
+- `FLEET_MODE=real` is not ready for real ambulances, see [docs/PILOT_READINESS.md](docs/PILOT_READINESS.md). It uses real time, checks every GPS
+  reading, shows no signals and calls every time an estimate. But traffic and hospital beds are still made up, so an estimate can be far off
+  and a free bed may not exist. A driver who does not react is not replaced by another one. Changing this setting ends the open calls, which are
+  then listed under "Ended without confirmation".
+- With `FLEET_MODE=real`, the exact place, address and notes of a call are saved **without a time limit**, and every dispatcher sees them. Use only
+  made-up patients until that is solved.
+- A call can be at most 300 m away from a road on the map. The map covers only a small part of Bengaluru.
+- Two calls close together give a warning only for calls of the last half hour within 150 m, and only for pages that send a request key.
+- The time of the server is trusted. If its clock is set forward, waiting times look longer than they were.
+- Alerts reach a chat only if `ALERT_WEBHOOK_URL` is set, and nobody is on call. Errors in a visitor's browser are only written to the log of
+  the server, see [Monitoring and alerts](#monitoring-and-alerts).
 - Each junction has two phases, without separate turn signals. Turn restrictions are ignored.
 - Queues of other vehicles exist only in the cost experiment, not on the live map or in races.
 - Ambulances drive exactly at the predicted speed, so predictions are never wrong here.
