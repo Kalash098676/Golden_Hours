@@ -4,7 +4,7 @@ import { ACTIONS } from '../../backend/src/http/auditActions.js';
 import { auditDetails, auditText } from '../src/auditText.js';
 
 test('every action of the backend has words', () => {
-  for (const action of ['login', 'login.failed', 'login.wrongCode', 'logout', 'twoFactor.on', ...ACTIONS.map(([, , name]) => name).filter(Boolean)]) {
+  for (const action of ['login', 'login.failed', 'login.wrongCode', 'logout', 'twoFactor.on', 'patient.view', ...ACTIONS.map(([, , name]) => name).filter(Boolean)]) {
     assert.notEqual(auditText({ action, target: 'X' }), action);
   }
   assert.equal(auditText({ action: 'ambulance.add', target: 'AMB-7' }), 'Added ambulance AMB-7');

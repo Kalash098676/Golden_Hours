@@ -64,6 +64,8 @@ A failed request answers with a code for programs and a message for people:
 | `GET /api/emergencies/:id` | Staff | One saved emergency |
 | `GET /api/emergencies/:id/options` | Staff | The free ambulances and how long each would need |
 | `POST /api/emergencies/:id/assign` | Staff | `from`: the ambulance that the page showed, or `null`. `to`: the new one. Refused if someone else changed it in the meantime |
+| `GET /api/emergencies/:id/patient` | Staff | The exact place, address and notes. For real patients, every other answer has only `hasPatientPlace`. Each look is written to the activity log |
+| `DELETE /api/emergencies/:id/patient` | Admin | Deletes the exact place from a closed call of a real patient. This happens by itself after `PATIENT_DATA_DAYS` |
 | `GET /api/emergencies/:id/hospitals` | Staff | Every hospital with its drive, beds and refusals |
 | `POST /api/emergencies/:id/hospital` | Staff | `from`: the hospital that the page showed, or `null`. `to`: the new one. Possible until the patient has arrived |
 | `GET /api/emergencies/:id/routes` | Staff | The route now and up to two others |

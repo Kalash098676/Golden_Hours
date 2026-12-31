@@ -3,12 +3,23 @@
 // stays hidden from drivers until someone adds it here on purpose. Hospitals
 // get nothing here: their page asks for http/hospitalView.js instead.
 
+import { hidePatient } from '../core/patientData.js';
 import { isCallOf } from '../core/ownership.js';
 import { hideBeds, scopeOf } from '../http/scope.js';
 
+/** Staff ask for the exact place of a real patient when they need it, so that every look is written down. */
+function withoutPlaces(message) {
+  if (message?.type === 'emergency.updated') {
+    const payload = hidePatient(message.payload);
+    return payload === message.payload ? message : { ...message, payload };
+  }
+  if (message?.type !== 'snapshot') return message;
+  return { ...message, payload: { ...message.payload, emergencies: message.payload.emergencies.map(hidePatient) } };
+}
+
 export function visibleTo(user, message, ownerOf = () => null) {
-  if (scopeOf(user)) return visibleToHospital(scopeOf(user), message, ownerOf);
-  if (user.role === 'admin' || user.role === 'dispatcher') return message;
+  if (scopeOf(user)) return withoutPlaces(visibleToHospital(scopeOf(user), message, ownerOf));
+  if (user.role === 'admin' || user.role === 'dispatcher') return withoutPlaces(message);
   if (user.role !== 'driver' || !user.ambulanceId) return null;
 
   const { type, payload } = message;

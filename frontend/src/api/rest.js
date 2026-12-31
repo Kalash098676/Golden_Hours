@@ -46,6 +46,9 @@ export const createEmergency = (emergency) => request('POST', '/emergencies', em
 /** The ambulances that could take a call, fastest first. */
 export const getAssignmentOptions = (id) => get(`/emergencies/${id}/options`);
 export const assignAmbulance = (id, change) => request('POST', `/emergencies/${id}/assign`, change);
+/** The exact place of a real patient. The server writes down who asked. */
+export const getPatientPlace = (id) => get(`/emergencies/${id}/patient`);
+export const erasePatientPlace = (id) => request('DELETE', `/emergencies/${id}/patient`);
 /** Every hospital for a call, the current one first. */
 export const getHospitalOptions = (id) => get(`/emergencies/${id}/hospitals`);
 export const changeHospital = (id, change) => request('POST', `/emergencies/${id}/hospital`, change);

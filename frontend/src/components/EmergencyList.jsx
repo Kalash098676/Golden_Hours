@@ -1,6 +1,7 @@
 import CallActions from './CallActions.jsx';
 import CloseTrip from './CloseTrip.jsx';
 import EmptyState from './EmptyState.jsx';
+import HiddenPlace from './HiddenPlace.jsx';
 import HospitalChoice from './HospitalChoice.jsx';
 import PatientPlace from './PatientPlace.jsx';
 import TripSteps from './TripSteps.jsx';
@@ -30,7 +31,7 @@ export default function EmergencyList({ calls, emergencies, finished, interrupte
       <h2>Emergencies</h2>
       {emergencies.length === 0 && <EmptyState icon="check" title="No open emergencies">{realOnly ? 'Click the map to add one.' : 'Click the map to add one, or start with a random one.'}</EmptyState>}
       <ul className="cards">
-        {urgentFirst.map(({ id, type, severity, status, ambulanceId, hospitalName, reroutes, severityLog, position, pin, pinMeters, place, problems, hospitalId, hospitalAnswer, bedUnconfirmed, refusals, noOwnAmbulance }) => (
+        {urgentFirst.map(({ id, type, severity, status, ambulanceId, hospitalName, reroutes, severityLog, position, pin, pinMeters, place, problems, hospitalId, hospitalAnswer, bedUnconfirmed, refusals, noOwnAmbulance, hasPatientPlace }) => (
           <li key={id} className={`call severity-${severity}`}>
             <span className="card-title">
               <strong>{TYPES[type]}</strong>
@@ -39,6 +40,7 @@ export default function EmergencyList({ calls, emergencies, finished, interrupte
             {ambulanceId ? <TripSteps status={status} /> : <span className="badge badge-amber">{STATUSES[status]}</span>}
             {ambulanceId && <Trip ambulance={ambulanceOf(ambulanceId)} realOnly={realOnly} />}
             <PatientPlace emergency={{ place, pinMeters }} labels={PLACE_LABELS} describeWalk={describeWalk} />
+            {hasPatientPlace && <HiddenPlace id={id} onLook={calls.getPatientPlace} onShow={onShow} disabled={disabled} />}
             {problems?.length > 0 && <p className="notice" role="alert">The system cannot go on with this call by itself. Call the crew, and choose the ambulance yourself or close the call.</p>}
             {noOwnAmbulance && <p className="notice" role="alert">No ambulance of the right hospital is free. Choose another one yourself.</p>}
             {severityLog.length > 0 && <span className="muted">{describeAssessment(severityLog.at(-1))}</span>}
@@ -67,11 +69,12 @@ export default function EmergencyList({ calls, emergencies, finished, interrupte
           <h2>Ended without confirmation</h2>
           <p className="notice">The system does not know how these calls ended. Check that each patient was helped.</p>
           <ul className="cards">
-            {interrupted.map(({ id, type, severity, closed, position }) => (
+            {interrupted.map(({ id, type, severity, closed, position, hasPatientPlace }) => (
               <li key={id}>
                 <strong>{TYPES[type]}, {SEVERITIES[severity].toLowerCase()}</strong>
                 <span className="muted">{closed ? `Closed by ${closed.by}: ${CLOSE_OUTCOMES[closed.outcome]}${closed.reason ? `. ${CLOSE_REASONS[closed.reason]}` : ''}` : 'Stopped when the server restarted'}</span>
-                <button type="button" className="link" onClick={() => onShow(position)}>Show on map</button>
+                {position && <button type="button" className="link" onClick={() => onShow(position)}>Show on map</button>}
+                {hasPatientPlace && <HiddenPlace id={id} onLook={calls.getPatientPlace} onErase={calls.erasePatientPlace} onShow={onShow} />}
               </li>
             ))}
           </ul>
@@ -82,7 +85,7 @@ export default function EmergencyList({ calls, emergencies, finished, interrupte
         <>
           <h2>Recently completed</h2>
           <ul className="cards">
-            {finished.map(({ id, type, times, secondsAtRed, finishedBySimulator, realTime, timesEstimated }) => (finishedBySimulator ? (
+            {finished.map(({ id, type, times, secondsAtRed, finishedBySimulator, realTime, timesEstimated, hasPatientPlace }) => (finishedBySimulator ? (
               <li key={id}>
                 <strong>{TYPES[type]}</strong>
                 <span className="muted">Finished by the simulator, because the phone had no location. Not a real arrival.</span>
@@ -94,6 +97,7 @@ export default function EmergencyList({ calls, emergencies, finished, interrupte
                   Reached in {formatDuration(times.atPatient - times.created)}, total{' '}
                   {formatDuration(times.atHospital - times.created)}
                 </span>
+                {hasPatientPlace && <HiddenPlace id={id} onLook={calls.getPatientPlace} onErase={calls.erasePatientPlace} onShow={onShow} />}
                 {timesEstimated && <span className="muted">These times are not exact.</span>}
                 {secondsAtRed !== undefined && !realTime && (
                   <span className="muted">Waited at red for {formatDuration(secondsAtRed)}</span>

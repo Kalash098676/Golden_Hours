@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import {
   addCongestion, assignAmbulance, cancelEmergency, changeHospital, getHospitalOptions, closeTrip, compareRoutes, createEmergency, chooseRoute, getAssignmentOptions, getCoverage, getExpectedCalls, getRouteOptions, getFinishedEmergencies, getHospitals, getInterrupted, getNetwork, getPhones,
-  getSignalDecisions, getTrafficLevels, removeCongestion, repositionAmbulance, updateSimulation,
+  erasePatientPlace, getPatientPlace, getSignalDecisions, getTrafficLevels, removeCongestion, repositionAmbulance, updateSimulation,
 } from '../api/rest.js';
 import { openSocket } from '../api/socket.js';
 import CorridorPanel from '../components/CorridorPanel.jsx';
@@ -30,7 +30,8 @@ import { createCityMap } from '../map/cityMap.js';
 import { CONGESTION_FIELDS, EMERGENCY_FIELDS, PLACE_FIELDS } from '../mapFields.js';
 import { initialState, liveReducer } from '../state/liveState.js';
 
-const CALLS = { getOptions: getAssignmentOptions, assign: assignAmbulance, getRoutes: getRouteOptions, chooseRoute, cancel: cancelEmergency, close: closeTrip, getHospitals: getHospitalOptions, changeHospital };
+const CALLS = { getOptions: getAssignmentOptions, assign: assignAmbulance, getRoutes: getRouteOptions, chooseRoute, cancel: cancelEmergency, close: closeTrip, getHospitals: getHospitalOptions, changeHospital, getPatientPlace };
+const ADMIN_CALLS = { ...CALLS, erasePatientPlace };
 const DAY_MS = 86_400_000;
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
@@ -287,7 +288,7 @@ export default function LivePage({ user, onConnection }) {
               content: (
                 <>
                   <EmergencyList
-                    calls={CALLS}
+                    calls={canAdmin ? ADMIN_CALLS : CALLS}
                     onRoutes={showRoutes}
                     emergencies={live.emergencies}
                     finished={live.finished}

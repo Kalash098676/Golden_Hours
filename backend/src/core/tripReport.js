@@ -98,6 +98,7 @@ function hotspots(graph, trips) {
   // Metres on a flat map are exact enough for a few hundred metres, and quick to compare.
   const places = new Map();
   for (const trip of trips) {
+    if (!trip.nodeId) continue; // its exact place was deleted, see patientData.js
     const [lat, lon] = trip.position;
     const place = places.get(trip.nodeId) ?? {
       nodeId: trip.nodeId, position: trip.position, north: lat * METERS_PER_DEGREE, east: lon * METERS_PER_DEGREE * Math.cos((lat * Math.PI) / 180), trips: [],

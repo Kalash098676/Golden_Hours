@@ -82,3 +82,10 @@ test('the dispatcher sees what the hospital said, and an unconfirmed bed is neve
   assert.doesNotMatch(await choice({}, false), /answered/, 'simulated hospitals do not answer');
   assert.match(await show('PatientAnswer', { accepted: null, onAnswer() {} }), /Accept.*Refuse/);
 });
+
+test('the exact place of a real patient is not on the page until somebody asks for it', async () => {
+  const card = await show('HiddenPlace', { id: 'e', onLook() {}, onShow() {} });
+  assert.match(card, /Show address and exact place.*Your name is written down/);
+  assert.doesNotMatch(card, /Delete/);
+  assert.match(await show('HiddenPlace', { id: 'e', onLook() {}, onErase() {}, onShow() {} }), /Delete exact place/);
+});

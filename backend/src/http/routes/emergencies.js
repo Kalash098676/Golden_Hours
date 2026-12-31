@@ -4,6 +4,7 @@ import { isSameRequest, nearbyCalls } from '../../core/duplicates.js';
 import { canSeeCall, hideBeds, ownerIn, scopeOf } from '../scope.js';
 import { ownAmbulances } from '../hospitalView.js';
 import { changeHospital, hospitalOptions } from '../../core/hospitalChoice.js';
+import { hidePatient, patientPlaceOf } from '../../core/patientData.js';
 import { chooseRoute } from '../../core/routing/alternatives.js';
 import { describe } from '../audit.js';
 import { allow } from '../auth.js';
@@ -25,7 +26,7 @@ function requireKey(key, needed) {
   return key;
 }
 
-export function emergencyRoutes({ graph, runner, emergencies, realOnly = false, waitUntilSaved = async () => true }) {
+export function emergencyRoutes({ graph, runner, emergencies, audit, realOnly = false, waitUntilSaved = async () => true }) {
   const router = Router();
   // Calls of this server that are closed but perhaps not saved yet.
   const byKey = new Map();
@@ -59,7 +60,7 @@ export function emergencyRoutes({ graph, runner, emergencies, realOnly = false, 
         if (!isSameRequest(earlier, { type, severity, position: body.position, by })) {
           throw new HttpError(409, 'KEY_USED', 'This request was already used for another call. Look at the list of calls, then add it again.');
         }
-        res.status(200).json({ ...earlier, saved: await waitUntilSaved(earlier.id) });
+        res.status(200).json({ ...hidePatient(earlier), saved: await waitUntilSaved(earlier.id) });
         return;
       }
       const nearby = body.evenIfNearby ? [] : nearbyCalls(runner.getWorld(), body.position, (call) => canSeeCall(req.user, call, runner.getWorld()));
@@ -73,7 +74,7 @@ export function emergencyRoutes({ graph, runner, emergencies, realOnly = false, 
     }
     describe(res, emergency.id, { type, severity });
     // The ambulance is on its way already, because a slow database must not hold up help. The answer says if the call is safe.
-    res.status(201).json({ ...emergency, saved: await waitUntilSaved(emergency.id) });
+    res.status(201).json({ ...hidePatient(emergency), saved: await waitUntilSaved(emergency.id) });
   });
 
   // For a dispatcher of one hospital, the call of another one does not exist.
@@ -93,13 +94,33 @@ export function emergencyRoutes({ graph, runner, emergencies, realOnly = false, 
     }
     const hospitalId = scopeOf(req.user);
     const scope = hospitalId && { hospitalId, ambulanceIds: ownAmbulances(runner.getWorld(), hospitalId).map(({ id }) => id) };
-    res.json(await emergencies.listRecent({ limit, status, ...(scope && { scope }) }));
+    res.json((await emergencies.listRecent({ limit, status, ...(scope && { scope }) })).map(hidePatient));
   });
 
   router.get('/:id', async (req, res) => {
     const emergency = await emergencies.findById(requireId(req.params.id));
     if (!emergency) throw new HttpError(404, 'NOT_FOUND', 'No emergency has that id');
-    res.json(emergency);
+    res.json(hidePatient(emergency));
+  });
+
+  // The exact place of a patient. Every look is written down with the name of the login.
+  router.get('/:id/patient', async (req, res) => {
+    const id = requireId(req.params.id);
+    const emergency = runner.getWorld().emergencies.find((item) => item.id === id) ?? await emergencies.findById(id);
+    if (!emergency) throw new HttpError(404, 'NOT_FOUND', 'No emergency has that id');
+    audit.record({ by: req.user.username, role: req.user.role, action: 'patient.view', target: id, details: null });
+    res.json(patientPlaceOf(emergency));
+  });
+
+  // Before the time is over, for example because the patient asks for it.
+  router.delete('/:id/patient', allow('admin'), async (req, res) => {
+    const id = requireId(req.params.id);
+    if (runner.getWorld().emergencies.some((item) => item.id === id)) throw new HttpError(409, 'STILL_OPEN', 'The crew still needs the place. Close the call first.');
+    if (!(await waitUntilSaved(id))) throw new HttpError(503, 'NOT_SAVED_YET', 'This call is not saved yet. Try again in a minute.');
+    if (!(await emergencies.erasePatient(id))) throw new HttpError(404, 'NOT_FOUND', 'No closed call of a real patient has that id');
+    for (const [key, call] of byKey) if (call.id === id) byKey.delete(key);
+    describe(res, id);
+    res.status(204).end();
   });
 
   // Which ambulances could go, and how long each would need.

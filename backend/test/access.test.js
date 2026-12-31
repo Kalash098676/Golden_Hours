@@ -53,7 +53,7 @@ before(async () => {
     hospitals: { listActive: empty, create: async () => null, update: async () => ({}) },
     signals: { list: empty, setTimings: async () => null },
     decisions: { listRecent: empty },
-    emergencies: { newId: () => ID, listRecent: empty, findById: async () => null },
+    emergencies: { newId: () => ID, listRecent: empty, findById: async () => null, erasePatient: async () => false },
     races: { listRecent: empty, findById: async () => null },
     analytics: { listTrips: empty, tripSummary: async () => ({}), emergencyCounts: async () => ({}), raceSummary: async () => ({}), latestModel: async () => ({}) },
   });
@@ -104,7 +104,7 @@ const ROUTES = [
   ['GET', '/driver/ambulance', ['driver']], ['POST', '/driver/confirm', ['driver']], ['POST', '/driver/location', ['driver']],
   ['POST', '/driver/location/stop', ['driver']], ['POST', '/driver/duty', ['driver']],
   ['GET', '/hospital', ['hospital']], ['GET', '/hospital/account', ['hospital']], ['POST', '/hospital/plan', ['hospital']], ['POST', '/hospital/beds', ['hospital']], ['POST', `/hospital/patients/${ID}/answer`, ['hospital']],
-  ['GET', `/emergencies/${ID}/hospitals`, STAFF], ['POST', `/emergencies/${ID}/hospital`, STAFF],
+  ['GET', `/emergencies/${ID}/hospitals`, STAFF], ['GET', `/emergencies/${ID}/patient`, STAFF], ['DELETE', `/emergencies/${ID}/patient`, ['admin']], ['POST', `/emergencies/${ID}/hospital`, STAFF],
   ['POST', '/hospital/ambulances', ['hospital']], ['POST', '/hospital/drivers', ['hospital']],
   ['PATCH', `/hospital/drivers/${ID}`, ['hospital']], ['POST', `/hospital/drivers/${ID}/password`, ['hospital']],
   ['GET', '/audit', ['admin']], ['GET', '/overview', ['admin']],

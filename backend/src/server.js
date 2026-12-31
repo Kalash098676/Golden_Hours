@@ -228,6 +228,19 @@ async function main() {
     if (quietRounds % 15 === 0) saveState();
   }, 2000);
 
+  // With real ambulances, the exact places of patients are deleted after some days. The simulation has no real patients.
+  const erasePatients = async () => {
+    const before = new Date(Date.now() - config.patientDataDays * 24 * 3600 * 1000);
+    try {
+      const count = await emergencies.erasePatients({ before });
+      if (count > 0) console.log(`Deleted the exact place of the patient from ${count} old calls.`);
+    } catch (error) {
+      console.error(`Could not delete old patient data: ${error.message}`);
+    }
+  };
+  const eraseTimer = realOnly ? setInterval(erasePatients, 3600 * 1000) : null;
+  if (realOnly) erasePatients();
+
   const monitorTimer = setInterval(() => monitor.check(), 30_000);
   setTimeout(() => { crashes = 0; }, 60_000).unref(); // it runs well
 
@@ -238,6 +251,7 @@ async function main() {
     stopping = true;
     clearInterval(stateTimer);
     clearInterval(monitorTimer);
+    clearInterval(eraseTimer);
     const told = lastWords && sendAlert(lastWords).catch((error) => console.error(`Could not send an alert: ${error.message}`));
     runner.stop();
     if (listening) saveState();

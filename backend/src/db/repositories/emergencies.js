@@ -1,12 +1,20 @@
 // All database access for emergencies.
 
 import { ObjectId } from 'mongodb';
+import { withoutPatient } from '../../core/patientData.js';
 
 const UNFINISHED = ['WAITING', 'TO_PATIENT', 'ON_SCENE', 'TO_HOSPITAL'];
 
 export function createEmergencyRepository(db) {
   const collection = db.collection('emergencies');
   const toPublic = ({ _id, ...rest }) => ({ id: String(_id), ...rest });
+
+  // Only closed calls of real patients. Simulated ones and open ones are never touched.
+  const ERASABLE = { realTime: true, status: { $nin: UNFINISHED } };
+  const erase = (documents) => collection.bulkWrite(documents.map((document) => {
+    const { set, unset } = withoutPatient(document);
+    return { updateOne: { filter: { _id: document._id }, update: { $set: set, $unset: Object.fromEntries(unset.map((field) => [field, ''])) } } };
+  }));
 
   return {
     newId: () => String(new ObjectId()),
@@ -80,6 +88,20 @@ export function createEmergencyRepository(db) {
     async findByRequestKey(requestKey) {
       const document = await collection.findOne({ requestKey });
       return document && toPublic(document);
+    },
+
+    /** Deletes the exact places of patients from calls before this moment. Returns how many. */
+    async erasePatients({ before }) {
+      const documents = await collection.find({ ...ERASABLE, createdAt: { $lt: before }, patientErasedAt: { $exists: false } }).limit(500).toArray();
+      if (documents.length > 0) await erase(documents);
+      return documents.length;
+    },
+
+    /** The same for one call. False if there is no such closed call. */
+    async erasePatient(id) {
+      const document = await collection.findOne({ ...ERASABLE, _id: new ObjectId(id) });
+      if (document) await erase([document]);
+      return document !== null;
     },
 
     /** For a restart: every open call, and those with these ids, whatever became of them. */

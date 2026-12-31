@@ -30,6 +30,9 @@ export function readConfig(env = process.env) {
   if (!['all', 'own'].includes(sharing)) problems.push('AMBULANCE_SHARING must be all or own');
   if (sharing === 'own' && fleetMode !== 'real') problems.push('AMBULANCE_SHARING=own needs FLEET_MODE=real');
 
+  const patientDataDays = Number(env.PATIENT_DATA_DAYS?.trim() || 30);
+  if (!Number.isInteger(patientDataDays) || patientDataDays < 1 || patientDataDays > 3650) problems.push('PATIENT_DATA_DAYS must be a whole number from 1 to 3650');
+
   const alertUrl = env.ALERT_WEBHOOK_URL?.trim() || null;
   // The address is a secret, so the message does not repeat it.
   if (alertUrl && !(URL.canParse(alertUrl) && /^(https:|http:\/\/127\.0\.0\.1[:/])/.test(alertUrl))) problems.push('ALERT_WEBHOOK_URL must be a complete https address');
@@ -62,6 +65,7 @@ export function readConfig(env = process.env) {
     port,
     simSpeed,
     realOnly: fleetMode === 'real',
+    patientDataDays,
     ownOnly: sharing === 'own',
     alertUrl,
     serviceArea,
