@@ -11,6 +11,7 @@ import { severityEntry } from './condition.js';
 import { holdBed, knownFreeBeds, useBed } from './beds.js';
 import { chooseAmbulance, chooseHospital, compareUrgency } from './dispatch.js';
 import { canDispatch, isLost } from './duty.js';
+import { mayBring, mayServe } from './ownership.js';
 import { RuleError } from './errors.js';
 import { createIsolation } from './isolate.js';
 import { newAmbulance, newHospital, requireIdleAmbulance } from './fleet.js';
@@ -72,7 +73,7 @@ export function atRealTime(world, now) {
  * nodeId is the crossing where the route ends. `pin` is the exact place, up to 300 m away from it.
  * @param {object} [details.place]  { address, landmark, floor, access } for the crew, each one optional
  */
-function newEmergency(graph, world, { id, type, severity, nodeId, pin = null, place = null, requestKey, createdBy }) {
+function newEmergency(graph, world, { id, type, severity, nodeId, pin = null, place = null, requestKey, createdBy, forHospital }) {
   const node = getNode(graph, nodeId, `Emergency ${id}`);
   return {
     id, type, severity, nodeId,
@@ -80,6 +81,7 @@ function newEmergency(graph, world, { id, type, severity, nodeId, pin = null, pl
     ...(pin && { pin, pinMeters: Math.round(distanceMeters(pin, [node.lat, node.lon])) }),
     ...(place && { place }),
     ...(requestKey && { requestKey, createdBy }), // so that a request sent twice is one call
+    ...(forHospital && { forHospital }), // its dispatcher took the call, see ownership.js
     status: 'WAITING',
     ambulanceId: null,
     hospitalId: null,
@@ -231,6 +233,7 @@ export function tick(graph, world, { isolate = false } = {}) {
     // Multiplying avoids the tiny errors of adding 0.1 thousands of times.
     simTime: world.realTime ? world.simTime : (world.tick + 1) / TICKS_PER_SECOND,
     ...(world.realTime && { realTime: true }),
+    ...(world.ownOnly && { ownOnly: true }),
     corridor: world.corridor,
     clock: world.clock,
     congestion: world.congestion,
@@ -491,8 +494,15 @@ function sendAmbulances(graph, world, changed, cost, alone) {
   }
 
   function send(emergency) {
-    const ambulance = chooseAmbulance(graph, world.ambulances, emergency.nodeId, cost);
+    const allowed = world.ownOnly ? world.ambulances.filter((ambulance) => mayServe(world, ambulance, emergency)) : world.ambulances;
+    if (world.ownOnly && !allowed.some(canDispatch)) { // others are free, so a person has to know
+      if (!emergency.noOwnAmbulance) changed.emergencies.add(emergency);
+      emergency.noOwnAmbulance = true;
+      return;
+    }
+    const ambulance = chooseAmbulance(graph, allowed, emergency.nodeId, cost);
     if (!ambulance) throw new Error(`No free ambulance has a route to ${emergency.nodeId}`);
+    delete emergency.noOwnAmbulance;
     ambulance.emergencyId = emergency.id;
     emergency.ambulanceId = ambulance.id;
     recordTime(emergency, 'assigned', world.simTime);
@@ -520,8 +530,9 @@ function reserveHospitals(graph, world, changed, cost, alone) {
 }
 
 /** The nearest suitable one with a free bed, except those that refused this patient. If nobody has confirmed any, the nearest one that could still have a bed. */
-function pickHospital(graph, world, { nodeId, type, refusals = [] }, cost) {
-  const open = world.hospitals.filter(({ id }) => !refusals.some(({ hospitalId }) => hospitalId === id));
+function pickHospital(graph, world, { nodeId, type, ambulanceId, refusals = [] }, cost) {
+  const ambulance = world.ambulances.find(({ id }) => id === ambulanceId);
+  const open = world.hospitals.filter(({ id }) => mayBring(world, ambulance, id) && !refusals.some(({ hospitalId }) => hospitalId === id));
   const choose = (test) => {
     const list = open.filter((hospital) => test(knownFreeBeds(world, hospital))).map((hospital) => ({ ...hospital, freeBeds: 1 }));
     const chosen = chooseHospital(graph, list, nodeId, type, cost);

@@ -23,6 +23,7 @@ import { signalRoutes } from './routes/signals.js';
 import { simulationRoutes } from './routes/simulation.js';
 import { trafficRoutes } from './routes/traffic.js';
 import { userRoutes } from './routes/users.js';
+import { limitToHospital } from './scope.js';
 import { securityHeaders } from './securityHeaders.js';
 
 const NO_AUDIT = { record() {}, list: async () => [] };
@@ -61,6 +62,7 @@ export function createApp(allDeps) {
 
   // Every route below needs a valid token. Each one then checks the role.
   app.use('/api', authenticate(deps.sessions));
+  app.use('/api', limitToHospital);
   app.use('/api', recordChanges(deps.audit));
   app.use('/api/audit', auditRoutes(deps));
   app.use('/api/simulation', simulationRoutes(deps));

@@ -6,9 +6,13 @@ import { distanceMeters } from './geo.js';
 const NEAR_M = 150;
 const RECENT_SECONDS = 1800;
 
-/** Open calls near this place from the last half hour, nearest first. */
-export function nearbyCalls(world, position) {
+/**
+ * Open calls near this place from the last half hour, nearest first.
+ * @param {(emergency: object) => boolean} [isVisible]  may this user know about the call?
+ */
+export function nearbyCalls(world, position, isVisible = () => true) {
   return world.emergencies
+    .filter(isVisible)
     .map(({ id, type, severity, status, pin, position: crossing, times }) => ({
       id, type, severity, status, meters: Math.round(distanceMeters(position, pin ?? crossing)), secondsAgo: Math.round(world.simTime - times.created),
     }))

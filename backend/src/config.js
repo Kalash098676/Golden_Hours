@@ -26,6 +26,10 @@ export function readConfig(env = process.env) {
   if (!['simulation', 'real'].includes(fleetMode)) problems.push('FLEET_MODE must be simulation or real');
   if (fleetMode === 'real' && simSpeed !== 1) problems.push('SIM_SPEED must be 1 when FLEET_MODE is real');
 
+  const sharing = env.AMBULANCE_SHARING?.trim() || 'all';
+  if (!['all', 'own'].includes(sharing)) problems.push('AMBULANCE_SHARING must be all or own');
+  if (sharing === 'own' && fleetMode !== 'real') problems.push('AMBULANCE_SHARING=own needs FLEET_MODE=real');
+
   const alertUrl = env.ALERT_WEBHOOK_URL?.trim() || null;
   // The address is a secret, so the message does not repeat it.
   if (alertUrl && !(URL.canParse(alertUrl) && /^(https:|http:\/\/127\.0\.0\.1[:/])/.test(alertUrl))) problems.push('ALERT_WEBHOOK_URL must be a complete https address');
@@ -58,6 +62,7 @@ export function readConfig(env = process.env) {
     port,
     simSpeed,
     realOnly: fleetMode === 'real',
+    ownOnly: sharing === 'own',
     alertUrl,
     serviceArea,
     jwtSecret,

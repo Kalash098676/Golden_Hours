@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { assignmentOptions, CANCEL_REASONS, cancelEmergency, CLOSE_OUTCOMES, CLOSE_REASONS, closeTrip, reassign } from '../../core/assignment.js';
 import { isSameRequest, nearbyCalls } from '../../core/duplicates.js';
+import { canSeeCall, hideBeds, ownerIn, scopeOf } from '../scope.js';
+import { ownAmbulances } from '../hospitalView.js';
 import { changeHospital, hospitalOptions } from '../../core/hospitalChoice.js';
 import { chooseRoute } from '../../core/routing/alternatives.js';
 import { describe } from '../audit.js';
@@ -60,11 +62,11 @@ export function emergencyRoutes({ graph, runner, emergencies, realOnly = false, 
         res.status(200).json({ ...earlier, saved: await waitUntilSaved(earlier.id) });
         return;
       }
-      const nearby = body.evenIfNearby ? [] : nearbyCalls(runner.getWorld(), body.position);
+      const nearby = body.evenIfNearby ? [] : nearbyCalls(runner.getWorld(), body.position, (call) => canSeeCall(req.user, call, runner.getWorld()));
       if (nearby.length > 0) throw new HttpError(409, 'NEARBY_CALL', 'There is already a call near this place. It may be the same patient.', { nearby });
     }
     requireRoomForEmergency(runner.getWorld());
-    const emergency = runner.createEmergency({ id: emergencies.newId(), type, severity, nodeId: node.id, pin: body.position, place, requestKey, createdBy: by });
+    const emergency = runner.createEmergency({ id: emergencies.newId(), type, severity, nodeId: node.id, pin: body.position, place, requestKey, createdBy: by, forHospital: scopeOf(req.user) });
     if (requestKey) {
       byKey.set(requestKey, emergency);
       if (byKey.size > KEYS_KEPT) byKey.delete(byKey.keys().next().value);
@@ -74,6 +76,14 @@ export function emergencyRoutes({ graph, runner, emergencies, realOnly = false, 
     res.status(201).json({ ...emergency, saved: await waitUntilSaved(emergency.id) });
   });
 
+  // For a dispatcher of one hospital, the call of another one does not exist.
+  router.param('id', async (req, res, next, id) => {
+    if (!scopeOf(req.user)) return next();
+    const world = runner.getWorld();
+    const call = world.emergencies.find((item) => item.id === id) ?? await emergencies.findById(requireId(id));
+    return next(call && canSeeCall(req.user, call, world) ? undefined : new HttpError(404, 'NOT_FOUND', 'No emergency has that id'));
+  });
+
   router.get('/', async (req, res) => {
     const limit = Number(req.query.limit ?? 20);
     if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw invalidInput('limit must be from 1 to 100');
@@ -81,7 +91,9 @@ export function emergencyRoutes({ graph, runner, emergencies, realOnly = false, 
     if (status !== undefined && !STATUSES.includes(status)) {
       throw invalidInput(`status must be one of ${STATUSES.join(', ')}`);
     }
-    res.json(await emergencies.listRecent({ limit, status }));
+    const hospitalId = scopeOf(req.user);
+    const scope = hospitalId && { hospitalId, ambulanceIds: ownAmbulances(runner.getWorld(), hospitalId).map(({ id }) => id) };
+    res.json(await emergencies.listRecent({ limit, status, ...(scope && { scope }) }));
   });
 
   router.get('/:id', async (req, res) => {
@@ -91,7 +103,10 @@ export function emergencyRoutes({ graph, runner, emergencies, realOnly = false, 
   });
 
   // Which ambulances could go, and how long each would need.
-  router.get('/:id/options', (req, res) => res.json(assignmentOptions(graph, runner.getWorld(), requireId(req.params.id))));
+  router.get('/:id/options', (req, res) => {
+    const mayTake = (ambulanceId) => !scopeOf(req.user) || ownerIn(runner.getWorld())(ambulanceId) === scopeOf(req.user);
+    res.json(assignmentOptions(graph, runner.getWorld(), requireId(req.params.id)).filter(({ ambulanceId }) => mayTake(ambulanceId)));
+  });
 
   // `from` is the ambulance the dispatcher saw, so two dispatchers never undo each other without knowing.
   router.post('/:id/assign', (req, res) => {
@@ -99,13 +114,15 @@ export function emergencyRoutes({ graph, runner, emergencies, realOnly = false, 
     const { from, to } = requireObject(req.body, ['from', 'to']);
     if (from !== null && typeof from !== 'string') throw invalidInput('from must be the id of an ambulance, or null');
     if (typeof to !== 'string') throw invalidInput('to must be the id of an ambulance');
+    const own = scopeOf(req.user);
+    if (own && ownerIn(runner.getWorld())(to) !== own) throw new HttpError(409, 'NOT_POSSIBLE_NOW', 'You can send only ambulances of your hospital');
     const codeOf = (id) => runner.getWorld().ambulances.find((item) => item.id === id)?.code ?? 'none';
     describe(res, emergencyId, { from: codeOf(from), to: codeOf(to) });
     runner.change((world) => reassign(graph, world, { emergencyId, from, to, by: req.user.username }));
     res.status(204).end();
   });
 
-  router.get('/:id/hospitals', (req, res) => res.json(hospitalOptions(graph, runner.getWorld(), requireId(req.params.id))));
+  router.get('/:id/hospitals', (req, res) => res.json(hideBeds(req.user, hospitalOptions(graph, runner.getWorld(), requireId(req.params.id)), ({ hospitalId }) => hospitalId)));
 
   router.post('/:id/hospital', (req, res) => {
     const emergencyId = requireId(req.params.id);

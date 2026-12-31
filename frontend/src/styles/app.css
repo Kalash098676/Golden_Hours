@@ -212,6 +212,8 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .cards .options { list-style: none; display: grid; gap: 4px; }
 .cards .options li { display: grid; grid-template-columns: 64px 1fr auto; align-items: center; min-height: 34px; padding: 0; border: 0; }
 .cards .options li.muted { display: block; }
+.cards .hospital-options li { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding: 4px 0; }
+.cards .hospital-options li strong { display: block; }
 .cards .routes li { grid-template-columns: 20px 1fr auto; gap: 8px; }
 .cards .routes li span .muted { display: block; }
 

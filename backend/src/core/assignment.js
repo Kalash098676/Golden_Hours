@@ -8,6 +8,7 @@ import { giveBack, useBed } from './beds.js';
 import { startLeg, startRoute } from './engine.js';
 import { RuleError } from './errors.js';
 import { departure } from './movement.js';
+import { mayBring, mayServe } from './ownership.js';
 import { secondsTo } from './routing/search.js';
 import { travelTimesNow } from './traffic/travelTimes.js';
 
@@ -35,7 +36,7 @@ export function assignmentOptions(graph, world, id) {
   const recommended = chooseAmbulance(
     graph,
     // For this comparison the ambulance that has the call counts as free.
-    world.ambulances.map((ambulance) => (isCurrent(ambulance) ? { ...ambulance, status: 'AVAILABLE' } : ambulance)),
+    world.ambulances.filter((ambulance) => isCurrent(ambulance) || mayServe(world, ambulance, emergency)).map((ambulance) => (isCurrent(ambulance) ? { ...ambulance, status: 'AVAILABLE' } : ambulance)),
     emergency.nodeId,
     cost,
   );
@@ -50,6 +51,7 @@ export function assignmentOptions(graph, world, id) {
         seconds: Number.isFinite(seconds) ? Math.ceil(seconds) : null,
         current: isCurrent(ambulance),
         recommended: ambulance.id === recommended?.id,
+        ...(!mayServe(world, ambulance, emergency) && { otherHospital: true }), // only a person may send it
       };
     })
     .sort((a, b) => (a.seconds ?? Infinity) - (b.seconds ?? Infinity) || (a.code < b.code ? -1 : 1));
@@ -84,6 +86,12 @@ export function reassign(graph, world, { emergencyId, from, to, by }) {
     ...(old.problems && { problems: [] }), // a person has decided now
     reassigned: [...(old.reassigned ?? []), { from, to, by, simTime: world.simTime }],
   };
+  delete emergency.noOwnAmbulance;
+  // The program chose this hospital for the other ambulance. This one may bring patients only to its own.
+  const reserved = world.hospitals.find(({ id }) => id === old.hospitalId);
+  const isWrong = reserved && !old.hospitalChanges && !mayBring(world, ambulance, reserved.id);
+  if (isWrong) Object.assign(emergency, { hospitalId: null, hospitalName: null, ...(old.hospitalAnswer && { hospitalAnswer: null }) });
+  const hospital = isWrong && giveBack(reserved, old);
   startLeg(graph, ambulance, emergency, 'TO_PATIENT', emergency.nodeId, cost);
   const previous = world.ambulances.find((item) => item.id === from);
   const released = previous && release(graph, previous, cost);
@@ -91,11 +99,13 @@ export function reassign(graph, world, { emergencyId, from, to, by }) {
     world: {
       ...world,
       ambulances: world.ambulances.map((item) => (item === chosen ? ambulance : item === previous ? released : item)),
+      hospitals: isWrong ? world.hospitals.map((item) => (item === reserved ? hospital : item)) : world.hospitals,
       emergencies: world.emergencies.map((item) => (item === old ? emergency : item)),
     },
     events: [
       { type: 'EMERGENCY_UPDATED', emergency },
       { type: 'ROUTE_UPDATED', ambulance },
+      ...(isWrong ? [{ type: 'HOSPITAL_UPDATED', hospital }] : []),
       ...(released ? [{ type: 'ROUTE_UPDATED', ambulance: released }] : []),
     ],
   };

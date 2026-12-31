@@ -12,6 +12,7 @@ import { newPassword } from '../accounts.js';
 import { describe } from '../audit.js';
 import { allow } from '../auth.js';
 import { HttpError } from '../errors.js';
+import { hideBeds, scopeOf } from '../scope.js';
 import {
   BEDS, invalidInput, requireHospitalDetails, requireNodeNear, requireObject, requireSpecialties, requireWholeNumber,
 } from '../validate.js';
@@ -28,7 +29,10 @@ export function fleetRoutes({ graph, runner, ambulances, hospitals, users, sessi
     return item;
   }
 
-  router.get('/ambulances', allow('admin', 'dispatcher'), async (req, res) => res.json(await ambulances.listActive()));
+  router.get('/ambulances', allow('admin', 'dispatcher'), async (req, res) => {
+    const own = scopeOf(req.user);
+    res.json((await ambulances.listActive()).filter(({ hospitalId }) => !own || hospitalId === own));
+  });
 
   router.post('/ambulances', adminOnly, async (req, res) => {
     const { code, position } = requireObject(req.body, ['code', 'position']);
@@ -75,7 +79,7 @@ export function fleetRoutes({ graph, runner, ambulances, hospitals, users, sessi
     const world = runner.getWorld();
     const live = new Map(world.hospitals.map((hospital) => [hospital.id, bedView(world, hospital)]));
     const list = await hospitals.listActive();
-    res.json(list.map((hospital) => ({ ...hospital, ...live.get(hospital.id) })));
+    res.json(hideBeds(req.user, list.map((hospital) => ({ ...hospital, ...live.get(hospital.id) })), ({ id }) => id));
   });
 
   router.post('/hospitals', adminOnly, async (req, res) => {

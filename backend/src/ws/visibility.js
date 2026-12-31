@@ -3,7 +3,11 @@
 // stays hidden from drivers until someone adds it here on purpose. Hospitals
 // get nothing here: their page asks for http/hospitalView.js instead.
 
-export function visibleTo(user, message) {
+import { isCallOf } from '../core/ownership.js';
+import { hideBeds, scopeOf } from '../http/scope.js';
+
+export function visibleTo(user, message, ownerOf = () => null) {
+  if (scopeOf(user)) return visibleToHospital(scopeOf(user), message, ownerOf);
   if (user.role === 'admin' || user.role === 'dispatcher') return message;
   if (user.role !== 'driver' || !user.ambulanceId) return null;
 
@@ -30,8 +34,41 @@ export function visibleTo(user, message) {
   }
 }
 
+/** For a dispatcher of one hospital. ownerOf: ambulance id -> the hospital that it belongs to. */
+function visibleToHospital(hospitalId, message, ownerOf) {
+  const { type, payload } = message;
+  const isOwn = (ambulanceId) => ownerOf(ambulanceId) === hospitalId;
+  switch (type) {
+    case 'snapshot':
+      return {
+        type,
+        payload: {
+          ...payload,
+          ambulances: payload.ambulances.filter(({ id }) => isOwn(id)),
+          emergencies: payload.emergencies.filter((emergency) => isCallOf(hospitalId, emergency, ownerOf)),
+          hospitals: hideBeds({ role: 'dispatcher', hospitalId }, payload.hospitals, ({ id }) => id),
+          signals: [],
+        },
+      };
+    case 'state':
+      return { type, payload: { ...payload, ambulances: payload.ambulances.filter(({ id }) => isOwn(id)), signals: [] } };
+    case 'emergency.updated':
+      if (isCallOf(hospitalId, payload, ownerOf)) return message;
+      // It went to an ambulance of another hospital, so the page has to forget it.
+      return isOwn(payload.reassigned?.at(-1)?.from) ? { type: 'emergency.hidden', payload: { id: payload.id } } : null;
+    case 'route.updated':
+      return isOwn(payload.ambulanceId) ? message : null;
+    case 'hospital.updated':
+      return payload.id === hospitalId ? message : null;
+    case 'traffic.updated':
+      return message;
+    default:
+      return null;
+  }
+}
+
 /** Which other ambulances had the job, what a dispatcher decided, who took the call, what hospitals answered and what failed is not for drivers. */
-const ownJob = ({ reassigned, cancelled, closed, problems, requestKey, createdBy, hospitalAnswer, refusals, hospitalChanges, ...job }) => job;
+const ownJob = ({ reassigned, cancelled, closed, problems, requestKey, createdBy, forHospital, noOwnAmbulance, hospitalAnswer, refusals, hospitalChanges, ...job }) => job;
 
 function ownState(user, { tick, simTime, paused, realOnly, ambulances }) {
   return {

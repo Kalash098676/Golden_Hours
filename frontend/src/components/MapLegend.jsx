@@ -38,14 +38,14 @@ export default function MapLegend({ layers, expected, realOnly = false }) {
             </label>
           </li>
         ))}
-        <li>
+        {expected && <li>
           <label>
             <input type="checkbox" checked={expected.shown} onChange={(event) => expected.setShown(event.target.checked)} />
             <span className="symbol" aria-hidden="true"><span className="expected-mark" /></span>Where calls are expected
           </label>
-        </li>
+        </li>}
       </ul>
-      {expected.shown && expected.data && (
+      {expected?.shown && expected.data && (
         <p className="muted">
           About {expected.data.callsPerHour.toFixed(1)} calls an hour from {expected.data.from}:00 to {expected.data.to}:00. The three busiest
           areas have a number. Learned from made-up calls.

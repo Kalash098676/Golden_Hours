@@ -3,6 +3,7 @@ import { hashPassword, verifyPassword } from '../auth/passwords.js';
 import { createSessions } from '../auth/sessions.js';
 import { clientAddress } from './clientAddress.js';
 import { HttpError } from './errors.js';
+import { scopeOf } from './scope.js';
 import { createLimiter } from './rateLimit.js';
 import { invalidInput, requireObject } from './validate.js';
 
@@ -22,7 +23,7 @@ export function allow(...roles) {
   };
 }
 
-const publicUser = ({ username, role, ambulanceId = null }) => ({ username, role, ambulanceId });
+const publicUser = (user) => ({ username: user.username, role: user.role, ambulanceId: user.ambulanceId ?? null, ...(scopeOf(user) && { hospitalId: user.hospitalId }) });
 
 /** @param {boolean} deps.behindProxy  true when visitors arrive through the host's proxy */
 export function authRoutes({ users, tokens, sessions = createSessions({ tokens }), behindProxy = false, audit = { record() {} } }) {

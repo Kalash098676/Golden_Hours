@@ -15,8 +15,8 @@ const LoginPage = lazy(() => import('./pages/LoginPage.jsx'));
 // Hiding a page is only for convenience. The server checks every request.
 const PAGES = [
   { path: 'live', label: 'Live map', icon: 'map', roles: ['admin', 'dispatcher'], Page: lazy(() => import('./pages/LivePage.jsx')) },
-  { path: 'race', label: 'Race', icon: 'race', roles: ['admin', 'dispatcher'], Page: lazy(() => import('./pages/RacePage.jsx')) },
-  { path: 'analytics', label: 'Analytics', icon: 'chart', roles: ['admin', 'dispatcher'], Page: lazy(() => import('./pages/AnalyticsPage.jsx')) },
+  { path: 'race', label: 'Race', icon: 'race', roles: ['admin', 'dispatcher'], wholeService: true, Page: lazy(() => import('./pages/RacePage.jsx')) },
+  { path: 'analytics', label: 'Analytics', icon: 'chart', roles: ['admin', 'dispatcher'], wholeService: true, Page: lazy(() => import('./pages/AnalyticsPage.jsx')) },
   { path: 'manage', label: 'Manage', icon: 'settings', roles: ['admin'], Page: lazy(() => import('./pages/AdminPage.jsx')) },
   { path: 'hospital', label: 'Our hospital', icon: 'hospital', roles: ['hospital'], Page: lazy(() => import('./pages/HospitalPage.jsx')) },
   { path: 'job', label: 'My job', icon: 'job', roles: ['driver'], Page: lazy(() => import('./pages/DriverPage.jsx')) },
@@ -69,7 +69,7 @@ export default function App() {
     return () => clearInterval(timer);
   }, [isAdmin]);
 
-  const pages = PAGES.filter(({ roles }) => roles.includes(user?.role));
+  const pages = PAGES.filter(({ roles, wholeService }) => roles.includes(user?.role) && !(wholeService && user.hospitalId)); // some dispatchers belong to one hospital
   const page = pages.find((candidate) => candidate.path === path) ?? pages[0];
   const [area, section] = path.split('/');
   const publicArea = !user && path === '' ? 'home' : area;

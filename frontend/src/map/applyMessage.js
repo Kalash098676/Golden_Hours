@@ -6,6 +6,7 @@ export function updateMap(map, { type, payload }) {
   } else if (type === 'state') map.applyState(payload);
   else if (type === 'route.updated') map.setRoute(payload.ambulanceId, payload.route);
   else if (type === 'emergency.updated') map.setEmergency(payload);
+  else if (type === 'emergency.hidden') map.setEmergency({ ...payload, status: 'CANCELLED' }); // takes it off the map
   else if (type === 'traffic.updated') map.setCongestion(payload.congestion);
   else if (type === 'hospital.updated') map.setBeds(payload);
 }

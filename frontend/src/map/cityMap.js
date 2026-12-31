@@ -373,10 +373,10 @@ export function createCityMap(container, { onClick, onAmbulance, overview = fals
       }
     },
 
-    setBeds({ id, freeBeds, bedsAt }) {
+    setBeds({ id, freeBeds, bedsAt, bedsHidden }) {
       const entry = hospitals.get(id);
       if (!entry) return;
-      entry.hospital = { ...entry.hospital, freeBeds, bedsAt };
+      entry.hospital = { ...entry.hospital, freeBeds, bedsAt, bedsHidden };
       entry.marker.setPopupContent(() => hospitalPopup(entry.hospital));
     },
 

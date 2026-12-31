@@ -159,7 +159,7 @@ Each request is about the hospital's own data.
 | `GET /api/overview` | Admin | Live and saved numbers, answer time of the database, memory |
 | `GET /api/audit` | Admin | The activity log. `limit`, `before` |
 | `GET /api/users` | Admin | Accounts, never with passwords |
-| `POST /api/users` | Admin | A new dispatcher. The password is shown once |
+| `POST /api/users` | Admin | A new dispatcher. The password is shown once. `hospitalId`, optional: this login then reaches only the calls and ambulances of that hospital |
 | `PATCH /api/users/:id` | Admin | `disabled` true or false, dispatchers only |
 | `POST /api/users/:id/password` | Admin | A new password for a dispatcher, shown once |
 | `GET /api/registrations` | Admin | Hospitals that wait for an answer |
@@ -186,6 +186,7 @@ connection with code 4401. The token is never part of the address, because addre
 | `state` | Places of ambulances and signals, 5 times per second |
 | `emergency.updated` | One emergency has a new step, ambulance or severity |
 | `route.updated` | An ambulance has a new route |
+| `emergency.hidden` | Only for a dispatcher of one hospital: this call went to another hospital's ambulance |
 | `hospital.updated` | Free beds changed |
 | `traffic.updated` | The list of traffic jams |
 | `signal.decision` | An ambulance got a green light, or lost against another one |
@@ -196,5 +197,8 @@ connection with code 4401. The token is never part of the address, because addre
 With `FLEET_MODE=real`, times in calls are seconds since 1970 (UTC), `signals` is empty, everything about signals is `null`, and `etaSeconds` is an
 estimate from made-up traffic. An ambulance has `offMap: true` outside the road map, and `noRoute: true` while no route can be found.
 `problems` in a call names steps that the server cannot do by itself, so a person has to act.
+
+A dispatcher who belongs to one hospital receives only the calls and ambulances of that hospital, and only its bed numbers. Over HTTP such a login
+reaches only `/network`, `/ambulances`, `/hospitals` and `/emergencies`, and calls of other hospitals answer 404.
 
 Drivers receive only their own ambulance, route and job. Hospitals receive nothing here and use `GET /api/hospital` instead.

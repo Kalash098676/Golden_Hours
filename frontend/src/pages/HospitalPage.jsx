@@ -128,7 +128,7 @@ export default function HospitalPage() {
 
   return (
     <main className="page">
-      <PageHead title={name}>Patients on their way, your ambulances and your drivers. {realOnly ? 'This is a test system: times are estimates, and bed numbers are not confirmed.' : 'This is a simulation. No real patients, beds or signals are involved.'}</PageHead>
+      <PageHead title={name}>Patients on their way, your ambulances and your drivers. {realOnly ? 'This is a test system, and times are estimates.' : 'This is a simulation. No real patients, beds or signals are involved.'}</PageHead>
       {(error || liveError) && <p className="error" role="alert">{error || liveError}</p>}
       <p className="saved" role="status">{done}</p>
 

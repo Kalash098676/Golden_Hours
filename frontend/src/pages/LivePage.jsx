@@ -55,10 +55,11 @@ export default function LivePage({ user, onConnection }) {
   const [showTraffic, setShowTraffic] = useState(false);
   const [comparison, setComparison] = useState(null);
   const [phones, setPhones] = useState([]); // real phones that share their movement
+  const ownHospital = Boolean(user.hospitalId); // this dispatcher sees only the calls of one hospital
   const realOnly = live.sim?.realOnly === true;
   const offline = connection !== 'live' || !live.sim;
-  const coverage = useCoverage({ live, cityMap, load: getCoverage, active: !offline, setError });
-  const expected = useExpectedCalls({ live, cityMap, load: getExpectedCalls, active: !offline, setError });
+  const coverage = useCoverage({ live, cityMap, load: getCoverage, active: !offline && !ownHospital, setError });
+  const expected = useExpectedCalls({ live, cityMap, load: getExpectedCalls, active: !offline && !ownHospital, setError });
   const layers = useMapLayers(cityMap);
 
   useEffect(() => {
@@ -90,7 +91,7 @@ export default function LivePage({ user, onConnection }) {
 
     async function loadHistory() {
       try {
-        const [finished, decisions, sharing, ended] = await Promise.all([getFinishedEmergencies(), getSignalDecisions(), getPhones(), getInterrupted()]);
+        const [finished, decisions, sharing, ended] = await Promise.all([getFinishedEmergencies(), ownHospital ? [] : getSignalDecisions(), ownHospital ? [] : getPhones(), getInterrupted()]);
         if (!active) return;
         dispatch({ type: 'history.loaded', payload: { finished, decisions, interrupted: ended.filter(({ createdAt }) => Date.now() - new Date(createdAt) < DAY_MS) } });
         setPhones(sharing);
@@ -254,7 +255,7 @@ export default function LivePage({ user, onConnection }) {
           </p>
         )}
         <Notices notices={live.notices} onExpire={removeNotice} />
-        <MapLegend layers={layers} expected={expected} realOnly={realOnly} />
+        <MapLegend layers={layers} expected={ownHospital ? null : expected} realOnly={realOnly} />
         {followedAmbulance && !place && (
           <RouteCard ambulance={followedAmbulance} emergencies={live.emergencies} junctions={city?.junctions ?? []} onClose={() => follow(null)} realOnly={realOnly} />
         )}
@@ -299,9 +300,9 @@ export default function LivePage({ user, onConnection }) {
                     realOnly={realOnly}
                   />
                   {/* It follows made-up calls, so it is no advice for real ambulances. */}
-                  {!realOnly && <MoveSuggestion suggestion={coverage.data?.suggestion} disabled={offline} onMove={moveAmbulance} />}
+                  {!realOnly && !ownHospital && <MoveSuggestion suggestion={coverage.data?.suggestion} disabled={offline} onMove={moveAmbulance} />}
                   <FleetList ambulances={live.ambulances} followed={followed} onFollow={follow} realOnly={realOnly} />
-                  <PhonePanel phones={phones} disabled={offline} onShow={(position) => cityMap.current.showPlace(position)} />
+                  {!ownHospital && <PhonePanel phones={phones} disabled={offline} onShow={(position) => cityMap.current.showPlace(position)} />}
                 </>
               ),
             },
@@ -364,7 +365,7 @@ export default function LivePage({ user, onConnection }) {
                 </>
               ),
             },
-          ]}
+          ].filter(({ key }) => !ownHospital || key === 'dispatch')}
         />
       </aside>
     </div>

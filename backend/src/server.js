@@ -23,6 +23,7 @@ import { loadGraph, readDataFile } from './loadGraph.js';
 import { createPhones } from './sim/phones.js';
 import { createRaceRunner } from './sim/raceRunner.js';
 import { createErrorCounter, createMonitor, createSender, findProblems } from './monitor.js';
+import { ownerIn } from './http/scope.js';
 import { createRealClock } from './sim/realClock.js';
 import { createRecorder } from './sim/recorder.js';
 import { createSimRunner } from './sim/simRunner.js';
@@ -59,7 +60,7 @@ async function main() {
 
   const { realOnly } = config;
   let world = createWorld(graph, { ambulances: startingFleet(fleet, realOnly), hospitals: hospitalList, signals: signalList });
-  if (realOnly) ({ world } = atRealTime(world, Date.now() / 1000));
+  if (realOnly) ({ world } = atRealTime({ ...world, ...(config.ownOnly && { ownOnly: true }) }, Date.now() / 1000));
   // Calls go on after a restart, unless the server now runs another kind of fleet.
   const liveState = createLiveStateRepository(db, randomUUID());
   const saved = await liveState.claim();
@@ -273,6 +274,7 @@ async function main() {
       verifyToken: sessions.verify,
       behindProxy: config.behindProxy,
       getSnapshot,
+      ownerOf: (ambulanceId) => ownerIn(runner.getWorld())(ambulanceId),
       getRaceMessages,
     });
     runner.start();

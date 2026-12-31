@@ -3,6 +3,7 @@
 import { WebSocket, WebSocketServer } from 'ws';
 import { clientAddress } from '../http/clientAddress.js';
 import { createLimiter } from '../http/rateLimit.js';
+import { scopeOf } from '../http/scope.js';
 import { visibleTo } from './visibility.js';
 
 const HEARTBEAT_MS = 30_000;
@@ -12,7 +13,7 @@ export const NOT_LOGGED_IN = 4401; // our own close code, like HTTP 401
 export const TOO_MANY = 4429; // like HTTP 429
 const MAX_MESSAGES = 60; // in 10 seconds. A page sends a few in its whole life
 
-export function createHub({ server, allowedOrigins, verifyToken, getSnapshot, getRaceMessages, authTimeoutMs = 5000, behindProxy = false, maxPerVisitor = 50 }) {
+export function createHub({ server, allowedOrigins, verifyToken, getSnapshot, getRaceMessages, ownerOf, authTimeoutMs = 5000, behindProxy = false, maxPerVisitor = 50 }) {
   const clients = new Map(); // logged-in socket -> { user, raceId, expiry }
   const open = new Map(); // address -> number of open sockets
   const wss = new WebSocketServer({
@@ -56,7 +57,7 @@ export function createHub({ server, allowedOrigins, verifyToken, getSnapshot, ge
       if (!client) {
         clearTimeout(authTimer);
         logIn(socket, message);
-      } else if (message?.type === 'race.subscribe' && RACE_ROLES.includes(client.user.role)) {
+      } else if (message?.type === 'race.subscribe' && RACE_ROLES.includes(client.user.role) && !scopeOf(client.user)) {
         client.raceId = String(message.payload?.raceId);
         for (const update of getRaceMessages(client.raceId)) send(socket, JSON.stringify(update));
       } else if (message?.type === 'race.unsubscribe') {
@@ -100,7 +101,7 @@ export function createHub({ server, allowedOrigins, verifyToken, getSnapshot, ge
   }
 
   function sendVisible(socket, user, message) {
-    const visible = visibleTo(user, message);
+    const visible = visibleTo(user, message, ownerOf);
     if (visible) send(socket, JSON.stringify(visible));
   }
 
@@ -120,7 +121,7 @@ export function createHub({ server, allowedOrigins, verifyToken, getSnapshot, ge
     broadcast(message) {
       const fullText = JSON.stringify(message); // once for everyone who may see it all
       for (const [socket, { user }] of clients) {
-        const visible = visibleTo(user, message);
+        const visible = visibleTo(user, message, ownerOf);
         if (visible) send(socket, visible === message ? fullText : JSON.stringify(visible));
       }
     },

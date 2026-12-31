@@ -395,6 +395,10 @@ year. The map library, the engine and the road data load only on pages that need
 
 - **No double assignment.** Every change goes through one world in memory, one after the other. A dispatcher sends along which ambulance the
   page showed. If someone else changed the call in the meantime, the server refuses.
+- **Another hospital.** A dispatcher can send the patient to another hospital until the ambulance arrives there.
+- **Real hospitals answer.** With `FLEET_MODE=real`, a hospital reports its free beds and accepts or refuses each patient. A number of beds counts for
+  2 hours, then it is unknown and never shown as free. After a refusal the next hospital is suggested. If the ambulance already drives there,
+  a dispatcher has to decide.
 - **Routes.** The page shows the route now and up to two others, with driving time, length, traffic jams and signals. The expected wait at red
   is an average from the signal timings, not a forecast. A route that a dispatcher chose stays, unless traffic makes it clearly slower than it was.
 - **With a phone,** arriving and leaving are noticed from its place. If GPS is wrong, the driver taps a button. "Arrived" is refused more than 500 m away.
@@ -517,6 +521,7 @@ npm run dev
 | `SIM_SPEED` | No, `1` | Speed at the start: 1, 5 or 10 |
 | `FLEET_MODE` | No, `simulation` | `real`: only drivers on duty who share the location of their phone get calls. Real time, no signals, every arrival time is an estimate, and nobody can pause or speed up time |
 | `SERVICE_AREA` | No, the whole road map | `south,west,north,east`: where drivers can share their place while they are free. On a trip they are followed everywhere |
+| `AMBULANCE_SHARING` | No, `all` | Only with `FLEET_MODE=real`. `own`: an ambulance serves only the patients of its own hospital, unless a dispatcher decides otherwise |
 | `ALERT_WEBHOOK_URL` | No | Where the server sends problems: a webhook of Slack, Discord or Google Chat, or an ntfy topic. Keep it secret. `npm run test:alert` tries it |
 | `SEED_ADMIN_PASSWORD`, `SEED_DISPATCHER_PASSWORD`, `SEED_DRIVER_PASSWORD` | For `npm run seed` | First passwords. `npm run setup:env` makes them |
 
@@ -540,7 +545,7 @@ Select-String "^SEED_" .env
 | Username | Password: the value after | Can do |
 |---|---|---|
 | `admin` | `SEED_ADMIN_PASSWORD=` | Everything below, plus ambulances, hospitals, signals, traffic and simulation speed |
-| `dispatcher` | `SEED_DISPATCHER_PASSWORD=` | Create emergencies, live map, races, analytics |
+| `dispatcher` | `SEED_DISPATCHER_PASSWORD=` | Create emergencies, choose ambulance and hospital, live map, races, analytics. An admin can also add dispatchers who see only one hospital |
 | `hospital1` and so on | Chosen in the registration form | Only its own ambulances, drivers, incoming patients, severity log and plan |
 | `driver1` to `driver6` | `SEED_DRIVER_PASSWORD=` | Only their own ambulance, route and current job, including the patient's severity |
 
@@ -593,7 +598,7 @@ restart would then lose the calls that are not saved yet.
 
 | Who notices | What | How you hear about it |
 |---|---|---|
-| The server, every 30 seconds | Database down, calls not saved, many failed requests, a crash, calls that a restart ended. With `FLEET_MODE=real` also a call waiting more than 5 minutes, a lost ambulance on a trip, and a patient without a hospital | In its log as `ALERT`, and in your chat if `ALERT_WEBHOOK_URL` is set |
+| The server, every 30 seconds | Database down, calls not saved, many failed requests, a crash, calls that a restart ended. With `FLEET_MODE=real` also a call waiting more than 5 minutes, a lost ambulance on a trip, a patient without a hospital, a refusal during the drive, and a call without an ambulance of its own hospital | In its log as `ALERT`, and in your chat if `ALERT_WEBHOOK_URL` is set |
 | GitHub, about every 15 minutes ([uptime.yml](.github/workflows/uptime.yml)) | The server or the website is gone, or `/api/health` reports a problem | An email from GitHub to whoever last changed the schedule |
 | The pages of users | Errors in the browser | In the server log as `PAGE ERROR` |
 
@@ -682,11 +687,13 @@ The page policy is made in `frontend/vite.config.js` and the headers in `fronten
   The place of a real phone is not saved, so the driver has to share it again. When a new version starts while the old one still runs, a call
   that the old one accepts in that time is not continued. It is listed under "Ended without confirmation".
 - `FLEET_MODE=real` is not ready for real ambulances, see [docs/PILOT_READINESS.md](docs/PILOT_READINESS.md). It uses real time, checks every GPS
-  reading, shows no signals and calls every time an estimate. But traffic and hospital beds are still made up, so an estimate can be far off
-  and a free bed may not exist. A driver who does not react is not replaced by another one. Changing this setting ends the open calls, which are
+  reading, shows no signals and calls every time an estimate. But traffic is still made up, so an estimate can be far off,
+  and bed numbers are only as good as what each hospital reports. A driver who does not react is not replaced by another one. Changing this setting ends the open calls, which are
   then listed under "Ended without confirmation".
-- With `FLEET_MODE=real`, the exact place, address and notes of a call are saved **without a time limit**, and every dispatcher sees them. Use only
+- With `FLEET_MODE=real`, the exact place, address and notes of a call are saved **without a time limit**, and dispatchers of
+  the whole service see all of them. Use only
   made-up patients until that is solved.
+- A hospital that does not answer is not replaced by another one, and no patient is turned around without a dispatcher. The 2 hours for bed numbers are a guess.
 - A call can be at most 300 m away from a road on the map. The map covers only a small part of Bengaluru.
 - Two calls close together give a warning only for calls of the last half hour within 150 m, and only for pages that send a request key.
 - The time of the server is trusted. If its clock is set forward, waiting times look longer than they were.

@@ -52,6 +52,8 @@ export function liveReducer(state, { type, payload }) {
         finished: addNewest(state.finished, [payload]),
       };
     }
+    case 'emergency.hidden': // it belongs to another hospital now
+      return { ...state, emergencies: state.emergencies.filter(({ id }) => id !== payload.id) };
     case 'history.loaded':
       return {
         ...state,

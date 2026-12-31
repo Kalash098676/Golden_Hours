@@ -24,10 +24,16 @@ export function createEmergencyRepository(db) {
       );
     },
 
-    /** Newest first. Leaves out the long lists of road ids. */
-    async listRecent({ limit, status }) {
+    /**
+     * Newest first. Leaves out the long lists of road ids.
+     * @param {{ hospitalId: string, ambulanceIds: string[] }} [query.scope]  only the calls of one hospital
+     */
+    async listRecent({ limit, status, scope }) {
       const documents = await collection
-        .find(status ? { status } : {}, { projection: { 'routes.edgeIds': 0 } })
+        .find({
+          ...(status && { status }),
+          ...(scope && { $or: [{ forHospital: scope.hospitalId }, { ambulanceId: { $in: scope.ambulanceIds } }] }),
+        }, { projection: { 'routes.edgeIds': 0 } })
         .sort({ createdAt: -1 })
         .limit(limit)
         .toArray();

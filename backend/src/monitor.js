@@ -28,6 +28,9 @@ export function findProblems({ world, realOnly, databaseOk, savingLate, errors }
     if ([...world.emergencies, ...world.ambulances].some(isStuck)) problems.set('stuck', 'The system cannot go on with a call by itself. A dispatcher has to decide.');
     const onTrip = world.ambulances.filter(({ emergencyId }) => emergencyId);
     if (onTrip.some(isLost)) problems.set('lost', 'An ambulance on a trip sends no location.');
+    if (world.emergencies.some(({ noOwnAmbulance }) => noOwnAmbulance)) {
+      problems.set('sharing', 'A call has no ambulance of its own hospital. A dispatcher has to decide.');
+    }
     if (world.emergencies.some(({ hospitalAnswer }) => hospitalAnswer?.accepted === false)) {
       problems.set('refused', 'A hospital refused a patient who is on the way to it. A dispatcher has to decide.');
     }

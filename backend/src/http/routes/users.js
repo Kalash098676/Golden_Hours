@@ -12,22 +12,24 @@ import { invalidInput, requireObject } from '../validate.js';
 
 const MAX_DISPATCHERS = 50;
 
-export function userRoutes({ users, sessions }) {
+export function userRoutes({ users, sessions, runner }) {
   const router = Router();
   router.use(allow('admin'));
 
   router.get('/', async (req, res) => {
     const list = await users.listAll();
-    res.json(list.map(({ id, username, role, disabled }) => ({ id, username, role, disabled: disabled === true })));
+    res.json(list.map(({ id, username, role, disabled, hospitalId }) => ({ id, username, role, disabled: disabled === true, ...(role === 'dispatcher' && hospitalId && { hospitalId }) })));
   });
 
   router.post('/', async (req, res) => {
-    requireObject(req.body, []);
+    // With a hospital, the login reaches only the calls and ambulances of that hospital, see scope.js.
+    const { hospitalId } = requireObject(req.body, ['hospitalId']);
+    if (hospitalId !== undefined && !runner.getWorld().hospitals.some(({ id }) => id === hospitalId)) throw new HttpError(404, 'NOT_FOUND', 'No active hospital has that id');
     if ((await users.listAll()).filter(({ role }) => role === 'dispatcher').length >= MAX_DISPATCHERS) {
       throw new HttpError(409, 'TOO_MANY', `There can be ${MAX_DISPATCHERS} dispatcher logins`);
     }
     const password = newPassword();
-    const { username } = await createNextUser(users, (n) => `dispatcher-${n}`, { role: 'dispatcher', passwordHash: await hashPassword(password) });
+    const { username } = await createNextUser(users, (n) => `dispatcher-${n}`, { role: 'dispatcher', ...(hospitalId && { hospitalId }), passwordHash: await hashPassword(password) });
     describe(res, username);
     res.status(201).json({ username, password }); // shown once, because only the hash is saved
   });

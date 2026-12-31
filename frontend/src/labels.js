@@ -127,7 +127,8 @@ export function describeHospitalAnswer({ hospitalName, hospitalAnswer, bedUnconf
 }
 
 /** The free beds of a hospital. bedsAt is only there for real hospitals: the second (UTC) in which a person reported the number. */
-export function describeBeds({ freeBeds, totalBeds, bedsAt }, now = Date.now()) {
+export function describeBeds({ freeBeds, totalBeds, bedsAt, bedsHidden = false }, now = Date.now()) {
+  if (bedsHidden) return 'Ask that hospital';
   if (bedsAt === undefined) return `${freeBeds} of ${totalBeds} free`;
   if (bedsAt === null) return 'Unknown, nobody has reported them';
   const age = describeAge(Math.max(0, now / 1000 - bedsAt));

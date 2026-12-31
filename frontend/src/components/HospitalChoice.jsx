@@ -41,7 +41,7 @@ export default function HospitalChoice({ calls, emergency, disabled, realOnly = 
       {refusals.length > 0 && <span className="muted">Refused by: {refusals.map((refusal) => refusal.hospitalName).join(', ')}</span>}
       {open && !options && !error && <p className="muted" role="status">Loading…</p>}
       {open && options && (
-        <ul className="options">
+        <ul className="options hospital-options">
           {options.map(({ hospitalId: to, name, seconds, suitable, refused, current, ...beds }) => (
             <li key={to}>
               <span>

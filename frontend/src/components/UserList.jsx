@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { addDispatcher, getUsers, resetDispatcherPassword, setDispatcherDisabled } from '../api/rest.js';
+import { addDispatcher, getHospitals, getUsers, resetDispatcherPassword, setDispatcherDisabled } from '../api/rest.js';
 import { useAttempt } from '../hooks/useAttempt.js';
 import { useSearch } from '../hooks/useSearch.jsx';
 import NewPassword from './NewPassword.jsx';
@@ -13,7 +13,12 @@ export default function UserList() {
   const [login, setLogin] = useState(null); // a password that was just made
   const { error, attempt } = useAttempt();
   const [search, matches] = useSearch('Search users');
-  const load = useCallback(async () => setUsers(await getUsers()), []);
+  const [hospitals, setHospitals] = useState([]);
+  const load = useCallback(async () => {
+    const [list, places] = await Promise.all([getUsers(), getHospitals()]);
+    setUsers(list);
+    setHospitals(places);
+  }, []);
   useEffect(() => { attempt(load); }, [attempt, load]);
 
   async function change(request, showsPassword = false) {
@@ -38,9 +43,9 @@ export default function UserList() {
           <div key={role}>
             <h2>{name} <span className="muted">{list.length}</span></h2>
             <ul className="rows">
-              {list.map(({ id, username, disabled }) => (
+              {list.map(({ id, username, disabled, hospitalId }) => (
                 <li key={id}>
-                  <strong>{username}</strong>
+                  <span><strong>{username}</strong>{hospitalId && <><br /><span className="muted">Only {hospitals.find((hospital) => hospital.id === hospitalId)?.name ?? 'a closed hospital'}</span></>}</span>
                   <span className={`badge ${disabled ? '' : 'badge-green'}`}>{disabled ? 'Cannot log in' : 'Can log in'}</span>
                   {role === 'dispatcher' && (
                     <span className="buttons">
@@ -57,7 +62,15 @@ export default function UserList() {
           </div>
         );
       })}
-      <button type="button" className="primary" onClick={() => change(addDispatcher, true)}>Add dispatcher</button>
+      <form className="add-form" onSubmit={(event) => { event.preventDefault(); const place = new FormData(event.currentTarget).get('hospital'); change(() => addDispatcher(place || undefined), true); }}>
+        <label>New dispatcher sees
+          <select name="hospital" defaultValue="">
+            <option value="">All calls</option>
+            {hospitals.map(({ id, name }) => <option key={id} value={id}>Only {name}</option>)}
+          </select>
+        </label>
+        <button type="submit" className="primary">Add dispatcher</button>
+      </form>
     </section>
   );
 }
