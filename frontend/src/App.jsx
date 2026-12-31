@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { getRegistrations } from './api/rest.js';
 import { endSession, getSession, onStorageChange, saveSession, whenSessionEnds } from './api/session.js';
 import Sidebar, { readNarrow } from './components/Sidebar.jsx';
+import ThemeButton from './components/ThemeButton.jsx';
 import { isKnown, PUBLIC_PAGES, readPath } from './publicPages.js';
 
 // Each page is a separate download, so the home page does not load the map library.
@@ -30,6 +31,9 @@ const PUBLIC = {
 };
 
 const REQUEST_CHECK_MS = 60_000;
+
+/** A page with one card on the navy street background. */
+const CardPage = ({ children }) => <Suspense fallback={<Loading />}>{children}<ThemeButton className="theme-button theme-corner" /></Suspense>;
 
 const Loading = () => <main className="loading"><p className="sr-only" role="status">Loading…</p><div className="skeleton" /><div className="skeleton" /><div className="skeleton" /></main>;
 
@@ -82,20 +86,20 @@ export default function App() {
   else if (user) title = page.label;
   useEffect(() => { document.title = `${title} | GoldenHour`; }, [title]);
 
-  if (!isKnown(path)) return <Suspense fallback={<Loading />}><NotFoundPage /></Suspense>;
+  if (!isKnown(path)) return <CardPage><NotFoundPage /></CardPage>;
 
   if (PublicPage) return <Suspense fallback={<Loading />}><PublicPage user={user} section={section} /></Suspense>;
 
   if (path === 'demo') return <Suspense fallback={<Loading />}><DemoPage /></Suspense>;
 
-  if (area === 'register') return <Suspense fallback={<Loading />}><RegisterPage code={section} /></Suspense>;
+  if (area === 'register') return <CardPage><RegisterPage code={section} /></CardPage>;
 
-  if (phoneCode) return <Suspense fallback={<Loading />}><PhonePage key={phoneCode} code={phoneCode} /></Suspense>;
+  if (phoneCode) return <CardPage><PhonePage key={phoneCode} code={phoneCode} /></CardPage>;
 
   if (!user) {
     // The address stays the same, so logging in leads to the page that was asked for.
     return (
-      <Suspense fallback={<Loading />}>
+      <CardPage>
         <LoginPage
           message={message}
           onLogIn={(session) => {
@@ -104,7 +108,7 @@ export default function App() {
             setUser(session.user);
           }}
         />
-      </Suspense>
+      </CardPage>
     );
   }
 

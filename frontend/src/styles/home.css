@@ -18,6 +18,22 @@
   color-scheme: light;
 }
 .home .band-white { --card: #f5f7fb; }
+.home .badge-green { color: var(--green-ink); }
+.home .badge-amber { color: var(--amber-ink); }
+/* The dark theme gives the reading parts the same colours as the first screen, in two shades that take turns. */
+[data-theme='dark'] .home .band-light, [data-theme='dark'] .home .band-white, [data-theme='dark'] .home .band-mint {
+  --key: #7db0ff; --blue: #8fb2ff; --amber: #ffb547; --red: #ff5a5f; --green: #2bd992;
+  --blue-ink: #a9c4ff; --red-ink: #ff9a9c; --green-ink: #5ff5b9; --amber-ink: #ffc976;
+  --action: #2466dc; --action-over: #3a7af0; --card: #132548; --well: #0a1836;
+  --bg: #0b1a35; --surface: var(--card); --raised: #1d3463; --line: #ffffff24; --text: #f3f6fc; --muted: #b3c1da; --accent: var(--key); --on-accent: #071329; --accent-soft: #1d3463;
+  background: var(--bg);
+  color-scheme: dark;
+}
+[data-theme='dark'] .home .band-white { --bg: #0f2143; --card: #162b54; }
+[data-theme='dark'] .chart-question .chart-shape::after { background: #3b2c10; }
+[data-theme='dark'] .journey-track { stroke: #3a4f7a; }
+[data-theme='dark'] .home .photo-credits { background: #0f2143; color: #b3c1da; }
+[data-theme='dark'] .home .photo-credits a:not(.logo) { color: #7db0ff; }
 .home {
   --side: max(24px, (100% - 1216px) / 2);
   overflow-x: clip;
@@ -46,6 +62,8 @@
 .home-menu a:not(.cta):hover { color: var(--blue-ink); text-decoration: underline; }
 .home .home-menu a.cta:not(.logo) { min-height: 44px; padding: 0 18px; }
 .menu-button { display: none; }
+.home-bar .home-menu, .home-bar .menu-button { margin-left: auto; }
+.home .home-bar .theme-button { color: #fff; }
 
 /* First screen */
 .hero { position: relative; display: grid; align-items: center; min-height: min(820px, calc(100dvh - 68px)); padding: 32px var(--side) 120px; overflow: hidden; background: var(--bg); }
@@ -467,6 +485,7 @@
   .home { --side: 24px; }
   .menu-button { display: block; }
   .home .menu-button { min-height: 44px; border-radius: 10px; font-size: 1rem; font-weight: 600; }
+  .home-bar { gap: 12px; }
   .home-menu { position: absolute; top: 100%; right: 0; left: 0; display: none; padding: 10px 24px 22px; border-bottom: 1px solid var(--line); background: #071329; box-shadow: 0 20px 30px rgb(0 0 0 / 0.15); }
   .home-menu.open { display: grid; gap: 0; }
   .home-menu a:not(.cta) { padding: 13px 0; border-bottom: 1px solid var(--line); font-size: 1.0625rem; }

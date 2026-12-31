@@ -6,6 +6,8 @@ for (const [name, viewport] of [['a computer', { width: 1280, height: 800 }], ['
   test(`the home page compares two ways for one patient on ${name}`, async ({ browser }) => {
     const page = await (await browser.newContext({ viewport, reducedMotion: 'reduce' })).newPage();
     page.on('pageerror', (error) => { throw error; });
+    // Always the same patient. A random one is sometimes at a hospital with an ambulance: 0 seconds in any traffic.
+    await page.addInitScript(() => { Math.random = () => 0.5; });
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Every Second Matters. Every Location Counts.');
     await page.getByRole('button', { name: 'Generate an emergency' }).click();
@@ -39,4 +41,21 @@ test('a new hospital finds the registration on the login page', async ({ page })
   await page.goto('/#/login');
   await page.getByRole('link', { name: 'Register here' }).click();
   await expect(page.getByRole('heading', { name: 'Register your hospital' })).toBeVisible();
+});
+
+test('the theme follows the device until a visitor chooses, and the choice stays', async ({ browser }) => {
+  const page = await (await browser.newContext({ colorScheme: 'dark' })).newPage();
+  page.on('pageerror', (error) => { throw error; });
+  const html = page.locator('html');
+  const background = () => page.locator('#why').evaluate((part) => getComputedStyle(part).backgroundColor);
+  await page.goto('/');
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  const dark = await background();
+  await page.getByRole('button', { name: 'Light theme' }).click();
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  expect(await background()).not.toBe(dark);
+  await page.goto('/#/login');
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Dark theme' })).toBeVisible();
+  await expect(html).toHaveAttribute('data-theme', 'light');
 });

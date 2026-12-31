@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { PUBLIC_PAGES } from '../../publicPages.js';
 import Logo from '../Logo.jsx';
+import ThemeButton from '../ThemeButton.jsx';
 import { useReveal, wantsLessMotion } from './hooks.js';
 import '../../styles/home.css';
 
@@ -46,6 +47,7 @@ export default function HomeFrame({ user, area, section, children }) {
           {account}
           <a className="cta" href="#/demo">Live simulation</a>
         </nav>
+        <ThemeButton />
         <div className="scroll-road" aria-hidden="true"><i /><span><b className="mini-ambulance" /></span></div>
       </header>
 

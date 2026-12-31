@@ -4,6 +4,7 @@ import CoveragePanel from '../components/CoveragePanel.jsx';
 import EmergencyList from '../components/EmergencyList.jsx';
 import FleetList from '../components/FleetList.jsx';
 import Logo from '../components/Logo.jsx';
+import ThemeButton from '../components/ThemeButton.jsx';
 import LiveNumbers from '../components/LiveNumbers.jsx';
 import MapForm from '../components/MapForm.jsx';
 import MapLegend from '../components/MapLegend.jsx';
@@ -211,7 +212,7 @@ export default function DemoPage() {
       <header className="topbar">
         <Logo />
         <span className="muted demo-note">Simulated city, running in your browser</span>
-        <div className="account"><a href="#/login">Log in</a></div>
+        <div className="account"><ThemeButton /><a href="#/login">Log in</a></div>
       </header>
 
       <div className="layout">

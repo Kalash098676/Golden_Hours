@@ -2,6 +2,7 @@ import { useState } from 'react';
 import Icon from './Icon.jsx';
 import Logo from './Logo.jsx';
 import StatusBadge from './StatusBadge.jsx';
+import ThemeButton from './ThemeButton.jsx';
 
 const STORAGE_KEY = 'goldenhour.menu';
 const ROLES = { admin: 'Administrator', dispatcher: 'Dispatcher', hospital: 'Hospital', driver: 'Driver' };
@@ -39,6 +40,7 @@ export default function Sidebar({ pages, current, user, requests, connection, on
       </nav>
       <div className="sidebar-foot">
         {connection && <StatusBadge connection={connection} />}
+        <ThemeButton className="theme-switch" withWord />
         <button type="button" className="fold" aria-expanded={!narrow} title={narrow ? 'Wide menu' : undefined} onClick={fold}>
           <Icon name={narrow ? 'unfold' : 'fold'} /><span className="word">{narrow ? 'Wide menu' : 'Narrow menu'}</span>
         </button>

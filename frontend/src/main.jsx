@@ -9,10 +9,12 @@ import 'leaflet/dist/leaflet.css';
 import './styles/app.css';
 import './styles/demo.css';
 import { watchErrors } from './api/reportError.js';
+import { watchTheme } from './theme.js';
 import App from './App.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 
 watchErrors();
+watchTheme();
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <ErrorBoundary>
