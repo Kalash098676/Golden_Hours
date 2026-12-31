@@ -25,6 +25,22 @@ jobs:
       - run: npm ci
       - run: npm test
 
+  # Mistakes in the code, passwords in Git, and packages with known security problems.
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # every old version, for the search for secrets
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npx --yes eslint@10.17.0 .
+      - run: npm run find:secrets -- --history
+        working-directory: backend
+      - run: for folder in backend frontend e2e; do (cd $folder && npm audit --audit-level=high) || exit 1; done
+      - run: pipx run pip-audit==2.10.1 -r ml/requirements.txt
+
   frontend:
     runs-on: ubuntu-latest
     defaults:
