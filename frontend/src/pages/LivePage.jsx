@@ -71,6 +71,7 @@ export default function LivePage({ user, onConnection }) {
       onFollowEnd: () => setFollowed(null),
       onAmbulance: (id) => handleAmbulance.current(id),
       overview: true,
+      calm: true,
     });
     cityMap.current = map;
     let active = true;

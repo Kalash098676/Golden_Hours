@@ -19,6 +19,12 @@ function labelIcon(className, text, size) {
   return L.divIcon({ html: element, className: '', iconSize: size });
 }
 
+/** A short text below a symbol. It is drawn by the style, because the lists next to the map say the same. */
+function withTag(icon, text) {
+  icon.options.html.dataset.tag = text;
+  return icon;
+}
+
 function popupText(title, lines) {
   const element = document.createElement('div');
   const heading = document.createElement('strong');
@@ -53,6 +59,8 @@ const FIRST_NAMES = 6; // longest roads, named earlier than the others
 const FIRST_NAMES_ZOOM = 14;
 const ALL_NAMES_ZOOM = 15;
 const SEVERITY_MARKS = { 1: 'C', 2: 'S', 3: 'N' }; // letters, so colour is not the only sign
+const SEVERITY_NAMES = { 1: 'Critical', 2: 'Serious', 3: 'Normal' };
+const LIGHTS_ZOOM = 16; // from here on there is room for every light of a junction
 
 const GROUP_PIXELS = 34; // about one marker wide
 const FAR_ZOOM = 14; // from here outwards there is little space
@@ -68,9 +76,10 @@ const ambulancePopup = (code, location) => popupText(code, [
  * @param {() => void} [options.onFollowEnd]  called when the user drags the map away from a followed ambulance
  * @param {(id: string) => void} [options.onAmbulance]  called for a click on an ambulance, instead of a small text
  * @param {boolean} [options.overview]  true: a button that shows the whole city
+ * @param {boolean} [options.calm]  true: zoomed out, a junction is one small symbol unless it is held for an ambulance
  * @param {boolean} [options.drawn]  true: draw only our own roads, without tiles from a map service
  */
-export function createCityMap(container, { onClick, onAmbulance, overview = false, onFollowEnd = () => {}, zoom = 15, wheelZoom = true, drawn = false }) {
+export function createCityMap(container, { onClick, onAmbulance, overview = false, onFollowEnd = () => {}, zoom = 15, wheelZoom = true, calm = false, drawn = false }) {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const map = L.map(container, { center: CENTER, zoom, minZoom: 13, maxZoom: 19, scrollWheelZoom: wheelZoom });
   if (drawn) map.attributionControl.addAttribution(tilesFrom().attribution); // the roads come from OpenStreetMap too
@@ -158,6 +167,7 @@ export function createCityMap(container, { onClick, onAmbulance, overview = fals
 
   const showDistance = () => {
     container.classList.toggle('map-far', map.getZoom() <= FAR_ZOOM);
+    container.classList.toggle('map-calm', calm && map.getZoom() < LIGHTS_ZOOM);
     container.classList.toggle('map-farthest', map.getZoom() < FAR_ZOOM);
   };
   map.on('zoomend', () => { showDistance(); arrange(); });
@@ -293,8 +303,9 @@ export function createCityMap(container, { onClick, onAmbulance, overview = fals
       for (const light of junction.lights) {
         const changing = state === 'YELLOW' ? 'yellow' : 'green';
         const colour = light.phase === phase && state !== 'ALL_RED' ? changing : 'red';
-        light.element.className = `signal-light signal-${colour}`;
+        light.element.className = `signal-light signal-${colour}${corridorFor === null ? '' : ' held'}`;
       }
+      junction.symbol.classList.toggle('held', corridorFor !== null);
       junction.ring.getElement()?.classList.toggle('active', corridorFor !== null);
     }
   }
@@ -311,7 +322,7 @@ export function createCityMap(container, { onClick, onAmbulance, overview = fals
     const position = pin ?? crossing; // the exact place, if it is known
     // Once the patient is on board, the marker has done its job.
     const visible = ['WAITING', 'TO_PATIENT', 'ON_SCENE'].includes(status);
-    const icon = labelIcon(`emergency-marker severity-${severity}`, SEVERITY_MARKS[severity], [26, 26]);
+    const icon = withTag(labelIcon(`emergency-marker severity-${severity}`, SEVERITY_MARKS[severity], [26, 26]), SEVERITY_NAMES[severity]);
     if (visible && emergencies.has(id)) {
       emergencies.get(id).setIcon(icon); // the driver may have changed the severity
     } else if (visible) {
@@ -351,6 +362,10 @@ export function createCityMap(container, { onClick, onAmbulance, overview = fals
       L.polyline(roads, { renderer: canvas, pane: 'roads', color: '#6d87a8', weight: 1.5, interactive: false }).addTo(roadLayer);
       for (const { id, name, position, approaches } of list) {
         const ring = L.circleMarker(position, { radius: 20, className: 'corridor-ring', interactive: false }).addTo(signalLayer);
+        const symbol = labelIcon('signal-symbol', '', [9, 19]);
+        L.marker(position, { icon: symbol, title: `Signal at ${name}`, alt: `Signal at ${name}`, keyboard: false })
+          .bindPopup(popupText(name, ['Location from OpenStreetMap', 'Timings are simulated', 'Zoom in to see its lights']))
+          .addTo(signalLayer);
         const lights = approaches.map((approach) => {
           const icon = labelIcon('signal-light', '', [12, 12]);
           L.marker(approach.position, { icon, alt: `Signal at ${name}`, keyboard: false })
@@ -358,7 +373,7 @@ export function createCityMap(container, { onClick, onAmbulance, overview = fals
             .addTo(signalLayer);
           return { element: icon.options.html, phase: approach.phase };
         });
-        junctions.set(id, { ring, lights, last: '' });
+        junctions.set(id, { ring, lights, symbol: symbol.options.html, last: '' });
       }
       showSignals(latestSignals);
     },
@@ -368,7 +383,7 @@ export function createCityMap(container, { onClick, onAmbulance, overview = fals
       hospitals.clear();
       for (const hospital of list) {
         const { id, name, position } = hospital;
-        const icon = labelIcon('hospital-marker', 'H', [26, 26]);
+        const icon = withTag(labelIcon('hospital-marker', 'H', [26, 26]), name);
         const marker = L.marker(position, { icon, title: name, alt: `Hospital: ${name}` })
           .bindPopup(() => hospitalPopup(hospitals.get(id).hospital)) // made when it opens, so the age is right
           .addTo(hospitalLayer);

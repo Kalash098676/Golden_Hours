@@ -65,6 +65,7 @@ export default function DemoPage() {
       overview: true,
       zoom: window.innerWidth < 760 ? 14 : 15,
       drawn: true,
+      calm: true,
     });
     cityMap.current = map;
     const newTrip = createTripWatcher();

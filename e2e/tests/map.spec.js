@@ -20,6 +20,17 @@ for (const [device, viewport] of [['a computer', { width: 1280, height: 900 }], 
       expect(await map.locator('.ambulance-marker').count() + inGroups).toBe(6);
     }).toPass();
 
+    // Zoomed out, a junction is one symbol. Its lights come when there is room.
+    await expect(map.locator('.signal-symbol').first()).toBeVisible();
+    await expect(map.locator('.signal-light:not(.held)').first()).toBeHidden();
+    await expect(async () => {
+      await page.getByRole('button', { name: 'Zoom in' }).click();
+      await expect(map.locator('.signal-symbol').first()).toBeHidden({ timeout: 700 });
+    }).toPass();
+    await expect(map.locator('.signal-light').first()).toBeVisible();
+    await expect(map.locator('.signal-symbol').first()).toBeHidden();
+    await page.getByRole('button', { name: 'Show the whole city' }).click();
+
     await openKey(page);
     await layer(page, 'Hospital, click for beds').uncheck();
     await expect(map.locator('.hospital-marker')).toHaveCount(0);

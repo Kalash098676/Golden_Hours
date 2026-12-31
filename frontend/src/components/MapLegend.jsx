@@ -11,7 +11,7 @@ const LAYERS = [
     </span>
   )],
   ['hospitals', 'Hospital, click for beds', <span className="hospital-marker">H</span>],
-  ['signals', 'Signal, dashed ring: held for an ambulance', (
+  ['signals', 'Signal, zoom in for its lights. Dashed ring: held for an ambulance', (
     <span className="signal-pair"><i className="signal-light signal-red" /><i className="signal-light signal-yellow" /><i className="signal-light signal-green" /></span>
   )],
   ['routes', 'Route of an ambulance', <svg width="34" height="8" aria-hidden="true"><path className="route-line" d="M0 4h34" /></svg>],
@@ -28,7 +28,15 @@ export default function MapLegend({ layers, expected, realOnly = false }) {
   const hidden = kinds.filter(([key]) => !layers.shown[key]).length;
   return (
     <details className="map-legend">
-      <summary>Map key and filters{hidden > 0 && ` (${hidden} hidden)`}</summary>
+      <summary>
+        <span>Map key and filters{hidden > 0 && ` (${hidden} hidden)`}</span>
+        <span className="short-key" aria-hidden="true">
+          <span className="ambulance-marker">A1</span>Free
+          <span className="ambulance-marker busy">A1</span>Busy
+          <span className="emergency-marker still severity-1">C</span>Patient
+          <span className="hospital-marker">H</span>Hospital
+        </span>
+      </summary>
       <ul>
         {kinds.map(([key, text, symbol]) => (
           <li key={key}>
