@@ -23,6 +23,7 @@ export async function ensureIndexes(db) {
   await Promise.all([
     db.collection('users').createIndex({ username: 1 }, { unique: true }),
     db.collection('auditLog').createIndex({ at: 1 }, { expireAfterSeconds: KEEP_DAYS * 24 * 3600 }),
+    db.collection('endedLogins').createIndex({ until: 1 }, { expireAfterSeconds: 0 }),
     db.collection('registrations').createIndex({ codeHash: 1 }, { unique: true }),
     db.collection('registrations').createIndex({ status: 1, createdAt: 1 }),
     db.collection('races').createIndex({ createdAt: -1 }),

@@ -324,10 +324,12 @@ tbody th { color: var(--text); }
 #root > .centre-page > .register { width: min(560px, 100%); }
 #root > .centre-page h1 { font: 600 1.8rem/1.15 var(--condensed); }
 #root > .centre-page button.primary { min-height: 46px; font-size: 1rem; }
-.login > label:not(.toggle), .race-form label, .rows label, .add-form label { display: grid; gap: 4px; color: var(--muted); font-size: 0.8125rem; }
+.two-factor { display: grid; gap: 12px; justify-items: start; }
+.two-factor .password { font-size: 1.15rem; }
+.two-factor > label, .login > label:not(.toggle), .race-form label, .rows label, .add-form label { display: grid; gap: 4px; color: var(--muted); font-size: 0.8125rem; }
 .login .toggle { margin: -8px 0 0; }
 .login .toggle input { margin-left: 0; }
-.login > label input { min-height: 44px; }
+.two-factor > label input, .login > label input { min-height: 44px; }
 .login .error { margin: 0; }
 .login summary { cursor: pointer; }
 .login details p { margin-top: 8px; line-height: 1.5; }

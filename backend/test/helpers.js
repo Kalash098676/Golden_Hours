@@ -51,6 +51,17 @@ export function memoryUsers(list = []) {
       list.push({ ...user, id: `user${list.length}` });
       return list.at(-1);
     },
+    async setTwoFactor(id, twoFactor) {
+      const user = list.find((item) => item.id === id);
+      Object.assign(user, { twoFactor: twoFactor ?? undefined, version: (user.version ?? 0) + 1 });
+      return { ...user, twoFactor: Boolean(twoFactor) };
+    },
+    async useStep(id, step) {
+      const { twoFactor } = list.find((item) => item.id === id);
+      if (twoFactor.lastStep >= step) return false;
+      twoFactor.lastStep = step;
+      return true;
+    },
     remove: async (id) => { list.splice(list.findIndex((user) => user.id === id), 1); },
     listAll: async () => list,
     async updateDispatcher(id, changes) {

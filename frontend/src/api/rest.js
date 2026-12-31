@@ -2,8 +2,7 @@ import { apiUrl } from './server.js';
 import { endSession, getSession } from './session.js';
 
 /** Calls the backend and turns every failure into an Error with a clear message. */
-async function request(method, path, body) {
-  const token = getSession()?.token;
+async function request(method, path, body, token = getSession()?.token) {
   let response;
   try {
     response = await fetch(apiUrl(path), {
@@ -29,7 +28,12 @@ async function request(method, path, body) {
 const get = (path) => request('GET', path);
 
 /** keep: stay logged in on this phone. The server allows it only for drivers. */
-export const logIn = (username, password, keep = false) => request('POST', '/auth/login', { username, password, ...(keep && { keep }) });
+export const logIn = (username, password, keep = false, code = undefined) => request('POST', '/auth/login', { username, password, ...(keep && { keep }), code });
+/** Ends this login on the server too. Logging out here works without an answer. */
+export const logOutOnServer = () => fetch(apiUrl('/auth/logout'), { method: 'POST', keepalive: true, headers: { Authorization: `Bearer ${getSession()?.token}` } }).catch(() => {});
+/** token: of a login that has to set up its second step first. */
+export const startTwoFactor = (password, token) => request('POST', '/auth/two-factor/start', { password }, token);
+export const confirmTwoFactor = (code, token) => request('POST', '/auth/two-factor/confirm', { code }, token);
 
 export const getNetwork = () => get('/network');
 export const getFinishedEmergencies = () => get('/emergencies?status=COMPLETED&limit=5');

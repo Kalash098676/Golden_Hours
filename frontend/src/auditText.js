@@ -2,6 +2,9 @@
 
 const TEXT = {
   login: () => 'Logged in',
+  logout: () => 'Logged out',
+  'login.wrongCode': () => 'Wrong code at login',
+  'twoFactor.on': () => 'Turned on the second login step',
   'login.failed': () => 'Wrong password at login',
   'ambulance.add': (what) => `Added ambulance ${what}`,
   'ambulance.move': (what) => `Moved ambulance ${what}`,

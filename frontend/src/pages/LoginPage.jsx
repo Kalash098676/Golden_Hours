@@ -2,12 +2,15 @@ import { useState } from 'react';
 import { logIn } from '../api/rest.js';
 import Logo from '../components/Logo.jsx';
 import { readLanguage, TEXTS } from '../driverText.js';
+import TwoFactorSetup, { CodeField } from '../components/TwoFactorSetup.jsx';
 import { useAttempt } from '../hooks/useAttempt.js';
 
 export default function LoginPage({ message, onLogIn }) {
   const [sending, setSending] = useState(false);
   const [visible, setVisible] = useState(false);
-  const { error, attempt } = useAttempt();
+  const [entered, setEntered] = useState(null); // name and password, while the server waits for the code
+  const [setupToken, setSetupToken] = useState(null);
+  const { error, setError, attempt } = useAttempt();
   const [language] = useState(readLanguage); // chosen earlier on the driver page of this phone
   const text = TEXTS[language];
 
@@ -15,9 +18,49 @@ export default function LoginPage({ message, onLogIn }) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     setSending(true);
-    const session = await attempt(() => logIn(form.get('username'), form.get('password'), form.has('keep')));
+    const login = entered ?? { username: form.get('username'), password: form.get('password'), keep: form.has('keep') };
+    let needsCode = false;
+    const session = await attempt(async () => {
+      try {
+        return await logIn(login.username, login.password, login.keep, form.get('code')?.trim());
+      } catch (loginError) {
+        if (loginError.code !== 'CODE_NEEDED') throw loginError;
+        needsCode = true;
+        return null;
+      }
+    });
     setSending(false);
-    if (session) onLogIn(session);
+    if (needsCode) setEntered(login);
+    else if (session?.user.mustSetUp) setSetupToken(session.token);
+    else if (session) onLogIn(session);
+  }
+
+  if (setupToken) {
+    return (
+      <main className="centre-page">
+        <div className="login">
+          <Logo />
+          <h1>Secure your login</h1>
+          <p>With real ambulances, a password alone is not enough.</p>
+          <TwoFactorSetup token={setupToken} onDone={onLogIn} />
+        </div>
+      </main>
+    );
+  }
+  if (entered) {
+    return (
+      <main className="centre-page">
+        <form className="login" onSubmit={submit}>
+          <Logo />
+          <h1>One more step</h1>
+          {error && <p className="error" role="alert">{error}</p>}
+          <CodeField />
+          <button type="submit" className="primary" disabled={sending}>{sending ? 'Logging in…' : 'Log in'}</button>
+          <button type="button" className="link" onClick={() => { setEntered(null); setError(''); }}>Use another login</button>
+          <p className="muted">Lost your phone? An admin can reset this step for you.</p>
+        </form>
+      </main>
+    );
   }
 
   return (

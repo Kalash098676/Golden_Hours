@@ -20,6 +20,7 @@
     "plan:spots": "node scripts/planSpots.js",
     "record:scenarios": "node scripts/recordScenarios.js",
     "find:story": "node scripts/findStory.js",
+    "reset:two-factor": "node --env-file-if-exists=.env scripts/resetTwoFactor.js",
     "test:alert": "node --env-file-if-exists=.env scripts/testAlert.js",
     "import:osm": "node scripts/importOsm.js",
     "test": "node --test \"test/**/*.test.js\""

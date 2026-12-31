@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { getRegistrations } from './api/rest.js';
+import { getRegistrations, logOutOnServer } from './api/rest.js';
 import { endSession, getSession, onStorageChange, saveSession, whenSessionEnds } from './api/session.js';
 import Sidebar, { readNarrow } from './components/Sidebar.jsx';
 import ThemeButton from './components/ThemeButton.jsx';
@@ -113,6 +113,7 @@ export default function App() {
   }
 
   function logOut() {
+    logOutOnServer();
     window.location.hash = '#/';
     endSession();
   }

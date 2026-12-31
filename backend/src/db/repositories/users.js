@@ -6,8 +6,8 @@ const DUPLICATE_KEY = 11000;
 
 export function createUserRepository(db) {
   const collection = db.collection('users');
-  const toPublic = ({ _id, passwordHash, ...rest }) => ({ id: String(_id), ...rest });
-  const NO_HASH = { passwordHash: 0 };
+  const toPublic = ({ _id, passwordHash, twoFactor, ...rest }) => ({ id: String(_id), ...rest, ...(twoFactor && { twoFactor: true }) });
+  const NO_HASH = { passwordHash: 0, 'twoFactor.secret': 0 };
   return {
     async findByUsername(username) {
       const document = await collection.findOne({ username });
@@ -25,6 +25,22 @@ export function createUserRepository(db) {
         if (error.code === DUPLICATE_KEY) return null;
         throw error;
       }
+    },
+
+    /** Turns the second step on, or off with null, and ends the logins. @param {{ secret: string, lastStep: number }|null} twoFactor */
+    async setTwoFactor(id, twoFactor) {
+      const document = await collection.findOneAndUpdate(
+        { _id: new ObjectId(id) },
+        { ...(twoFactor ? { $set: { twoFactor } } : { $unset: { twoFactor: '' } }), $inc: { version: 1 } },
+        { returnDocument: 'after', projection: NO_HASH },
+      );
+      return document && toPublic(document);
+    },
+
+    /** Marks a code as used. False if this one or a later one was used before. */
+    async useStep(id, step) {
+      const result = await collection.updateOne({ _id: new ObjectId(id), 'twoFactor.lastStep': { $lt: step } }, { $set: { 'twoFactor.lastStep': step } });
+      return result.modifiedCount === 1;
     },
 
     async remove(id) {

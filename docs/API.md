@@ -38,7 +38,10 @@ A failed request answers with a code for programs and a message for people:
 | `GET /api/health` | For monitoring: 200 if the database answers and calls are being saved, otherwise 503 |
 | `GET /api/alive` | For the host: 200 as long as the server runs |
 | `POST /api/client-errors` | `message`, `page`, `source`. An error on a page, only written to the server log |
-| `POST /api/auth/login` | `username`, `password`, `keep` (drivers only). Gives `token` and `user` |
+| `POST /api/auth/login` | `username`, `password`, `keep` (drivers only), `code`. Gives `token` and `user`. `CODE_NEEDED`: send it again with the `code` from the app. If `user.mustSetUp` is true, the token works for 15 minutes and only for the two routes below |
+| `POST /api/auth/two-factor/start` | Turns on the second login step: staff with `FLEET_MODE=real`, otherwise only admins. `password`, unless `mustSetUp`. Gives `secret` and `link` for the app |
+| `POST /api/auth/two-factor/confirm` | `code` from the app. Ends the older logins and gives a new `token` and `user` |
+| `POST /api/auth/logout` | Ends this login on the server |
 | `GET /api/registrations/places` | Junctions to choose from in the registration form |
 | `POST /api/registrations` | A hospital asks to join: `name`, `position`, `specialties`, `totalBeds`, `ambulances` (1 to 5 places), `password`. Gives a private `code` |
 | `POST /api/registrations/status` | `code`. Says if the request waits, was approved or was rejected |

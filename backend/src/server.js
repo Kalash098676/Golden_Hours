@@ -3,6 +3,8 @@
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { createSessions } from './auth/sessions.js';
+import { createVault } from './auth/twoFactor.js';
+import { createEndedLoginRepository } from './db/repositories/endedLogins.js';
 import { createTokens } from './auth/tokens.js';
 import { readConfig } from './config.js';
 import { atRealTime, createWorld } from './core/engine.js';
@@ -181,8 +183,12 @@ async function main() {
 
   const phones = createPhones({ onChange: (list) => hub?.broadcast({ type: 'phones.updated', payload: { phones: list } }) });
   const users = createUserRepository(db);
+  const endedLogins = createEndedLoginRepository(db);
+  const logoutRecorder = createRecorder({ save: (entry) => endedLogins.save(entry) });
+  const [versions, ended] = await Promise.all([users.tokenVersions(), endedLogins.list()]);
   const sessions = createSessions({
-    tokens: createTokens(config.jwtSecret), versions: await users.tokenVersions(), onEnd: (id) => hub?.endSession(id),
+    tokens: createTokens(config.jwtSecret), versions, ended,
+    onEnd: (id) => hub?.endSession(id), onEndOne: (id) => hub?.endLogin(id), saveEnded: logoutRecorder.record,
   });
   const app = createApp({
     waitUntilSaved: recorder.waitUntilSaved,
@@ -193,6 +199,7 @@ async function main() {
     graph,
     demand,
     sessions,
+    vault: createVault(config.jwtSecret),
     behindProxy: config.behindProxy,
     audit: { record: (entry) => auditRecorder.record({ id: auditLog.newId(), at: new Date(), ...entry }), list: auditLog.list },
     users,
@@ -239,7 +246,7 @@ async function main() {
     phones.removeAll();
     hub?.close();
     server.close();
-    await Promise.all([stateRecorder, recorder, decisionRecorder, congestionRecorder, raceRecorder, auditRecorder].map((each) => each.stop()));
+    await Promise.all([stateRecorder, recorder, decisionRecorder, congestionRecorder, raceRecorder, auditRecorder, logoutRecorder].map((each) => each.stop()));
     await told;
     await client.close();
     process.exit(exitCode);

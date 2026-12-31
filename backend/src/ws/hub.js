@@ -134,6 +134,10 @@ export function createHub({ server, allowedOrigins, verifyToken, getSnapshot, ge
     endSession(userId) {
       for (const [socket, { user }] of clients) if (user.id === userId) endLogin(socket, 'Login ended');
     },
+    /** After somebody logged out: only the pages of this login. */
+    endLogin(loginId) {
+      for (const [socket, { user }] of clients) if (user.loginId === loginId) endLogin(socket, 'Logged out');
+    },
     close() {
       clearInterval(heartbeat);
       for (const socket of wss.clients) socket.close(1001, 'Server stopping');
