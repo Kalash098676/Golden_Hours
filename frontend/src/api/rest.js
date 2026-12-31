@@ -42,6 +42,7 @@ export const confirmTwoFactor = (code, token) => request('POST', '/auth/two-fact
 
 export const getNetwork = () => get('/network');
 export const getFinishedEmergencies = () => get('/emergencies?status=COMPLETED&limit=5');
+export const getSignalPriority = () => get('/signal-priority');
 export const getSignalDecisions = () => get('/signal-decisions?limit=5');
 export const getTrafficLevels = () => get('/traffic/levels');
 export const getCoverage = () => get('/coverage');

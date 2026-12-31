@@ -38,11 +38,15 @@ export function shareLocation({
   function start() {
     askedAt = now();
     watch = geolocation.watchPosition(
-      ({ coords: { latitude, longitude, accuracy }, timestamp }) => {
+      ({ coords: { latitude, longitude, accuracy, speed, heading }, timestamp }) => {
         if (!active) return;
         hadLocation = true;
         position = toSend([latitude, longitude]);
-        reading = { accuracy, capturedAt: Math.min(Math.round(timestamp), now()) };
+        reading = {
+          accuracy, capturedAt: Math.min(Math.round(timestamp), now()),
+          // Many devices do not know them, and one that stands still has no direction (NaN).
+          ...(Number.isFinite(speed) && speed >= 0 && speed <= 100 && { speed }), ...(Number.isFinite(heading) && { heading }),
+        };
       },
       ({ code }) => {
         if (!active) return;

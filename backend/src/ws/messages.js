@@ -39,8 +39,15 @@ function nextSignal(graph, world, ambulance, cost) {
 
 const round = (value, digits) => Number(value.toFixed(digits));
 
+/** How good and how old the place of a real vehicle is. The age is counted here, because the clock of a browser can be wrong. */
+function gpsView({ mode, gps }, now) {
+  if (mode !== 'GPS' || !gps?.heardAt) return null;
+  const { accuracy, heardAt, speedKmh, heading } = gps;
+  return { accuracy: Math.round(accuracy), ageSeconds: Math.max(0, Math.round((now - heardAt) / 1000)), speedKmh: speedKmh === null ? null : Math.round(speedKmh), heading: heading === null ? null : Math.round(heading) };
+}
+
 /** Small and frequent: about 5 per second. */
-export function stateMessage(graph, world, settings) {
+export function stateMessage(graph, world, settings, now = Date.now()) {
   const cost = travelTimesNow(graph, world);
   return {
     type: 'state',
@@ -61,12 +68,14 @@ export function stateMessage(graph, world, settings) {
         ...signalHelp(world, ambulance),
         duty: ambulance.duty,
         location: isLost(ambulance) ? 'LOST' : ambulance.mode, // DEMO, GPS, LOST or null
+        ...(ambulance.mode === 'GPS' && { gps: gpsView(ambulance, now) }),
         offMap: ambulance.mode === 'GPS' && ambulance.offMap === true,
         // Driving to a patient or a hospital where our map has no road
         noRoute: ambulance.emergencyId !== null && !ambulance.route && ambulance.status !== 'ON_SCENE',
         free: canDispatch(ambulance),
         etaSeconds: ambulance.route && Math.ceil(secondsRemaining(graph, ambulance.route, cost)),
         metersLeft: ambulance.route && Math.round(metersRemaining(graph, ambulance.route)),
+        routeMeters: ambulance.route && Math.round(metersRemaining(graph, { ...ambulance.route, edgeIndex: 0, offset: 0 })),
       })),
       // Short on purpose, as this is sent 5 times a second:
       // [junction id, green or changing phase, state, ambulance being helped]

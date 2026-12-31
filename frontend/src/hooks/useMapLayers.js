@@ -10,5 +10,10 @@ export function useMapLayers(cityMap) {
     cityMap.current.setVisible(layer, visible);
   }, [cityMap]);
   const showAll = useCallback(() => Object.keys(ALL).forEach((layer) => show(layer, true)), [show]);
-  return { shown, show, showAll };
+  const [style, setStyleState] = useState('calm');
+  const setStyle = useCallback((next) => {
+    setStyleState(next);
+    cityMap.current.setStyle(next);
+  }, [cityMap]);
+  return { shown, show, showAll, style, setStyle };
 }

@@ -56,7 +56,7 @@ A failed request answers with a code for programs and a message for people:
 | Request | What it does |
 |---|---|
 | `GET /api/auth/me` | Who is logged in |
-| `GET /api/network` | The roads to draw |
+| `GET /api/network` | The roads to draw, with their names in `streets` |
 
 ## Emergencies
 
@@ -94,7 +94,7 @@ Each request is about the driver's own ambulance, which the server takes from th
 |---|---|---|
 | `GET /api/driver/ambulance` | Driver | The code of the ambulance, its hospital and the `serviceArea` (`south, west, north, east`) |
 | `POST /api/driver/confirm` | Driver | "This is my ambulance" |
-| `POST /api/driver/location` | Driver | `mode` `GPS` with `position`, sent again and again, or `DEMO` with or without one. GPS also has `accuracy` (metres), `capturedAt` and `sentAt` (ms by the clock of the phone) and `sequence`, all four required with `FLEET_MODE=real`. 204, or 200 with `ignored` and `message` if the reading was too old, inaccurate, out of order or an impossible jump |
+| `POST /api/driver/location` | Driver | `mode` `GPS` with `position`, sent again and again, or `DEMO` with or without one. GPS also has `accuracy` (metres), `capturedAt` and `sentAt` (ms by the clock of the phone) and `sequence`, all four required with `FLEET_MODE=real`. 204, or 200 with `ignored` and `message` if the reading was too old, inaccurate, out of order or an impossible jump. Optional: `speed` (metres a second) and `heading` (degrees from north), only shown to people |
 | `POST /api/driver/location/stop` | Driver | The phone stops sharing its place |
 | `POST /api/driver/duty` | Driver | `onDuty` true or false |
 | `POST /api/driver/step` | Driver | `status`: the step that is finished now, such as `TO_PATIENT`. With real ambulances also `emergencyId` and `agoSeconds`, for a step that waited on the phone. 409 with `STEP_DONE` (it had arrived), `TOO_EARLY` (an earlier step is missing) or `CALL_OVER` |
@@ -137,6 +137,8 @@ Each request is about the hospital's own data.
 | `GET /api/signals` | Staff | The simulated signals and their timings |
 | `PATCH /api/signals/:junctionId` | Admin | New timings |
 | `GET /api/signal-decisions` | Staff | Who got a green light, and why. `limit` |
+| `GET /api/signal-priority` | Staff | `controller`: `SIMULATED`, or `null` with real ambulances. `requests`: open and newest ended ones, each with `state` and every step |
+| `POST /api/signal-priority` | Staff | `ambulanceId`, `junctionId`. Asks again for a signal that this ambulance reaches soon. 200 if it was asked already. 409 `NO_CONTROLLER` with real ambulances. **It never reaches a real traffic light** |
 | `POST /api/routes/compare` | Staff | `from`, `to`. Dijkstra and A* side by side |
 | `PATCH /api/simulation` | Admin | `paused`, `speed` (1, 5, 10), `hour`, `dayType`, `corridorEnabled`, `corridorThreshold`, `autoMove` |
 

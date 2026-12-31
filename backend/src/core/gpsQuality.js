@@ -27,10 +27,12 @@ const isPossible = (from, to) => {
  * @param {number[]} position
  * @param {object} quality    { accuracy, capturedAt, ageSeconds, sequence }. Accuracy in metres, capturedAt in ms by the
  *   clock of the phone. A page from before there was quality sends none, and then every reading counts.
+ *   heardAt: when this place was true, in ms by the clock of the server. speedKmh and heading (degrees from north) are
+ *   only shown to people, nothing is decided with them
  * @returns {{ ignored?: string, repeated?: boolean, gps: object }}  gps: what to remember for the next reading
  */
-export function judgeReading(last, position, { accuracy = 0, capturedAt = null, ageSeconds = 0, sequence = null }) {
-  const reading = { position, accuracy, capturedAt, sequence };
+export function judgeReading(last, position, { accuracy = 0, capturedAt = null, ageSeconds = 0, sequence = null, heardAt, speedKmh = null, heading = null }) {
+  const reading = { position, accuracy, capturedAt, sequence, ...(heardAt !== undefined && { heardAt, speedKmh, heading }) };
   const ignore = (ignored, changes) => ({ ignored, gps: { ...last, ...changes } });
   if (accuracy > WORST_ACCURACY_M) return ignore('INACCURATE');
   if (ageSeconds > MAX_AGE_SECONDS) return ignore('OLD');

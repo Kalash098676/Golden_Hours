@@ -80,5 +80,59 @@ test('the staff map shows where calls are expected', async ({ page }) => {
   await layer(page, 'Where calls are expected').check();
   await expect(page.locator('.expected-label')).toHaveCount(3);
   await page.locator('.fleet button').first().click();
-  await expect(page.locator('.route-card')).toContainText('Moved by');
+  await expect(page.locator('.route-card')).toContainText('SIMULATED'); // never called live
+});
+
+test('search, own place, ruler and a background that does not load', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, geolocation: { latitude: 13.05, longitude: 77.6, accuracy: 20 }, permissions: ['geolocation'] });
+  const page = await context.newPage();
+  await page.route('https://tile.openstreetmap.org/**', (route) => route.abort());
+  await page.goto('/#/login');
+  await page.getByLabel('Username').fill('admin');
+  await page.getByLabel('Password', { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD);
+  await page.getByRole('button', { name: 'Log in', exact: true }).click();
+  await expect(page.getByText('The background map does not load.')).toBeVisible();
+
+  const search = page.getByRole('searchbox', { name: 'Search the map' });
+  await search.fill('sujatha');
+  await page.getByRole('button', { name: 'Sujatha Hospital Hospital' }).click();
+  await expect(page.locator('.found-place')).toBeVisible();
+  await search.fill('Eiffel Tower');
+  await expect(page.getByText('Nothing found.')).toBeVisible();
+  await page.getByRole('button', { name: 'Clear the search' }).click();
+  await expect(page.locator('.found-place')).toHaveCount(0);
+
+  const sent = [];
+  page.on('request', (request) => { if (request.url().includes('/api/')) sent.push(`${request.url()} ${request.postData()}`); });
+  await page.getByRole('button', { name: 'My location' }).click();
+  await expect(page.getByText('outside the area with our roads')).toBeVisible();
+  await expect(page.locator('.map .own-place')).toBeVisible();
+  expect(sent.filter((text) => text.includes('13.05'))).toEqual([]); // the server never hears it
+  await context.clearPermissions();
+  await page.getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect(page.locator('.map .own-place')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'All vehicles' }).click();
+  await page.getByRole('button', { name: 'Measure' }).click();
+  await expect(async () => { // the map takes no clicks while it flies
+    await page.locator('.map').click({ position: { x: 300, y: 400 } });
+    await page.locator('.map').click({ position: { x: 420, y: 480 } });
+    await expect(page.getByText('in a straight line, not along roads')).toBeVisible({ timeout: 700 });
+  }).toPass();
+  await expect(page.getByRole('button', { name: 'Send ambulance' })).toBeHidden(); // measuring creates no call
+  await context.close();
+});
+
+test('a critical call asks the simulated signals, and the page says that they are simulated', async ({ page }) => {
+  await page.goto('/#/login');
+  await page.getByLabel('Username').fill('admin');
+  await page.getByLabel('Password', { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD);
+  await page.getByRole('button', { name: 'Log in', exact: true }).click();
+  await page.getByRole('button', { name: 'Add at map centre' }).click();
+  await page.getByRole('button', { name: 'Send ambulance' }).click();
+  await page.getByRole('button', { name: '5x', exact: true }).click();
+  await page.getByRole('tab', { name: 'Signals' }).click();
+  await expect(page.getByText('SIMULATION MODE')).toBeVisible();
+  await expect(page.getByText(/PRIORITY REQUEST SENT|REQUEST ACKNOWLEDGED|PRIORITY APPROVED|GREEN PRIORITY ACTIVE/).first()).toBeVisible({ timeout: 40_000 });
+  await page.getByRole('button', { name: '1x', exact: true }).click(); // the tests share one simulation
 });

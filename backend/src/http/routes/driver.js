@@ -22,6 +22,8 @@ function requireReason(reason = null) {
   return reason;
 }
 
+const MAX_SPEED_MPS = 100;
+
 /** A phone without network keeps what the driver pressed. Counted with the clock of the phone alone. */
 function requireAgo(agoSeconds = 0) {
   if (!Number.isFinite(agoSeconds) || agoSeconds < 0 || agoSeconds > 24 * 3600) throw invalidInput('agoSeconds must be from 0 to 86400');
@@ -32,13 +34,16 @@ function requireAgo(agoSeconds = 0) {
  * How good a reading is. The age is counted with the clock of the phone alone, because that clock can be wrong.
  * @param {boolean} needed  real ambulances need it; in the simulation an older page may leave it out
  */
-function requireQuality({ accuracy, sequence, capturedAt, sentAt }, needed) {
+function requireQuality({ accuracy, sequence, capturedAt, sentAt, speed = null, heading = null }, needed) {
   if (!needed && [accuracy, sequence, capturedAt, sentAt].every((value) => value === undefined)) return {};
   if (!Number.isFinite(accuracy) || accuracy < 0) throw invalidInput('accuracy must be a number of metres');
   for (const [field, value] of Object.entries({ sequence, capturedAt, sentAt })) {
     if (!Number.isSafeInteger(value) || value < 0) throw invalidInput(`${field} must be a whole number`);
   }
-  return { accuracy, sequence, capturedAt, ageSeconds: (sentAt - capturedAt) / 1000 };
+  if (speed !== null && (!Number.isFinite(speed) || speed < 0 || speed > MAX_SPEED_MPS)) throw invalidInput(`speed must be from 0 to ${MAX_SPEED_MPS} metres a second`);
+  if (heading !== null && (!Number.isFinite(heading) || heading < 0 || heading > 360)) throw invalidInput('heading must be from 0 to 360');
+  const ageSeconds = (sentAt - capturedAt) / 1000;
+  return { accuracy, sequence, capturedAt, ageSeconds, heardAt: Date.now() - Math.max(0, ageSeconds) * 1000, speedKmh: speed === null ? null : speed * 3.6, heading };
 }
 
 export function driverRoutes({ graph, runner, emergencies, ambulances, hospitals, phoneStaleMs, serviceArea = serviceAreaOf(graph), trackers, crewContact = {}, realOnly = false, waitUntilSaved = async () => true }) {
@@ -110,7 +115,7 @@ export function driverRoutes({ graph, runner, emergencies, ambulances, hospitals
 
   // DEMO: the simulator drives, from `position` if there is one. GPS: sent again and again by the phone.
   router.post('/location', async (req, res) => {
-    const { mode, position, ...quality } = requireObject(req.body, ['mode', 'position', 'accuracy', 'sequence', 'capturedAt', 'sentAt']);
+    const { mode, position, ...quality } = requireObject(req.body, ['mode', 'position', 'accuracy', 'sequence', 'capturedAt', 'sentAt', 'speed', 'heading']);
     const { ambulanceId } = req.user;
     requireNoTracker(ambulanceId);
     if (mode === 'DEMO') {

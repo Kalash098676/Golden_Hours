@@ -25,6 +25,8 @@ who somebody is. So it is treated as patient data.
 | Phone number in a vehicle | SMS when nobody answers | Admins | `ambulances` | Until an admin removes it |
 | Steps pressed without network: codes and times, no place | Sending them later | The driver | On the phone | Until sent, at most 24 hours |
 | Who accepted or declined a call, with a reason from a list | Finding the next crew | Dispatchers, admins | `emergencies` | No limit yet **[lawyer]** |
+| Place of somebody who presses "My location" on the map | Finding oneself | Only this person | In the open page, never sent to our server. The provider of the map pictures sees which part is looked at | Until the page closes |
+| Requests to simulated signals: ambulance, junction, urgency, times | Checking the rules | Dispatchers, admins | `priorityRequests` | 30 days |
 | Who did or looked at what | Finding misuse | Admins | `auditLog` | 180 days |
 | Urgency that a driver chose, with the username | Finding mistakes | The hospital of the driver or patient | `emergencies` | No limit yet **[lawyer]** |
 | Registration of a hospital: name, place, departments, beds, ambulances, password hash | Checking the request | Admins | `registrations` | No limit yet **[lawyer]** |

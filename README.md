@@ -45,8 +45,8 @@ GoldenHour works on all four, and measures each of them on its own, so it is cle
 |---|---|---|
 | Choosing waiting spots, sending ambulances, finding and changing routes | Ambulances without a phone, and their speed | A live GPS feed from real ambulances |
 | Live map, and pages for admins, dispatchers, hospitals and drivers | Calls, and the prediction that was learned from them | Real call records |
-| A phone that moves an ambulance by GPS | Traffic, and the model that was trained on it | Real traffic data |
-| Rules for signal priority, by severity | The traffic lights themselves | Signal controllers of the city, with its approval |
+| A phone or tracker that moves an ambulance by GPS, with its age and exactness. Search, own place and ruler on the map | Traffic, and the model that was trained on it | Real traffic data |
+| Rules for signal priority, by severity. Each request is tracked, with its answer | The traffic lights and the controller that answers | Signal controllers of the city, with its approval |
 | Reports, activity log, accounts and roles | Beds, specialties of hospitals, plans | Hospital systems, payment |
 
 The steps to get there are under [Path to a real pilot](#path-to-a-real-pilot).
@@ -403,6 +403,9 @@ year. The map library, the engine and the road data load only on pages that need
   a dispatcher has to decide.
 - **Crews answer.** Only when GoldenHour really sends ambulances (`FLEET_MODE=real`, `SHADOW_MODE=off`): the phone of a crew rings, and they accept or say why
   they cannot. After 30 seconds without an answer the next ambulance is asked, up to three. Then a dispatcher has to decide. The dispatcher can change it at any time.
+- **Where a place comes from.** The panel of an ambulance says `LIVE GPS`, `LAST LOCATION RECEIVED`, `GPS SIGNAL LOST` or `SIMULATED`. A made-up place is never called live.
+- **Requests to signals.** Each request goes from sent to acknowledged, approved and green, or it is rejected, expired or offline. "Green" needs a report from the
+  controller about the light itself. The only controller is a simulated one. With real ambulances there is none, and nothing can reach a real traffic light.
 - **No network.** What a driver presses waits on the phone and is sent once, in order, with the time it was pressed.
 - **Routes.** The page shows the route now and up to two others, with driving time, length, traffic jams and signals. The expected wait at red
   is an average from the signal timings, not a forecast. A route that a dispatcher chose stays, unless traffic makes it clearly slower than it was.
@@ -715,6 +718,8 @@ The page policy is made in `frontend/vite.config.js` and the headers in `fronten
   reading, shows no signals and calls every time an estimate. But traffic is still made up, so an estimate can be far off,
   and bed numbers are only as good as what each hospital reports. Changing this setting ends the open calls, which are
   then listed under "Ended without confirmation".
+- The search on the map knows only the hospitals, streets, junctions and ambulances of our area. Other addresses would need an outside service, which would then see them.
+  There are no satellite pictures and the map cannot be turned. The speed and direction of a phone are shown only if the phone knows them.
 - Accepting calls, ringing a locked phone and the second server were tried only with made-up calls. No push message has reached a real phone, no real SMS service is
   built in, and the limits (30 seconds, three crews) are guesses. A page cannot send its place while the phone is locked: that needs a tracker in the vehicle.
 - Shadow mode does not show how much time could be saved, because no ambulance follows its suggestions. It depends on dispatchers who record every call.

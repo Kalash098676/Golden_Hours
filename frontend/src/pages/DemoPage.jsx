@@ -8,6 +8,7 @@ import ThemeButton from '../components/ThemeButton.jsx';
 import LiveNumbers from '../components/LiveNumbers.jsx';
 import MapForm from '../components/MapForm.jsx';
 import MapLegend from '../components/MapLegend.jsx';
+import MapTools from '../components/MapTools.jsx';
 import RouteCard from '../components/RouteCard.jsx';
 import MoveSuggestion from '../components/MoveSuggestion.jsx';
 import Notices from '../components/Notices.jsx';
@@ -25,6 +26,7 @@ import { SEVERITIES, TYPES } from '../labels.js';
 import { updateMap } from '../map/applyMessage.js';
 import { createTripWatcher } from '../map/autoView.js';
 import { createCityMap } from '../map/cityMap.js';
+import { fixedPlaces } from '../map/places.js';
 import { CONGESTION_FIELDS, EMERGENCY_FIELDS } from '../mapFields.js';
 import { initialState, liveReducer } from '../state/liveState.js';
 
@@ -48,6 +50,7 @@ export default function DemoPage() {
   const viewNow = useRef(view); // for messages, which arrive outside of a render
   viewNow.current = view;
   const [junctions, setJunctions] = useState([]);
+  const [city, setCity] = useState(null); // for the search
   const [mode, setMode] = useState('emergency'); // what a click on the map adds
   const [place, setPlace] = useState(null);
   const [followed, setFollowed] = useState(null);
@@ -77,6 +80,7 @@ export default function DemoPage() {
           map.setNetwork(payload.network);
           map.setHospitals(payload.hospitals);
           setJunctions(payload.network.junctions);
+          setCity({ ...payload.network, places: fixedPlaces(payload.network, payload.hospitals) });
           setStatus('ready');
         } else if (type === 'story.beat') {
           setBeats((old) => [...old, payload]);
@@ -167,8 +171,7 @@ export default function DemoPage() {
 
   function explore() {
     clearPage();
-    coverage.setView('now');
-    setView('explore');
+    setView('explore'); // a plain map first: coverage colours every road
     send('reset');
   }
 
@@ -191,6 +194,10 @@ export default function DemoPage() {
     const next = id === followed ? null : id;
     setFollowed(next);
     cityMap.current.follow(next);
+  }
+  function leave() {
+    setFollowed(null);
+    cityMap.current.follow(null);
   }
   const followedAmbulance = live.ambulances.find(({ id }) => id === followed);
 
@@ -226,10 +233,11 @@ export default function DemoPage() {
               {mode === 'congestion' && <button type="button" onClick={() => changeMode('emergency')}>Cancel</button>}
             </div>
           )}
+          {exploring && <MapTools cityMap={cityMap} city={city} ambulances={live.ambulances} emergencies={live.emergencies} onAmbulance={(id) => { if (id !== followed) follow(id); }} onLeave={leave} />}
           {exploring && <Notices notices={live.notices} onExpire={removeNotice} />}
           {exploring && <MapLegend layers={layers} expected={expected} />}
           {exploring && followedAmbulance && !place && (
-          <RouteCard ambulance={followedAmbulance} emergencies={live.emergencies} junctions={junctions} onClose={() => follow(null)} />
+          <RouteCard ambulance={followedAmbulance} emergencies={live.emergencies} junctions={junctions} onClose={() => follow(null)} city={city} />
         )}
           {place && (
             <MapForm

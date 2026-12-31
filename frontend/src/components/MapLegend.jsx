@@ -3,6 +3,8 @@ const LAYERS = [
   ['busy', 'Busy ambulance. Filled: the patient is on board', (
     <span className="mark-row"><span className="ambulance-marker busy">A1</span><span className="ambulance-marker busy loaded">A1</span></span>
   )],
+  ['near', 'Close to a signal', <span className="ambulance-marker busy near-signal">A1</span>],
+  ['unsure', 'Its place is not reliable', <span className="ambulance-marker unsure">A1</span>],
   ['patients', 'Patient: Critical, Serious or Normal', (
     <span className="mark-row">
       <span className="emergency-marker still severity-1">C</span>
@@ -18,14 +20,16 @@ const LAYERS = [
   ['jams', 'Traffic jam', <svg width="26" height="26" aria-hidden="true"><circle className="congestion-area" cx="13" cy="13" r="11" /></svg>],
 ];
 
+const STYLES = { calm: 'Calm', plain: 'Detailed', contrast: 'High contrast' };
+
 /**
  * Explains the symbols, and switches each kind on or off. Closed at first, so it does not hide the map.
  * @param {{ shown: object, show: (layer: string, visible: boolean) => void }} layers  from useMapLayers
  * @param {{ data: object|null, shown: boolean, setShown: Function }} expected  from useExpectedCalls
  */
-export default function MapLegend({ layers, expected, realOnly = false }) {
-  const kinds = realOnly ? LAYERS.filter(([key]) => key !== 'signals') : LAYERS;
-  const hidden = kinds.filter(([key]) => !layers.shown[key]).length;
+export default function MapLegend({ layers, expected, realOnly = false, hasBackground = false }) {
+  const kinds = realOnly ? LAYERS.filter(([key]) => key !== 'signals' && key !== 'near') : LAYERS;
+  const hidden = kinds.filter(([key]) => layers.shown[key] === false).length;
   return (
     <details className="map-legend">
       <summary>
@@ -40,10 +44,12 @@ export default function MapLegend({ layers, expected, realOnly = false }) {
       <ul>
         {kinds.map(([key, text, symbol]) => (
           <li key={key}>
-            <label>
-              <input type="checkbox" checked={layers.shown[key]} onChange={(event) => layers.show(key, event.target.checked)} />
-              <span className="symbol" aria-hidden="true">{symbol}</span>{text}
-            </label>
+            {key === 'near' || key === 'unsure' ? <span className="key-only"><span /><span className="symbol" aria-hidden="true">{symbol}</span>{text}</span> : (
+              <label>
+                <input type="checkbox" checked={layers.shown[key]} onChange={(event) => layers.show(key, event.target.checked)} />
+                <span className="symbol" aria-hidden="true">{symbol}</span>{text}
+              </label>
+            )}
           </li>
         ))}
         {expected && <li>
@@ -52,7 +58,15 @@ export default function MapLegend({ layers, expected, realOnly = false }) {
             <span className="symbol" aria-hidden="true"><span className="expected-mark" /></span>Where calls are expected
           </label>
         </li>}
+        <li><span className="key-only"><span /><span className="symbol" aria-hidden="true"><span className="own-place" /></span>You, after “My location”</span></li>
       </ul>
+      {hasBackground && (
+        <label className="map-style">Background
+          <select value={layers.style} onChange={(event) => layers.setStyle(event.target.value)}>
+            {Object.entries(STYLES).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+          </select>
+        </label>
+      )}
       {expected?.shown && expected.data && (
         <p className="muted">
           About {expected.data.callsPerHour.toFixed(1)} calls an hour from {expected.data.from}:00 to {expected.data.to}:00. The three busiest

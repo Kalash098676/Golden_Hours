@@ -10,6 +10,7 @@ export const TRACKER_IGNORED = {
   CLOCK: 'The time of the tracker is in the future.',
 };
 
+const KMH_PER_KNOT = 1.852; // Traccar counts speed in knots
 const isNumber = (value) => typeof value === 'number' && Number.isFinite(value);
 
 /**
@@ -40,7 +41,11 @@ export function readTrackerMessage(body, now) {
   const ageSeconds = (now - capturedAt) / 1000;
   if (ageSeconds < -CLOCK_AHEAD_SECONDS) return { trackerId, parked, ignored: 'CLOCK' };
   // Its time is also its number: a stored place that is sent later has a lower one.
-  return { trackerId, parked, position: [latitude, longitude], quality: { accuracy: accuracyOf(position), capturedAt, sequence: capturedAt, ageSeconds } };
+  return { trackerId, parked, position: [latitude, longitude], quality: {
+    accuracy: accuracyOf(position), capturedAt, sequence: capturedAt, ageSeconds, heardAt: Math.min(now, capturedAt),
+    speedKmh: isNumber(position.speed) && position.speed >= 0 && position.speed < 200 ? position.speed * KMH_PER_KNOT : null,
+    heading: isNumber(position.course) && position.course >= 0 && position.course <= 360 ? position.course : null,
+  } };
 }
 
 /** The number on the device, usually its IMEI. */

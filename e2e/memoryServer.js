@@ -11,6 +11,8 @@ import { buildSeedData } from '../backend/src/core/seedData.js';
 import { createApp } from '../backend/src/http/app.js';
 import { loadGraphWithPredictions, readDataFile } from '../backend/src/loadGraph.js';
 import { createPhones } from '../backend/src/sim/phones.js';
+import { createPriorityDesk, neededSignals } from '../backend/src/sim/priorityDesk.js';
+import { createSimulatedController } from '../backend/src/sim/simulatedController.js';
 import { createRaceRunner } from '../backend/src/sim/raceRunner.js';
 import { createSimRunner } from '../backend/src/sim/simRunner.js';
 import { eventMessage, publicResult, raceStateMessage, snapshotMessage, stateMessage } from '../backend/src/ws/messages.js';
@@ -115,6 +117,12 @@ const audit = {
 const allowedOrigins = [ALLOWED_ORIGINS];
 const sessions = createSessions({ tokens: createTokens(randomBytes(32).toString('hex')), onEnd: (id) => hub.endSession(id) });
 const none = async () => [];
+const priorityDesk = createPriorityDesk({
+  controller: createSimulatedController({ getWorld: runner.getWorld }),
+  getNeeded: () => neededSignals(graph, runner.getWorld()),
+  onChange: (requests) => hub?.broadcast({ type: 'priority.updated', payload: { requests } }),
+});
+setInterval(priorityDesk.check, 1000);
 const server = createServer(createApp({
   graph, demand, runner, sessions, users, registrations, ambulances, hospitals, emergencies, audit, allowedOrigins,
   pingDb: async () => {},
@@ -124,6 +132,7 @@ const server = createServer(createApp({
   races: { listRecent: none },
   signals: { list: async () => seed.signals },
   decisions: { listRecent: none },
+  priorityDesk,
   analytics,
   countClients: () => hub?.count() ?? 0,
 }));

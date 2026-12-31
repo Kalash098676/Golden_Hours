@@ -1,4 +1,5 @@
 import cost from '../data/cost.json';
+import PriorityRequests from './PriorityRequests.jsx';
 import { DECISION_ACTIONS, formatSimTime, SEVERITIES, SIGNAL_POLICY } from '../labels.js';
 
 const THRESHOLDS = [10, 15, 30, 45, 60];
@@ -37,7 +38,7 @@ function Advice({ ambulances, junctions }) {
   );
 }
 
-export default function CorridorPanel({ ambulances, junctions, sim, canAdmin, decisions, disabled: offline, onChange }) {
+export default function CorridorPanel({ ambulances, junctions, sim, canAdmin, decisions, priority, disabled: offline, onChange }) {
   const disabled = offline || !canAdmin; // dispatchers can see the settings but not change them
   const threshold = sim?.corridorThreshold ?? recommendedLead;
   // The API accepts other values too, so make sure the current one is listed.
@@ -75,6 +76,8 @@ export default function CorridorPanel({ ambulances, junctions, sim, canAdmin, de
       </p>
 
       <Advice ambulances={ambulances} junctions={junctions} />
+
+      {priority && <PriorityRequests {...priority} />}
 
       <h3>Signal conflicts</h3>
       {decisions.length === 0 && <p className="muted">None yet. They appear when two ambulances need different greens.</p>}

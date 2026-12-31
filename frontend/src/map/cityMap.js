@@ -6,6 +6,7 @@ import L from 'leaflet';
 import { describeBeds, formatDuration, minutesOf } from '../labels.js';
 import { mayMoveMap } from './autoView.js';
 import { groupNear } from './groups.js';
+import { createMapTools } from './mapTools.js';
 import { addSample, positionAt, RENDER_DELAY_MS } from './interpolation.js';
 import { streetLabels } from './streets.js';
 
@@ -62,10 +63,12 @@ const SEVERITY_MARKS = { 1: 'C', 2: 'S', 3: 'N' }; // letters, so colour is not 
 const SEVERITY_NAMES = { 1: 'Critical', 2: 'Serious', 3: 'Normal' };
 const LIGHTS_ZOOM = 16; // from here on there is room for every light of a junction
 
+const MISSING_TILES = 4; // so many pictures of the background in a row that did not load
 const GROUP_PIXELS = 34; // about one marker wide
 const FAR_ZOOM = 14; // from here outwards there is little space
 const MANY_CALLS = 0.2; // per hour in one area; this and more has the strongest colour
 
+const NEAR_SIGNAL_SECONDS = 15;
 const METERS_PER_DEGREE = 111_320; // of latitude
 
 const ambulancePopup = (code, location) => popupText(code, [
@@ -79,13 +82,24 @@ const ambulancePopup = (code, location) => popupText(code, [
  * @param {boolean} [options.calm]  true: zoomed out, a junction is one small symbol unless it is held for an ambulance
  * @param {boolean} [options.drawn]  true: draw only our own roads, without tiles from a map service
  */
-export function createCityMap(container, { onClick, onAmbulance, overview = false, onFollowEnd = () => {}, zoom = 15, wheelZoom = true, calm = false, drawn = false }) {
+export function createCityMap(container, { onClick, onAmbulance, overview = false, onFollowEnd = () => {}, onTilesMissing = () => {}, zoom = 15, wheelZoom = true, calm = false, drawn = false }) {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const map = L.map(container, { center: CENTER, zoom, minZoom: 13, maxZoom: 19, scrollWheelZoom: wheelZoom });
   if (drawn) map.attributionControl.addAttribution(tilesFrom().attribution); // the roads come from OpenStreetMap too
   else {
     const { url, attribution } = tilesFrom(import.meta.env);
-    L.tileLayer(url, { maxZoom: 19, attribution }).addTo(map);
+    const tiles = L.tileLayer(url, { maxZoom: 19, attribution }).addTo(map);
+    let missing = 0;
+    const setMissing = (count) => {
+      if ((count >= MISSING_TILES) !== (missing >= MISSING_TILES)) {
+        onTilesMissing(count >= MISSING_TILES);
+        container.classList.toggle('map-without-tiles', count >= MISSING_TILES);
+        updateRoads();
+      }
+      missing = count;
+    };
+    tiles.on('tileerror', () => setMissing(missing + 1));
+    tiles.on('tileload', () => setMissing(0));
   }
 
   // Roads and traffic go below routes, which Leaflet draws at level 400.
@@ -126,7 +140,18 @@ export function createCityMap(container, { onClick, onAmbulance, overview = fals
   const hidden = new Set(); // kinds of things that the visitor switched off
   const layers = { hospitals: hospitalLayer, signals: signalLayer, routes: routeLayer, jams: congestionLayer };
 
-  map.on('click', ({ latlng }) => onClick([latlng.lat, latlng.lng]));
+  const tools = createMapTools(map);
+  let roadsWanted = false;
+  /** Our own roads: when somebody asks for them, or when the background does not load. */
+  function updateRoads() {
+    if (roadsWanted || container.classList.contains('map-without-tiles')) roadLayer.addTo(map);
+    else roadLayer.remove();
+  }
+
+  map.on('click', ({ latlng }) => {
+    const position = [latlng.lat, latlng.lng];
+    if (!tools.takesClick(position)) onClick(position);
+  });
   map.on('zoomstart', () => { zooming = true; });
   map.on('zoomend', () => { zooming = false; });
   map.on('dragstart', () => {
@@ -186,7 +211,7 @@ export function createCityMap(container, { onClick, onAmbulance, overview = fals
       const visible = id === followed || !hidden.has(busy ? 'busy' : 'free');
       wanted.set(marker, visible);
       // Only waiting ambulances are grouped. One with a patient always stays in sight.
-      if (visible && !busy && id !== followed) add(parked, id, marker, samples.at(-1).position, state === 'off');
+      if (visible && !busy && id !== followed) add(parked, id, marker, samples.at(-1).position, state?.startsWith('off'));
     }
     const patients = [];
     for (const [id, marker] of emergencies) {
@@ -230,13 +255,14 @@ export function createCityMap(container, { onClick, onAmbulance, overview = fals
 
   let estimates = false; // real ambulances: no times in seconds
   /** Green: free. Outlined: busy, with the minutes until it arrives. Filled blue: with the patient on board. Grey: cannot get a call. */
-  function showAvailability(ambulance, { status, free, etaSeconds, emergencyId, location }) {
+  function showAvailability(ambulance, { status, free, etaSeconds, emergencyId, location, nextSignal }) {
     ambulance.busy = status !== undefined && status !== 'AVAILABLE';
-    const state = ambulance.busy ? `busy${status === 'TO_HOSPITAL' ? ' loaded' : ''}` : free === false ? 'off' : '';
+    const state = ambulance.busy ? `busy${status === 'TO_HOSPITAL' ? ' loaded' : ''}${nextSignal && nextSignal[1] <= NEAR_SIGNAL_SECONDS ? ' near-signal' : ''}` : free === false ? 'off' : '';
+    const unsure = location === 'LOST' ? ' unsure' : '';
     const eta = emergencyId && etaSeconds != null && location !== 'LOST' ? (estimates ? `~${minutesOf(etaSeconds)} min` : formatDuration(etaSeconds)) : '';
-    if (ambulance.state !== state) {
-      ambulance.state = state;
-      ambulance.element.className = `ambulance-marker ${state}`;
+    if (ambulance.state !== state + unsure) {
+      ambulance.state = state + unsure;
+      ambulance.element.className = `ambulance-marker ${state}${unsure}`;
     }
     if (ambulance.eta !== eta) {
       ambulance.eta = eta;
@@ -568,9 +594,14 @@ export function createCityMap(container, { onClick, onAmbulance, overview = fals
     },
 
     showRoads(visible) {
-      if (visible) roadLayer.addTo(map);
-      else roadLayer.remove();
+      roadsWanted = visible;
+      updateRoads();
     },
+
+    ...tools.methods,
+
+    /** calm: faded, so that our symbols stand out. plain: all details. contrast: strong and without colours. */
+    setStyle(style) { container.dataset.style = style; },
 
     /** Keeps an ambulance in the middle of the map. Pass null to stop. */
     follow,

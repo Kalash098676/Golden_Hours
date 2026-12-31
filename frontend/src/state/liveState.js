@@ -10,6 +10,7 @@ export const initialState = {
   finished: [], // completed ones, newest first
   interrupted: [], // calls of the last day that ended without being followed to the end
   congestion: [], // areas slowed down by an admin
+  priority: { controller: null, requests: [] }, // what signals were asked for
   decisions: [], // signal conflicts, newest first
   notices: [], // short messages about what just happened, newest last
 };
@@ -63,6 +64,10 @@ export function liveReducer(state, { type, payload }) {
       };
     case 'traffic.updated':
       return { ...state, congestion: payload.congestion };
+    case 'priority.loaded':
+      return { ...state, priority: payload };
+    case 'priority.updated':
+      return { ...state, priority: { ...state.priority, requests: payload.requests } };
     case 'signal.decision':
       return { ...state, decisions: addNewest(state.decisions, [payload]) };
     case 'restarted': // the demo begins again with an empty city

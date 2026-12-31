@@ -69,6 +69,20 @@ export const CLOSE_REASONS = {
 export const PLACE_LABELS = { address: 'Address', landmark: 'Landmark', floor: 'Floor', access: 'How to get in' };
 export const describeWalk = (meters) => `The pin is about ${Math.round(meters / 10) * 10} m from the end of the route.`;
 
+const LIVE_SECONDS = 20; // a phone that stands still tells its place about every 10 seconds
+const DIRECTIONS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+export const describeDirection = (heading) => DIRECTIONS[Math.round(heading / 45) % 8];
+const placeAge = (seconds) => (seconds < 60 ? `${seconds} s ago` : seconds < 3600 ? `${Math.floor(seconds / 60)} min ago` : 'more than an hour ago');
+
+/** Where the place on the map comes from, and if it can be trusted. A simulated place is never called live. */
+export function describeTracking({ location, gps }) {
+  if (location === 'LOST') return { text: 'GPS SIGNAL LOST', tone: 'badge-red', detail: `${gps ? `Last place ${placeAge(gps.ageSeconds)}. ` : ''}Do not rely on the place on the map. Phone the crew.` };
+  if (location !== 'GPS') return { text: 'SIMULATED', tone: '', detail: 'A made-up ambulance. No real vehicle is here.' };
+  if (!gps) return { text: 'GPS', tone: 'badge-blue', detail: 'How old this place is, is not known.' };
+  if (gps.ageSeconds > LIVE_SECONDS) return { text: 'LAST LOCATION RECEIVED', tone: 'badge-amber', detail: `${placeAge(gps.ageSeconds)}. The vehicle can be somewhere else by now.` };
+  return { text: 'LIVE GPS', tone: 'badge-green', detail: `Received ${placeAge(gps.ageSeconds)}` };
+}
+
 /** What an ambulance is doing, or why it cannot get a call. */
 export function describeAmbulance({ status, etaSeconds, atRed, duty, location, free, offMap }) {
   if (location === 'LOST') return status === 'AVAILABLE' ? 'No location' : `${STATUSES[status]}, no location`;
@@ -78,6 +92,22 @@ export function describeAmbulance({ status, etaSeconds, atRed, duty, location, f
   if (!free) return { NEW: 'Waiting for its driver', OFF: 'Off duty' }[duty] ?? 'No location';
   return etaSeconds != null ? 'Free, moving' : STATUSES.AVAILABLE;
 }
+
+/** What is known about a request to a signal: words and colour. Only ACTIVE says green, and only if the controller reported it. */
+export const PRIORITY_STATES = {
+  SENT: ['PRIORITY REQUEST SENT', 'badge-blue'],
+  ACKNOWLEDGED: ['REQUEST ACKNOWLEDGED', 'badge-blue'],
+  APPROVED: ['PRIORITY APPROVED', 'badge-blue'],
+  ACTIVE: ['GREEN PRIORITY ACTIVE', 'badge-green'],
+  REJECTED: ['REQUEST REJECTED', 'badge-red'],
+  OFFLINE: ['CONTROLLER OFFLINE', 'badge-red'],
+  EXPIRED: ['REQUEST EXPIRED', 'badge-amber'],
+  PASSED: ['NORMAL OPERATION', ''],
+};
+export const PRIORITY_REASONS = {
+  SWITCHED_OFF: 'Priority is switched off', UNKNOWN_JUNCTION: 'The controller does not know this junction',
+  OTHER_FIRST: 'Another ambulance goes first', NORMAL_CYCLE: 'The light follows its normal cycle for now',
+};
 
 /** Why one ambulance went first, and what the signal did about it. */
 export const DECISION_ACTIONS = {

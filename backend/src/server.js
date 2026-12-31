@@ -25,6 +25,9 @@ import { createDecisionRepository, createSignalRepository } from './db/repositor
 import { createCongestionRepository, createPredictionRepository } from './db/repositories/traffic.js';
 import { createUserRepository } from './db/repositories/users.js';
 import { createApp } from './http/app.js';
+import { createPriorityRequestRepository } from './db/repositories/priorityRequests.js';
+import { createPriorityDesk, neededSignals } from './sim/priorityDesk.js';
+import { createSimulatedController } from './sim/simulatedController.js';
 import { createStandbyApp } from './http/standby.js';
 import { loadGraph, readDataFile } from './loadGraph.js';
 import { createTrackers } from './sim/trackers.js';
@@ -232,6 +235,16 @@ async function main() {
     ...(sendsCrews && { subscriptions, dispatchPhone: config.dispatchPhone, pushKey: config.push && publicPushKey(config.push.privateKey) }),
   };
 
+  // Only a simulated controller exists. With real ambulances there is none, so nobody can be told that a real light is green.
+  const priorityLog = createPriorityRequestRepository(db);
+  const priorityRecorder = createRecorder({ save: (request) => priorityLog.save(request) });
+  const priorityDesk = createPriorityDesk({
+    controller: realOnly ? null : createSimulatedController({ getWorld: runner.getWorld }),
+    getNeeded: () => neededSignals(graph, runner.getWorld()),
+    onChange: (requests) => hub?.broadcast({ type: 'priority.updated', payload: { requests } }),
+    onEnd: priorityRecorder.record,
+  });
+  const priorityTimer = setInterval(() => { priorityDesk.check().catch((error) => console.error(`Signal requests failed: ${error.message}`)); }, 1000);
   const phones = createPhones({ onChange: (list) => hub?.broadcast({ type: 'phones.updated', payload: { phones: list } }) });
   const users = createUserRepository(db);
   const endedLogins = createEndedLoginRepository(db);
@@ -276,6 +289,7 @@ async function main() {
     emergencies,
     signals,
     decisions,
+    priorityDesk,
     recordCongestion: congestionRecorder.record,
     runner,
     countClients: () => hub?.count() ?? 0,
@@ -328,6 +342,7 @@ async function main() {
     clearInterval(monitorTimer);
     clearInterval(eraseTimer);
     clearInterval(trackerTimer);
+    clearInterval(priorityTimer);
     clearInterval(strayTimer);
     crewAlerts?.stop();
     const told = lastWords && sendAlert(lastWords).catch((error) => console.error(`Could not send an alert: ${error.message}`));

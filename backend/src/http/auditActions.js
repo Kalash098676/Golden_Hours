@@ -21,6 +21,7 @@ export const ACTIONS = [
   ['POST', '/users/:id/password', 'dispatcher.password'],
   ['DELETE', '/users/:id/two-factor', 'dispatcher.twoFactor'],
   ['PATCH', '/signals/:id', 'signal.timings'],
+  ['POST', '/signal-priority', 'signal.priority'],
   ['PATCH', '/simulation', 'simulation.update'],
   ['POST', '/traffic/congestion', 'congestion.add'],
   ['DELETE', '/traffic/congestion/:id', 'congestion.remove'],

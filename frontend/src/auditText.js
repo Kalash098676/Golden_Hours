@@ -19,6 +19,7 @@ const TEXT = {
   'hospital.close': (what) => `Closed ${what}`,
   'registration.approve': (what) => `Approved ${what}`,
   'registration.reject': (what) => `Rejected ${what}`,
+  'signal.priority': (what) => `Asked a simulated signal for priority: ${what}`,
   'signal.timings': (what) => `Changed the signal times at ${what}`,
   'simulation.update': () => 'Changed the simulation',
   'congestion.add': () => 'Added a traffic jam',

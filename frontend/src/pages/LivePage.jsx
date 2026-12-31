@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import {
   addCongestion, assignAmbulance, cancelEmergency, changeHospital, getHospitalOptions, closeTrip, compareRoutes, createEmergency, chooseRoute, enterAccepted, explainDecision, getAssignmentOptions, getCoverage, getExpectedCalls, getRouteOptions, getFinishedEmergencies, getHospitals, getInterrupted, getNetwork, getPhones,
-  erasePatientPlace, getPatientPlace, getSignalDecisions, getTrafficLevels, removeCongestion, repositionAmbulance, updateSimulation,
+  erasePatientPlace, getPatientPlace, getSignalDecisions, getSignalPriority, getTrafficLevels, removeCongestion, repositionAmbulance, updateSimulation,
 } from '../api/rest.js';
 import { openSocket } from '../api/socket.js';
 import CorridorPanel from '../components/CorridorPanel.jsx';
@@ -13,6 +13,7 @@ import LiveNumbers from '../components/LiveNumbers.jsx';
 import MissedCall from '../components/MissedCall.jsx';
 import MapForm from '../components/MapForm.jsx';
 import MapLegend from '../components/MapLegend.jsx';
+import MapTools from '../components/MapTools.jsx';
 import RouteCard from '../components/RouteCard.jsx';
 import NearbyCalls from '../components/NearbyCalls.jsx';
 import MoveSuggestion from '../components/MoveSuggestion.jsx';
@@ -28,6 +29,7 @@ import { useExpectedCalls } from '../hooks/useExpectedCalls.js';
 import { useMapLayers } from '../hooks/useMapLayers.js';
 import { SEVERITIES, TYPES } from '../labels.js';
 import { updateMap } from '../map/applyMessage.js';
+import { fixedPlaces } from '../map/places.js';
 import { createCityMap } from '../map/cityMap.js';
 import { CONGESTION_FIELDS, EMERGENCY_FIELDS, PLACE_FIELDS } from '../mapFields.js';
 import { initialState, liveReducer } from '../state/liveState.js';
@@ -46,6 +48,8 @@ export default function LivePage({ user, onConnection }) {
   const [live, dispatch] = useReducer(liveReducer, initialState);
   const [connection, setConnection] = useState('connecting');
   const [city, setCity] = useState(null);
+  const [hospitals, setHospitals] = useState([]);
+  const [noTiles, setNoTiles] = useState(false);
   const [followed, setFollowed] = useState(null); // id of the ambulance the map stays on
   const [showRoads, setShowRoads] = useState(false);
   const { error, setError, attempt } = useAttempt();
@@ -72,6 +76,7 @@ export default function LivePage({ user, onConnection }) {
       onClick: (position) => handleMapClick.current(position),
       onFollowEnd: () => setFollowed(null),
       onAmbulance: (id) => handleAmbulance.current(id),
+      onTilesMissing: setNoTiles,
       overview: true,
       calm: true,
     });
@@ -82,13 +87,14 @@ export default function LivePage({ user, onConnection }) {
     async function loadCity() {
       try {
         // Hospitals can change, but the road network cannot.
-        const [hospitals, network] = await Promise.all([getHospitals(), networkLoaded ? null : getNetwork()]);
+        const [list, network] = await Promise.all([getHospitals(), networkLoaded ? null : getNetwork()]);
         if (!active) return;
-        map.setHospitals(hospitals);
+        map.setHospitals(list);
+        setHospitals(list);
         if (!network) return;
         map.setNetwork(network);
         networkLoaded = true;
-        setCity({ nodes: network.nodeCount, edges: network.edgeCount, junctions: network.junctions });
+        setCity({ nodes: network.nodeCount, edges: network.edgeCount, junctions: network.junctions, roads: network.roads, streets: network.streets });
       } catch (loadError) {
         if (active) setError(loadError.message);
       }
@@ -100,6 +106,7 @@ export default function LivePage({ user, onConnection }) {
         if (!active) return;
         dispatch({ type: 'history.loaded', payload: { finished, decisions, interrupted: ended.filter(({ createdAt }) => Date.now() - new Date(createdAt) < DAY_MS) } });
         setPhones(sharing);
+        if (!ownHospital) dispatch({ type: 'priority.loaded', payload: await getSignalPriority() });
       } catch (loadError) {
         if (active) setError(loadError.message);
       }
@@ -226,6 +233,11 @@ export default function LivePage({ user, onConnection }) {
     setFollowed(next);
     cityMap.current.follow(next);
   }
+  const mapCity = useMemo(() => city && { ...city, places: fixedPlaces(city, hospitals) }, [city, hospitals]);
+  function leave() {
+    setFollowed(null);
+    cityMap.current.follow(null);
+  }
   const followedAmbulance = live.ambulances.find(({ id }) => id === followed);
 
   const showRoutes = useCallback((options) => cityMap.current?.setRouteOptions(options), []);
@@ -247,6 +259,8 @@ export default function LivePage({ user, onConnection }) {
     <div className="layout">
       <main className="map-area">
         <div className="map" ref={mapElement} aria-label="Live city map" />
+        <MapTools cityMap={cityMap} city={mapCity} ambulances={live.ambulances} emergencies={live.emergencies} onAmbulance={(id) => { if (id !== followed) follow(id); }} onLeave={leave} />
+        {noTiles && <p className="map-note no-tiles" role="status">The background map does not load. You see our own roads instead. Ambulances and patients are still right.</p>}
         {hint && (
           <div className="map-hint" role="status">
             {hint}
@@ -260,9 +274,9 @@ export default function LivePage({ user, onConnection }) {
           </p>
         )}
         <Notices notices={live.notices} onExpire={removeNotice} />
-        <MapLegend layers={layers} expected={ownHospital ? null : expected} realOnly={realOnly} />
+        <MapLegend layers={layers} expected={ownHospital ? null : expected} realOnly={realOnly} hasBackground />
         {followedAmbulance && !place && (
-          <RouteCard ambulance={followedAmbulance} emergencies={live.emergencies} junctions={city?.junctions ?? []} onClose={() => follow(null)} realOnly={realOnly} />
+          <RouteCard ambulance={followedAmbulance} emergencies={live.emergencies} junctions={city?.junctions ?? []} onClose={() => follow(null)} realOnly={realOnly} city={city} requests={live.priority.requests} />
         )}
         {place && (
           <MapForm
@@ -300,7 +314,7 @@ export default function LivePage({ user, onConnection }) {
                     interrupted={live.interrupted}
                     ambulances={live.ambulances}
                     disabled={offline}
-                    onShow={(position) => { setFollowed(null); cityMap.current.follow(null); cityMap.current.showPlace(position); }}
+                    onShow={(position) => { leave(); cityMap.current.showPlace(position); }}
                     onAdd={() => { changeMode('emergency'); setPlace(cityMap.current.getCenter()); }}
                     onAddRandom={realOnly ? undefined : city && addRandomEmergency}
                     realOnly={realOnly}
@@ -318,7 +332,7 @@ export default function LivePage({ user, onConnection }) {
             ...(realOnly ? [] : [{
               key: 'signals',
               label: 'Signals',
-              content: <CorridorPanel ambulances={live.ambulances} junctions={city?.junctions ?? []} canAdmin={canAdmin} sim={live.sim} decisions={live.decisions} disabled={offline} onChange={change} />,
+              content: <CorridorPanel ambulances={live.ambulances} junctions={city?.junctions ?? []} canAdmin={canAdmin} sim={live.sim} decisions={live.decisions} priority={live.priority} disabled={offline} onChange={change} />,
             }]),
             {
               key: 'traffic',
