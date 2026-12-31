@@ -66,3 +66,14 @@ test('nothing gives no numbers, and no number comes without its sample size', ()
   for (const part of [few.eta.toPatient, few.eta.toHospital, few.ambulance, few.hospital]) assert.ok(Number.isInteger(part.count) && 'enough' in part);
   assert.doesNotMatch(JSON.stringify(few), /sav|faster|better/i, 'no claim about time saved');
 });
+
+test('each urgency has its own row, with its own sample size', () => {
+  const calls = [
+    ...Array.from({ length: ENOUGH }, () => ({ ...call({ late: 60 }), severity: 1 })), { ...call({ late: -30, same: false }), severity: 2 },
+  ];
+  const { bySeverity } = shadowReport({ calls, missed: [] });
+  assert.deepEqual(bySeverity.map(({ severity }) => severity), [1, 2, 3]);
+  assert.deepEqual(bySeverity[0], { severity: 1, calls: ENOUGH, trips: ENOUGH, medianSize: 60, enoughTrips: true, compared: ENOUGH, share: 1, enoughCompared: true });
+  assert.deepEqual([bySeverity[1].trips, bySeverity[1].share, bySeverity[1].enoughCompared], [1, 0, false]);
+  assert.deepEqual([bySeverity[2].calls, bySeverity[2].medianSize, bySeverity[2].share], [0, null, null]);
+});

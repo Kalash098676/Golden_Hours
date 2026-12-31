@@ -8,8 +8,9 @@ import { isLost, setDuty } from '../../core/duty.js';
 import { repositionAmbulance } from '../../core/engine.js';
 import { isTrackerId } from '../../core/trackerReading.js';
 import {
-  addAmbulance, addHospital, moveAmbulance, removeAmbulance, removeHospital, updateHospital,
+  addAmbulance, addHospital, moveAmbulance, removeAmbulance, removeHospital, setLevel, updateHospital,
 } from '../../core/fleet.js';
+import { LEVELS } from '../../core/suitability.js';
 import { isPhoneNumber } from '../../config.js';
 import { newPassword } from '../accounts.js';
 import { describe } from '../audit.js';
@@ -73,8 +74,9 @@ export function fleetRoutes({ graph, runner, ambulances, hospitals, users, sessi
     const { id, code } = requireLive('ambulances', req.params.id, 'ambulance');
     describe(res, code);
     runner.change((world) => removeAmbulance(world, id));
-    await ambulances.update(id, { active: false, trackerId: null }); // kept, because old trips refer to it
+    await ambulances.update(id, { active: false, trackerId: null, alertPhone: null, level: null }); // kept, because old trips refer to it. A new vehicle can get its code
     trackers.forget(id);
+    crewContact.setPhone?.(id, null);
     res.status(204).end();
   });
 
@@ -102,6 +104,18 @@ export function fleetRoutes({ graph, runner, ambulances, hospitals, users, sessi
     describe(res, code);
     await ambulances.update(id, { alertPhone: number });
     crewContact.setPhone?.(id, number);
+    res.status(204).end();
+  });
+
+  // Basic or advanced life support. The program never decides by it, it only shows it.
+  router.post('/ambulances/:id/level', adminOnly, async (req, res) => {
+    const { level } = requireObject(req.body, ['level']);
+    if (level !== null && !LEVELS.includes(level)) throw invalidInput(`level must be ${LEVELS.join(', ')} or null`);
+    if (!realOnly) throw new HttpError(409, 'REAL_ONLY', 'This is only for real ambulances');
+    const { id, code } = requireLive('ambulances', req.params.id, 'ambulance');
+    describe(res, code, { level: level ?? 'unknown' });
+    await ambulances.update(id, { level });
+    runner.change((world) => setLevel(world, id, level));
     res.status(204).end();
   });
 

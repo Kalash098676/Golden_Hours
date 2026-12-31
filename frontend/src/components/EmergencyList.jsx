@@ -7,7 +7,14 @@ import OfferState from './OfferState.jsx';
 import PatientPlace from './PatientPlace.jsx';
 import ShadowCall from './ShadowCall.jsx';
 import TripSteps from './TripSteps.jsx';
-import { CLOSE_OUTCOMES, CLOSE_REASONS, describeAssessment, describeWalk, formatDuration, formatEstimate, PLACE_LABELS, SEVERITIES, STATUSES, TYPES } from '../labels.js';
+import { equipmentDoubt } from '../../../backend/src/core/suitability.js';
+import { CLOSE_OUTCOMES, CLOSE_REASONS, describeAssessment, describeWalk, DOUBTS, formatDuration, formatEstimate, PLACE_LABELS, SEVERITIES, STATUSES, TYPES } from '../labels.js';
+
+/** A critical patient and an ambulance that may not have what is needed. People decide, the program only says it. */
+function EquipmentWarning({ severity, ambulance }) {
+  const doubt = ambulance && equipmentDoubt(severity, ambulance.level);
+  return doubt ? <p className="notice" role={doubt === 'BASIC' ? 'alert' : undefined}>Critical patient, and {ambulance.code}: {DOUBTS[doubt]}. Check if this ambulance is right.</p> : null;
+}
 
 /** Which ambulance, how long and how far. The numbers come from the simulation, or are estimates for a real one. */
 function Trip({ ambulance, realOnly }) {
@@ -41,6 +48,7 @@ export default function EmergencyList({ calls, emergencies, finished, interrupte
             </span>
             {ambulanceId ? <TripSteps status={status} /> : <span className="badge badge-amber">{shadow ? 'Ambulance not recorded yet' : STATUSES[status]}</span>}
             {ambulanceId && <Trip ambulance={ambulanceOf(ambulanceId)} realOnly={realOnly} />}
+            {realOnly && <EquipmentWarning severity={severity} ambulance={ambulanceOf(ambulanceId)} />}
             <PatientPlace emergency={{ place, pinMeters }} labels={PLACE_LABELS} describeWalk={describeWalk} />
             {hasPatientPlace && <HiddenPlace id={id} onLook={calls.getPatientPlace} onShow={onShow} disabled={disabled} />}
             {!shadow && <OfferState emergency={{ id, status, offer, declined, askPerson }} codeOf={(ambulance) => ambulanceOf(ambulance)?.code ?? 'An ambulance'} calls={calls} disabled={disabled} />}

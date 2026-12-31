@@ -5,6 +5,7 @@ import { authenticate, authRoutes } from './auth.js';
 import { allowOrigins } from './cors.js';
 import { errorHandler, notFound } from './errors.js';
 import { limitRequests } from './rateLimit.js';
+import { followRequests } from './requestLog.js';
 import { trackerRoutes } from './routes/tracker.js';
 import { createTrackers } from '../sim/trackers.js';
 import { refuseInstructions } from './shadow.js';
@@ -46,6 +47,7 @@ export function createApp(allDeps) {
   const roads = roadShapes(deps.graph);
   const app = express();
   app.disable('x-powered-by');
+  app.use(followRequests(deps.requestLog));
   app.use(securityHeaders({ https: deps.behindProxy }));
   app.use(allowOrigins(deps.allowedOrigins));
   if (deps.mayDecide) app.use('/api/tracker', requireLeading(deps.mayDecide));

@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { createSessions } from './auth/sessions.js';
 import { createVault } from './auth/twoFactor.js';
-import { claimDatabase } from './db/databaseKind.js';
+import { claimDatabase, lastBackupAt } from './db/databaseKind.js';
 import { createEndedLoginRepository } from './db/repositories/endedLogins.js';
 import { createTokens } from './auth/tokens.js';
 import { readConfig } from './config.js';
@@ -33,7 +33,8 @@ import { loadGraph, readDataFile } from './loadGraph.js';
 import { createTrackers } from './sim/trackers.js';
 import { createPhones } from './sim/phones.js';
 import { createRaceRunner } from './sim/raceRunner.js';
-import { createErrorCounter, createMonitor, createSender, findProblems } from './monitor.js';
+import { createErrorCounter, createMonitor, createSender, findProblems, remindAfter } from './monitor.js';
+import { describeError, logLine } from './http/requestLog.js';
 import { ownerIn } from './http/scope.js';
 import { createRealClock } from './sim/realClock.js';
 import { createRecorder } from './sim/recorder.js';
@@ -118,12 +119,15 @@ async function main() {
 
   const sendAlert = createSender(config.alertUrl);
   const serverErrors = createErrorCounter();
+  const failedLogins = createErrorCounter();
   const isDatabaseOk = () => db.command({ ping: 1 }, { timeoutMS: 2000 }).then(() => true, () => false);
+  const getBackupAt = () => lastBackupAt(db).catch(() => undefined);
   const monitor = createMonitor({
     send: sendAlert,
-    ...(realOnly && { remindMs: 10 * 60_000 }),
+    ...(realOnly && { remindMs: remindAfter }),
     look: async () => findProblems({
       world: runner.getWorld(), realOnly, databaseOk: await isDatabaseOk(), savingLate: recorder.isLate(10_000), errors: serverErrors.recent(),
+      failedLogins: failedLogins.recent(), ...(realOnly && { backupAt: await getBackupAt() }),
     }),
   });
   if (interrupted > 0) monitor.tell(`After a restart, ${interrupted} open calls could not go on. See "Ended without confirmation" on the live map.`);
@@ -174,7 +178,7 @@ async function main() {
       hub.sendToRace(entry.id, { type: 'race.finished', payload: race });
     },
     onError: (error, { id }) => {
-      console.error('A race stopped:', error);
+      logLine('error', 'RACE STOPPED', { error: describeError(error) });
       hub.sendToRace(id, { type: 'error', payload: { message: 'The race stopped because of a problem' } });
     },
   });
@@ -214,9 +218,9 @@ async function main() {
         if (event.type === 'SIGNAL_DECISION') decisionRecorder.record(event.decision);
       }
     },
-    onProblem: (error) => console.error('One call could not go on, the others do:', error),
+    onProblem: (error) => logLine('error', 'CALL STOPPED', { error: describeError(error) }), // the other calls go on
     onError: (error) => {
-      console.error('The simulation stopped:', error);
+      logLine('error', 'ENGINE STOPPED', { error: describeError(error) });
       crash('The simulation stopped because of an error. The server restarts.');
     },
   });
@@ -268,6 +272,8 @@ async function main() {
     waitUntilSaved: recorder.waitUntilSaved,
     isSavingLate: () => recorder.isLate(10_000),
     onServerError: serverErrors.add,
+    onFailedLogin: failedLogins.add,
+    getBackupAt,
     realOnly,
     shadow: config.shadow,
     missedCalls: createMissedCallRepository(db),
@@ -370,7 +376,7 @@ async function main() {
   };
   for (const name of ['uncaughtException', 'unhandledRejection']) {
     process.on(name, (error) => {
-      console.error(`Stopped by ${name}:`, error);
+      logLine('error', 'SERVER STOPPED', { cause: name, error: describeError(error) });
       crash('The server stopped because of an unexpected error. It restarts.');
     });
   }

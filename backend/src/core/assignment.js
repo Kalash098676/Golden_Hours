@@ -7,6 +7,7 @@ import { canDispatch, isLost } from './duty.js';
 import { giveBack, useBed } from './beds.js';
 import { startLeg, startRoute } from './engine.js';
 import { RuleError } from './errors.js';
+import { equipmentDoubt } from './suitability.js';
 import { departure } from './movement.js';
 import { newOffer } from './offers.js';
 import { mayBring, mayServe } from './ownership.js';
@@ -52,6 +53,7 @@ export function assignmentOptions(graph, world, id) {
         seconds: Number.isFinite(seconds) ? Math.ceil(seconds) : null,
         current: isCurrent(ambulance),
         recommended: ambulance.id === recommended?.id,
+        ...(world.realTime && { level: ambulance.level ?? null, doubt: equipmentDoubt(emergency.severity, ambulance.level) }),
         ...(!mayServe(world, ambulance, emergency) && { otherHospital: true }), // only a person may send it
       };
     })

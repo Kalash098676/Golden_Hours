@@ -114,6 +114,7 @@ export const moveAmbulance = (id, position) => request('PATCH', `/ambulances/${i
 export const getTrackers = () => get('/trackers');
 export const pairTracker = (id, trackerId) => request('POST', `/ambulances/${id}/tracker`, { trackerId });
 export const setAlertPhone = (id, number) => request('POST', `/ambulances/${id}/phone`, { number });
+export const setAmbulanceLevel = (id, level) => request('POST', `/ambulances/${id}/level`, { level });
 export const setAmbulanceDuty = (id, onDuty) => request('POST', `/ambulances/${id}/duty`, { onDuty });
 export const removeAmbulance = (id) => request('DELETE', `/ambulances/${id}`);
 export const getHospitals = () => get('/hospitals');

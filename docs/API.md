@@ -27,8 +27,11 @@ A failed request answers with a code for programs and a message for people:
 | 410 | The link of a phone has ended |
 | 413 | More than 20 kB |
 | 429 | Too many requests, failed logins or registrations |
-| 500 | A mistake in the server. The details are only in its log |
+| 500 | A mistake in the server. The details are only in its log, under the number in the message |
 | 503 | `STANDBY`: this server is not the one that decides, and it changed nothing. Ask the other one |
+
+Every answer has a number in the header `X-Request-Id`. The log of the server has the same number for each change, each failure and each answer that
+took more than a second.
 
 **Staff** below means admin and dispatcher.
 
@@ -65,7 +68,7 @@ A failed request answers with a code for programs and a message for people:
 | `POST /api/emergencies` | Staff | `position`, `type`, `severity`. The nearest suitable ambulance is sent by itself. `saved` in the answer is false if the database did not store the call within 3 seconds. Optional: `address`, `landmark`, `floor`, `access`, `requestKey`, `evenIfNearby`, see below |
 | `GET /api/emergencies` | Staff | Saved emergencies, newest first. `limit` (1 to 100), `status` |
 | `GET /api/emergencies/:id` | Staff | One saved emergency |
-| `GET /api/emergencies/:id/options` | Staff | The free ambulances and how long each would need |
+| `GET /api/emergencies/:id/options` | Staff | The free ambulances and how long each would need. With real ambulances also `level`, and `doubt` (`BASIC` or `UNKNOWN`) for a critical patient |
 | `POST /api/emergencies/:id/assign` | Staff | `from`: the ambulance that the page showed, or `null`. `to`: the new one. Refused if someone else changed it in the meantime |
 | `POST /api/emergencies/:id/accepted` | Staff | `ambulanceId`. The crew said yes by phone or radio. Only with real ambulances |
 | `POST /api/emergencies/:id/reason` | Staff | Only in shadow mode: why people decided differently from the suggestion. `part`: `ambulance` or `hospital`. `reason`: from a fixed list |
@@ -155,6 +158,7 @@ Each request is about the hospital's own data.
 | `GET /api/trackers` | Admin | `enabled`, and each GPS tracker that is paired or was heard: `trackerId`, `ambulanceId` or `null`, `seenAt`, `goodAt`, `parked`, `ignored` (why its last place was not used) |
 | `POST /api/ambulances/:id/tracker` | Admin | `trackerId`, or `null` to take it away. Only with real ambulances, not during a trip |
 | `POST /api/ambulances/:id/duty` | Staff | `onDuty`. Only for an ambulance with a tracker, because then no driver is logged in |
+| `POST /api/ambulances/:id/level` | Admin | `level`: `BASIC` or `ADVANCED` life support, or `null` if not known. Only with real ambulances. It is shown and warned about, never used to choose |
 | `POST /api/ambulances/:id/phone` | Admin | `number`, or `null`. The phone in the vehicle, for an SMS when nobody answers |
 | `DELETE /api/ambulances/:id` | Admin | Takes it out of service, not during a trip |
 | `GET /api/hospitals` | Staff | All hospitals with their free beds |

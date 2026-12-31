@@ -1,4 +1,5 @@
 import { RuleError } from '../core/errors.js';
+import { describeError, logLine, routeOf } from './requestLog.js';
 
 /** An error that is safe to show to the client. */
 export class HttpError extends Error {
@@ -16,7 +17,7 @@ export function notFound(req, res, next) {
 }
 
 // Express recognises error handlers by their four parameters.
-export const errorHandler = (onServerError = () => {}) => (error, req, res, next) => {
+export const errorHandler = (onServerError = () => {}, write = console.error) => (error, req, res, next) => {
   if (error instanceof HttpError) {
     return res.status(error.status).json({ error: { ...error.details, code: error.code, message: error.message } });
   }
@@ -29,9 +30,8 @@ export const errorHandler = (onServerError = () => {}) => (error, req, res, next
   if (error.type === 'entity.too.large') {
     return res.status(413).json({ error: { code: 'BODY_TOO_LARGE', message: 'Body is too large' } });
   }
-  // Full details stay in the server log. The code leads from a complaint to the right lines there.
-  const reference = crypto.randomUUID().slice(0, 8);
-  console.error(`REQUEST FAILED ${reference} ${req.method} ${req.path}`, error);
+  // Full details stay in the server log. The number of the request leads from a complaint to the right lines there.
+  logLine('error', 'REQUEST FAILED', { id: req.id, method: req.method, route: routeOf(req), error: describeError(error) }, write);
   onServerError();
-  res.status(500).json({ error: { code: 'INTERNAL', message: `Something went wrong. Error code: ${reference}` } });
+  res.status(500).json({ error: { code: 'INTERNAL', message: `Something went wrong. Error code: ${req.id}` } });
 };

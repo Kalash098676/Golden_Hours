@@ -72,6 +72,18 @@ function gapsOf(calls) {
   };
 }
 
+const patientDrive = (call) => measure(call, {
+  leg: 'TO_PATIENT', start: 'assigned', end: 'atPatient', decision: call.decision.ambulance, changes: (call.reassigned?.length ?? 0) > 1,
+});
+
+/** The rule for leaving shadow mode asks for enough critical calls, so each urgency is counted for itself. */
+function urgencyRow(severity, calls, seen) {
+  const of = (list) => list.filter((call) => call.severity === severity);
+  const { count: trips, medianSize, enough: enoughTrips } = errors(of(seen).map(patientDrive));
+  const { count: compared, share, enough: enoughCompared } = agreement(of(calls), 'ambulance');
+  return { severity, calls: of(calls).length, trips, medianSize, enoughTrips, compared, share, enoughCompared };
+}
+
 /** @param {object[]} data.calls  saved calls with a suggestion  @param {{ reason: string }[]} data.missed */
 export function shadowReport({ calls, missed }) {
   const decided = calls.filter(({ decision }) => decision?.ambulance);
@@ -80,15 +92,14 @@ export function shadowReport({ calls, missed }) {
   return {
     calls: { entered: calls.length, decided: decided.length, cancelled, open: calls.length - decided.length - cancelled },
     eta: {
-      toPatient: errors(seen.map((call) => measure(call, {
-        leg: 'TO_PATIENT', start: 'assigned', end: 'atPatient', decision: call.decision.ambulance, changes: (call.reassigned?.length ?? 0) > 1,
-      }))),
+      toPatient: errors(seen.map(patientDrive)),
       toHospital: errors(seen.filter(({ decision }) => decision.hospital).map((call) => measure(call, {
         leg: 'TO_HOSPITAL', start: 'leftScene', end: 'atHospital', decision: call.decision.hospital, changes: call.routes.filter(({ leg, reroute }) => leg === 'TO_HOSPITAL' && !reroute).length > 1,
       }))),
     },
     ambulance: agreement(calls, 'ambulance'),
     hospital: agreement(calls, 'hospital'),
+    bySeverity: [1, 2, 3].map((severity) => urgencyRow(severity, calls, seen)),
     gaps: gapsOf(seen),
     missed: { count: missed.length, reasons: countBy(missed.map(({ reason }) => reason)) },
   };

@@ -3,6 +3,7 @@
 import express from 'express';
 import { allowOrigins } from './cors.js';
 import { HttpError, errorHandler } from './errors.js';
+import { followRequests } from './requestLog.js';
 import { securityHeaders } from './securityHeaders.js';
 
 const notNow = () => new HttpError(503, 'STANDBY', 'This server does not lead right now. If no other one answers, use the paper process.');
@@ -11,6 +12,7 @@ const notNow = () => new HttpError(503, 'STANDBY', 'This server does not lead ri
 export function createStandbyApp({ allowedOrigins, behindProxy = false }) {
   const app = express();
   app.disable('x-powered-by');
+  app.use(followRequests());
   app.use(securityHeaders({ https: behindProxy }));
   app.use(allowOrigins(allowedOrigins));
   app.get('/api/alive', (req, res) => res.json({ server: 'ok' }));

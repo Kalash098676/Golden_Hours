@@ -8,8 +8,10 @@ import { MongoClient } from 'mongodb';
 import { requireTestDatabase } from '../../e2e/testDatabase.js';
 import { makeBackup, restoreBackup } from '../src/db/backup.js';
 import { ensureIndexes } from '../src/db/connect.js';
-import { claimDatabase } from '../src/db/databaseKind.js';
+import { claimDatabase, lastBackupAt, noteBackup } from '../src/db/databaseKind.js';
 import { createEmergencyRepository } from '../src/db/repositories/emergencies.js';
+import { shadowReport } from '../src/core/shadowReport.js';
+import { createAnalyticsRepository } from '../src/db/repositories/races.js';
 import { createEndedLoginRepository } from '../src/db/repositories/endedLogins.js';
 import { createUserRepository } from '../src/db/repositories/users.js';
 
@@ -68,11 +70,26 @@ test('a backup comes back complete in a new database, and the demo cannot use it
   await db.collection('emergencies').deleteMany({ realTime: { $ne: true } });
   await claimDatabase(db, { realOnly: true });
   const file = await makeBackup(db, 'a long test password');
+  assert.equal(await lastBackupAt(copy), null);
   await restoreBackup(copy, file, 'a long test password');
   for (const { name: collection } of await db.listCollections().toArray()) {
     const read = (source) => source.collection(collection).find().sort({ _id: 1 }).toArray();
     assert.deepEqual(await read(copy), await read(db), collection);
   }
+  const at = new Date();
+  await noteBackup(copy, at);
+  assert.deepEqual(await lastBackupAt(copy), at);
   await assert.rejects(claimDatabase(copy, { realOnly: false }), /real/);
   await assert.rejects(restoreBackup(copy, file, 'a long test password'), /not empty/);
+});
+
+test('the report of the shadow pilot gets every field it counts', { skip }, async () => {
+  const time = Date.now() / 1000;
+  await createEmergencyRepository(db).save({
+    ...call(createEmergencyRepository(db).newId()), severity: 1, status: 'COMPLETED', suggestion: { ambulance: { id: 'a' } }, decision: { ambulance: { id: 'a', same: true, late: false } },
+    times: { created: time, assigned: time, atPatient: time + 360 }, routes: [{ leg: 'TO_PATIENT', edgeIds: [], seconds: 300 }],
+  }, 'run');
+  const calls = await createAnalyticsRepository(db).listShadowCalls({ from: new Date(Date.now() - 3600_000), to: new Date(Date.now() + 3600_000), limit: 10 });
+  const [critical] = shadowReport({ calls, missed: [] }).bySeverity;
+  assert.deepEqual([critical.calls, critical.trips, critical.medianSize, critical.share], [1, 1, 60, 1]);
 });

@@ -138,7 +138,7 @@ export function explainDecision(world, { emergencyId, part, reason }) {
 
 /** The choices for a page, in order of their names. A drive time or a mark would give the suggestion away. */
 export const ambulanceChoices = (world) => world.ambulances
-  .map(({ id, code, status, emergencyId }) => ({ ambulanceId: id, code, busy: status !== 'AVAILABLE', emergencyId }))
+  .map(({ id, code, status, emergencyId, level = null }) => ({ ambulanceId: id, code, level, busy: status !== 'AVAILABLE', emergencyId }))
   .sort((a, b) => a.code.localeCompare(b.code, 'en', { numeric: true }));
 export const hospitalChoices = (world) => world.hospitals
   .map(({ id, name }) => ({ hospitalId: id, name }))

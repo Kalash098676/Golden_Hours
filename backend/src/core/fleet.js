@@ -6,7 +6,7 @@ import { getNode } from './routing/graph.js';
 
 /** Without a driver the simulator runs an ambulance, see duty.js. */
 export function newAmbulance(graph, {
-  id, code, nodeId, hospitalId = null, duty = 'SIMULATED', mode = duty === 'SIMULATED' ? 'DEMO' : null, fresh = false, radio = false,
+  id, code, nodeId, hospitalId = null, duty = 'SIMULATED', mode = duty === 'SIMULATED' ? 'DEMO' : null, fresh = false, radio = false, level,
 }) {
   const node = getNode(graph, nodeId, `Ambulance ${code}`);
   return {
@@ -14,6 +14,7 @@ export function newAmbulance(graph, {
     position: [node.lat, node.lon], heading: 0, speedKmh: 0, atRed: false,
     hospitalId, duty, mode, fresh,
     ...(radio && { radio }), // its crew has no phone with this page, see offers.js
+    ...(level !== undefined && { level }), // what is on board, only with real ambulances, see suitability.js
   };
 }
 
@@ -42,6 +43,9 @@ export function moveAmbulance(graph, world, id, nodeId) {
     ambulances: world.ambulances.map((item) => (item.id === id ? newAmbulance(graph, { ...item, nodeId }) : item)),
   });
 }
+
+/** A fact about the vehicle, so it can also change during a trip. @param {'BASIC' | 'ADVANCED' | null} level */
+export const setLevel = (world, id, level) => changed({ ...world, ambulances: world.ambulances.map((item) => (item.id === id ? { ...item, level } : item)) });
 
 export function removeAmbulance(world, id) {
   requireIdleAmbulance(world, id);

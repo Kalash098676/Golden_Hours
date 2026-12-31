@@ -94,6 +94,7 @@ export function snapshotMessage(graph, world, settings) {
       ambulances: payload.ambulances.map((ambulance, i) => ({
         ...ambulance,
         code: world.ambulances[i].code,
+        ...(world.realTime && { level: world.ambulances[i].level ?? null }),
         route: routeShape(graph, world.ambulances[i]),
       })),
       hospitals: world.hospitals.map((hospital) => ({ id: hospital.id, name: hospital.name, ...bedView(world, hospital) })),

@@ -12,6 +12,7 @@ const TEXT = {
   'ambulance.retire': (what) => `Retired ambulance ${what}`,
   'ambulance.tracker': (what) => `Changed the tracker of ${what}`,
   'ambulance.phone': (what) => `Changed the phone number of ${what}`,
+  'ambulance.level': (what) => `Changed the equipment of ${what}`,
   'ambulance.duty': (what) => `Changed the duty of ${what}`,
   'hospital.add': (what) => `Added hospital ${what}`,
   'hospital.update': (what) => `Changed ${what}`,

@@ -176,6 +176,6 @@ export function adoptCalls(world, calls) {
 }
 
 /** The ambulances of the database for a new world. With realOnly, the simulator drives none of them. */
-export const startingFleet = (fleet, realOnly) => fleet.map(({ id, code, homeNodeId, hospitalId, duty, mode, radio }) => (
-  { id, code, nodeId: homeNodeId, hospitalId, ...(realOnly ? asReal({ duty, mode }) : { duty, mode }), ...(radio && { radio }) }
+export const startingFleet = (fleet, realOnly) => fleet.map(({ id, code, homeNodeId, hospitalId, duty, mode, radio, level = null }) => (
+  { id, code, nodeId: homeNodeId, hospitalId, ...(realOnly ? asReal({ duty, mode }) : { duty, mode }), ...(radio && { radio }), ...(realOnly && { level }) }
 ));

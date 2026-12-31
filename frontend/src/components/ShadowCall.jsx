@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useAttempt } from '../hooks/useAttempt.js';
-import { DISAGREE_REASONS, formatEstimate } from '../labels.js';
+import { DISAGREE_REASONS, formatEstimate, LEVELS } from '../labels.js';
 
 const PARTS = {
-  ambulance: { question: 'Which ambulance did you send?', load: 'getOptions', key: 'ambulanceId', text: ({ code, busy }) => (busy ? `${code} (has another call here)` : code), save: 'assign' },
+  ambulance: { question: 'Which ambulance did you send?', load: 'getOptions', key: 'ambulanceId', text: ({ code, busy, level }) => `${code}${level ? `, ${LEVELS[level].toLowerCase()}` : ''}${busy ? ' (has another call here)' : ''}`, save: 'assign' },
   hospital: { question: 'Which hospital does the patient go to?', load: 'getHospitals', key: 'hospitalId', text: ({ name }) => name, save: 'changeHospital' },
 };
 

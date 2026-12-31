@@ -3,13 +3,14 @@ import { getRegistrations, logOutOnServer } from './api/rest.js';
 import { endSession, getSession, onStorageChange, saveSession, whenSessionEnds } from './api/session.js';
 import Sidebar, { readNarrow } from './components/Sidebar.jsx';
 import ThemeButton from './components/ThemeButton.jsx';
-import { isKnown, PUBLIC_PAGES, readPath } from './publicPages.js';
+import { APP_PATHS, isKnown, PUBLIC_PAGES, readPath } from './publicPages.js';
 
 // Each page is a separate download, so the home page does not load the map library.
 const DemoPage = lazy(() => import('./pages/DemoPage.jsx'));
 const PhonePage = lazy(() => import('./pages/PhonePage.jsx'));
 const RegisterPage = lazy(() => import('./pages/RegisterPage.jsx'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage.jsx'));
+const NoAccessPage = lazy(() => import('./pages/NoAccessPage.jsx'));
 const LoginPage = lazy(() => import('./pages/LoginPage.jsx'));
 
 // Hiding a page is only for convenience. The server checks every request.
@@ -71,6 +72,7 @@ export default function App() {
 
   const pages = PAGES.filter(({ roles, wholeService }) => roles.includes(user?.role) && !(wholeService && user.hospitalId)); // some dispatchers belong to one hospital
   const page = pages.find((candidate) => candidate.path === path) ?? pages[0];
+  const refused = Boolean(user) && APP_PATHS.includes(path) && page?.path !== path;
   const [area, section] = path.split('/');
   const publicArea = !user && path === '' ? 'home' : area;
   const PublicPage = Object.hasOwn(PUBLIC, publicArea) ? PUBLIC[publicArea] : null;
@@ -83,6 +85,7 @@ export default function App() {
   else if (path === 'demo') title = 'Live simulation';
   else if (area === 'register') title = 'Register your hospital';
   else if (phoneCode) title = 'Share location';
+  else if (refused) title = 'No access';
   else if (user) title = page.label;
   useEffect(() => { document.title = `${title} | GoldenHour`; }, [title]);
 
@@ -120,9 +123,9 @@ export default function App() {
 
   return (
     <div className={`shell${narrow ? ' narrow' : ''}${pages.length === 1 ? ' single' : ''}`}>
-      <Sidebar pages={pages} current={page.path} user={user} requests={requests} connection={connection} onNarrow={setNarrow} onLogOut={logOut} />
+      <Sidebar pages={pages} current={refused ? null : page.path} user={user} requests={requests} connection={connection} onNarrow={setNarrow} onLogOut={logOut} />
       <Suspense fallback={<Loading />}>
-        <page.Page user={user} onConnection={setConnection} onRequests={setRequests} />
+        {refused ? <NoAccessPage own={page} /> : <page.Page user={user} onConnection={setConnection} onRequests={setRequests} />}
       </Suspense>
     </div>
   );

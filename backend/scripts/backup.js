@@ -1,4 +1,4 @@
-// Saves the whole database in one encrypted file. It only reads the database.
+// Saves the whole database in one encrypted file. It only reads the database, and notes the time of the backup there.
 //   npm run backup                     makes a file in BACKUP_FOLDER and deletes own files older than BACKUP_KEEP_DAYS
 //   npm run backup -- --check <file>   reads a file completely, without a database
 
@@ -7,6 +7,7 @@ import { join, resolve } from 'node:path';
 import { readConfig } from '../src/config.js';
 import { backupName, makeBackup, oldBackups, readBackup } from '../src/db/backup.js';
 import { connectDb } from '../src/db/connect.js';
+import { noteBackup } from '../src/db/databaseKind.js';
 
 const password = process.env.BACKUP_PASSWORD?.trim() ?? '';
 const show = (counts) => Object.entries(counts).map(([name, count]) => `${name}: ${count}`).join(', ');
@@ -28,6 +29,7 @@ try {
     const path = join(folder, backupName());
     await writeFile(`${path}.part`, file); // so that a cut file never looks like a finished one
     await rename(`${path}.part`, path);
+    await noteBackup(connection.db);
     console.log(`Saved ${path} (${(file.length / 1e6).toFixed(1)} MB). ${show(counts)}`);
     for (const name of oldBackups(await readdir(folder), keepDays)) {
       await unlink(join(folder, name));

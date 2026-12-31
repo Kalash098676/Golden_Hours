@@ -90,6 +90,7 @@ h1, h2, p, ul, dl, dd { margin: 0; padding: 0; }
 .icon { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .logo { display: flex; align-items: center; gap: 9px; color: var(--text); font: 600 1.4rem/1 var(--condensed); text-decoration: none; }
 .muted { color: var(--muted); font-size: 0.875rem; }
+.doubt { color: var(--amber); font-size: 0.875rem; font-weight: 600; }
 .topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; min-height: 56px; padding: 8px 18px; background: var(--navy); color: #fff; }
 .topbar .muted { color: var(--navy-muted); }
 .topbar .account { margin-left: auto; padding: 0; border: 0; }

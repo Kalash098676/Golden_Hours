@@ -49,3 +49,19 @@ test('the report warns about small numbers and claims no savings', async () => {
   }
   assert.ok(Object.values(LEFT_OUT).every(Boolean));
 });
+
+test('the report shows each urgency, and says when it is too few', async () => {
+  const trip = { status: 'COMPLETED', severity: 1, reassigned: [{}], times: { created: 0, assigned: 10, atPatient: 400 }, routes: [{ leg: 'TO_PATIENT', seconds: 300 }], decision: { ambulance: { id: 'a', same: true } } };
+  const html = await show('ShadowReport', { report: shadowReport({ calls: [trip], missed: [] }) }, 'ShadowNumbers');
+  assert.match(html, /Critical<\/th><td>1<\/td><td>1\.5 min \(1 trip, too few\)<\/td><td>100% \(of 1, too few\)/);
+});
+
+test('a critical patient with a basic or unknown ambulance gives a warning, only with real ambulances', async () => {
+  const ask = (level, more = {}) => show('EmergencyList', {
+    calls: {}, emergencies: [{ ...call, status: 'TO_PATIENT', ambulanceId: 'a', hospitalId: 'h', hospitalName: 'H', ...more }], finished: [], ambulances: [{ ...ambulance, level }], onShow() {}, onAdd() {}, realOnly: true,
+  });
+  assert.match(await ask('BASIC'), /role="alert">Critical patient, and AMB-1: only basic life support/);
+  assert.match(await ask(null), /equipment not known/);
+  assert.doesNotMatch(await ask('ADVANCED'), /Check if this ambulance/);
+  assert.doesNotMatch(await ask('BASIC', { severity: 3 }), /Check if this ambulance/);
+});

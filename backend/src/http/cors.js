@@ -7,7 +7,7 @@ export function allowOrigins(allowedOrigins) {
     res.vary('Origin');
     const origin = req.get('origin');
     if (!allowedOrigins.includes(origin)) return next();
-    res.set('Access-Control-Allow-Origin', origin);
+    res.set({ 'Access-Control-Allow-Origin': origin, 'Access-Control-Expose-Headers': 'X-Request-Id' });
     if (req.method !== 'OPTIONS') return next();
     res.set({
       'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE',

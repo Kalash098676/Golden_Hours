@@ -35,9 +35,10 @@ const SETUP_MS = 10 * 60 * 1000;
 /**
  * @param {boolean} deps.behindProxy  true when visitors arrive through the host's proxy
  * @param {object} deps.vault  encrypts the secrets of the second step, see auth/twoFactor.js
+ * @param {() => void} deps.onFailedLogin  for the alert when somebody guesses passwords
  * @param {boolean} deps.realOnly  real ambulances: staff must use the second step
  */
-export function authRoutes({ users, tokens, sessions = createSessions({ tokens }), vault, realOnly = false, shadow = false, behindProxy = false, audit = { record() {} }, crewContact = {} }) {
+export function authRoutes({ users, tokens, sessions = createSessions({ tokens }), vault, realOnly = false, shadow = false, behindProxy = false, audit = { record() {} }, crewContact = {}, onFailedLogin = () => {} }) {
   const router = Router();
   const perUser = createLimiter({ max: 10, windowMs: 15 * 60 * 1000 });
   // Stops someone who tries one password with many usernames. Higher, because a hospital can share one address.
@@ -62,6 +63,7 @@ export function authRoutes({ users, tokens, sessions = createSessions({ tokens }
     const visitor = clientAddress(req, behindProxy);
     const key = `${visitor} ${name}`;
     if (perUser.isBlocked(key) || perVisitor.isBlocked(visitor)) {
+      onFailedLogin();
       throw new HttpError(429, 'TOO_MANY_ATTEMPTS', 'Too many failed logins. Try again in 15 minutes.');
     }
     // Counted before the slow check, so that many guesses at the same moment cannot get past the limit.
@@ -70,6 +72,7 @@ export function authRoutes({ users, tokens, sessions = createSessions({ tokens }
     const user = await users.findByUsername(name);
     const correct = await verifyPassword(password, user?.passwordHash ?? (await dummyHash));
     if (!user || !correct || user.disabled || (realOnly && isDemoLogin(user.username))) {
+      onFailedLogin();
       note(user, 'login.failed');
       throw new HttpError(401, 'WRONG_LOGIN', 'Wrong username or password'); // does not say which
     }
@@ -101,6 +104,7 @@ export function authRoutes({ users, tokens, sessions = createSessions({ tokens }
     const step = findStep(vault.open(user.twoFactor.secret), code);
     // A code that somebody has read over the shoulder is worth nothing once it was used.
     if (step === null || !(await users.useStep(user.id, step))) {
+      onFailedLogin();
       note(user, 'login.wrongCode');
       throw new HttpError(401, 'WRONG_CODE', 'This code is wrong or was already used. Wait for the next one.');
     }

@@ -46,3 +46,10 @@ export async function claimDatabase(db, { realOnly }) {
   if (pending.length > 0) throw new Error(`The database is older than this program. Make a backup, then run "npm run migrate". Open: ${pending.map(({ name }) => name).join(' ')}`);
   return kind;
 }
+
+const BACKUP = { _id: 'lastBackup' };
+
+/** Written by scripts/backup.js once its file is complete, so that the server can say when a backup is missing. */
+export const noteBackup = (db, at = new Date()) => db.collection('meta').updateOne(BACKUP, { $set: { at } }, { upsert: true });
+/** @returns {Promise<Date | null>}  null: there was never one */
+export const lastBackupAt = async (db) => (await db.collection('meta').findOne(BACKUP, { timeoutMS: 2000 }))?.at ?? null;

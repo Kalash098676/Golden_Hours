@@ -11,6 +11,12 @@ export const TYPES = {
 
 export const SEVERITIES = { 1: 'Critical', 2: 'Serious', 3: 'Normal' };
 
+/** What is on board of a real ambulance. */
+export const LEVELS = { BASIC: 'Basic life support', ADVANCED: 'Advanced life support' };
+
+/** Why a person should look at an ambulance for a critical patient again. The rule is in backend/src/core/suitability.js. */
+export const DOUBTS = { BASIC: 'only basic life support', UNKNOWN: 'equipment not known' };
+
 /** What the signals do for each severity. The rule itself is in backend/src/core/signals/policy.js. */
 export const SIGNAL_POLICY = {
   1: 'Lights turn green early',

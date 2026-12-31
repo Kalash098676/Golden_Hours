@@ -7,6 +7,12 @@ const EVERY_MS = 5000;
 const upTime = (seconds) => (seconds < 3600 ? `${Math.floor(seconds / 60)} min` : `${Math.floor(seconds / 3600)} h ${Math.floor(seconds / 60) % 60} min`);
 const Tile = ({ name, value, children }) => <div><dt>{name}</dt><dd>{value}</dd><dd className="muted">{children}</dd></div>;
 
+/** With real ambulances: how old the last backup is. */
+function Backup({ at }) {
+  const hours = at === null ? null : Math.floor((Date.now() - new Date(at)) / 3_600_000);
+  return <Tile name="Last backup" value={hours === null ? 'Never' : hours < 1 ? 'Less than 1 h ago' : hours < 48 ? `${hours} h ago` : `${Math.floor(hours / 24)} days ago`}>one a day is planned, see "npm run backup"</Tile>;
+}
+
 /** The live city, all saved emergencies and the server at a glance. */
 export default function AdminOverview() {
   const [data, setData] = useState(null);
@@ -53,6 +59,7 @@ export default function AdminOverview() {
           <Tile name="Live connections" value={system.clients}>open pages with a login</Tile>
           <Tile name="Running for" value={upTime(system.upSeconds)}>since the last restart</Tile>
           <Tile name="Memory" value={`${system.memoryMb} MB`}>used by the server</Tile>
+          {beds.unknown !== undefined && system.backupAt !== undefined && <Backup at={system.backupAt} />}
         </dl>
       </section>
       {beds.unknown === undefined && <p className="muted">All emergencies, trips and beds are simulated.</p>}

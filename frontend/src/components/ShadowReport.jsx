@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getShadowReport } from '../api/rest.js';
 import { useAttempt } from '../hooks/useAttempt.js';
-import { DISAGREE_REASONS, LEFT_OUT, MISSED_REASONS } from '../labels.js';
+import { DISAGREE_REASONS, LEFT_OUT, MISSED_REASONS, SEVERITIES } from '../labels.js';
 
 const DAYS = { 7: 'Last 7 days', 30: 'Last 30 days', 90: 'Last 90 days' };
 const minutes = (seconds) => `${(Math.abs(seconds) / 60).toFixed(1)} min`;
@@ -60,7 +60,31 @@ function Agreement({ part, result: { count, same, share, enough, reasons, noReas
   );
 }
 
-export function ShadowNumbers({ report: { calls, eta, ambulance, hospital, gaps, missed, limited } }) {
+/** The rule for leaving shadow mode asks for enough critical calls. */
+function Urgencies({ rows }) {
+  return (
+    <section>
+      <h2>By urgency</h2>
+      <div className="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Urgency</th><th scope="col">Calls</th><th scope="col">Usual error to the patient</th><th scope="col">Same ambulance</th></tr></thead>
+          <tbody>
+            {rows.map(({ severity, calls, trips: measured, medianSize, enoughTrips, compared, share, enoughCompared }) => (
+              <tr key={severity}>
+                <th scope="row">{SEVERITIES[severity]}</th><td>{calls}</td>
+                <td>{medianSize === null ? <None /> : `${minutes(medianSize)} (${trips(measured)}${enoughTrips ? '' : ', too few'})`}</td>
+                <td>{share === null ? <None /> : `${percent(share)} (of ${compared}${enoughCompared ? '' : ', too few'})`}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="muted">Below 30, a number says little. The urgency is the last one that was entered.</p>
+    </section>
+  );
+}
+
+export function ShadowNumbers({ report: { calls, eta, ambulance, hospital, bySeverity, gaps, missed, limited } }) {
   return (
     <>
       <section>
@@ -85,6 +109,7 @@ export function ShadowNumbers({ report: { calls, eta, ambulance, hospital, gaps,
         <Agreement part="hospital" result={hospital} />
         <p className="muted">A different choice is not a mistake. People often know what GoldenHour does not.</p>
       </section>
+      <Urgencies rows={bySeverity} />
       <section>
         <h2>Trips without a location</h2>
         <dl className="tiles">

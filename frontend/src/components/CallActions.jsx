@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useAttempt } from '../hooks/useAttempt.js';
-import { CANCEL_REASONS, formatDuration, formatEstimate } from '../labels.js';
+import { CANCEL_REASONS, DOUBTS, formatDuration, formatEstimate } from '../labels.js';
 
 const REFRESH_MS = 3000; // ambulances move, so the times do too
 
@@ -64,10 +64,10 @@ export default function CallActions({ calls, emergency: { id, ambulanceId, statu
       {(open === 'assign' || open === 'routes') && !options && !error && <p className="muted" role="status">Loading…</p>}
       {open === 'assign' && options && (
         <ul className="options">
-          {options.map(({ ambulanceId: to, code, seconds, current, recommended, otherHospital }) => (
+          {options.map(({ ambulanceId: to, code, seconds, current, recommended, otherHospital, doubt }) => (
             <li key={to}>
               <strong>{code}</strong>
-              <span>{seconds === null ? 'Time unknown' : format(seconds)}{recommended && <span className="muted"> fastest</span>}{otherHospital && <span className="muted"> of another hospital</span>}</span>
+              <span>{seconds === null ? 'Time unknown' : format(seconds)}{recommended && <span className="muted"> fastest</span>}{otherHospital && <span className="muted"> of another hospital</span>}{doubt && <span className="doubt"> {DOUBTS[doubt]}</span>}</span>
               {current ? <span className="muted">On its way</span> : (
                 <button type="button" disabled={disabled || busy} onClick={() => act(() => calls.assign(id, { from: ambulanceId, to }))}>Send {code}</button>
               )}

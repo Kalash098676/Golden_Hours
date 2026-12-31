@@ -1,13 +1,14 @@
 import { Router } from 'express';
 import { clientAddress } from '../clientAddress.js';
 import { createLimiter } from '../rateLimit.js';
+import { logLine } from '../requestLog.js';
 import { requireObject } from '../validate.js';
 
 const HOUR_MS = 3600 * 1000;
 const short = (value, length) => (typeof value === 'string' ? value.slice(0, length) : '');
 
 /** Errors on the pages of users. Anyone can send them, so they are only written to the log and never cause an alert. */
-export function clientErrorRoutes({ behindProxy, logClientError = (entry) => console.warn('PAGE ERROR', JSON.stringify(entry)) }) {
+export function clientErrorRoutes({ behindProxy, logClientError = (entry) => logLine('warn', 'PAGE ERROR', entry) }) {
   const router = Router();
   const perVisitor = createLimiter({ max: 20, windowMs: HOUR_MS });
   const together = createLimiter({ max: 200, windowMs: HOUR_MS });

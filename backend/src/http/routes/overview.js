@@ -30,17 +30,18 @@ export function liveOverview(world) {
 }
 
 /** @param {() => number} deps.countClients  open live connections */
-export function overviewRoutes({ runner, analytics, pingDb, countClients = () => 0 }) {
+export function overviewRoutes({ runner, analytics, pingDb, countClients = () => 0, getBackupAt = async () => undefined }) {
   const router = Router();
   router.get('/', allow('admin'), async (req, res) => {
-    const [saved, trips, databaseMs] = await Promise.all([
-      analytics.emergencyCounts(), analytics.tripSummary(), timeOf(pingDb),
+    const [saved, trips, databaseMs, backupAt] = await Promise.all([
+      analytics.emergencyCounts(), analytics.tripSummary(), timeOf(pingDb), getBackupAt(),
     ]);
     res.json({
       live: liveOverview(runner.getWorld()),
       saved: { ...saved, averageResponseSeconds: trips.averageResponseSeconds },
       system: {
         databaseMs, // null: the database did not answer
+        ...(backupAt !== undefined && { backupAt }), // null: there was never one
         clients: countClients(),
         upSeconds: Math.round(process.uptime()),
         memoryMb: Math.round(process.memoryUsage().rss / 1024 / 1024),
