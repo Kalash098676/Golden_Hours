@@ -427,7 +427,7 @@ planned spots help the critical patient. This patient gains more than average, m
 the planned spot misses the jam. The card says so.
 
 **The map** is drawn from the project's own road data, so it needs no map service, account or key. The live map
-and the race still use OpenStreetMap's tiles.
+and the race use OpenStreetMap's tiles, or another provider if `VITE_TILE_URL` is set.
 
 The frontend build reads files from `backend` and `ml`. On Vercel, keep "Include files outside the
 root directory in the Build Step" switched on (it is by default).
@@ -523,6 +523,7 @@ npm run dev
 | `SERVICE_AREA` | No, the whole road map | `south,west,north,east`: where drivers can share their place while they are free. On a trip they are followed everywhere |
 | `AMBULANCE_SHARING` | No, `all` | Only with `FLEET_MODE=real`. `own`: an ambulance serves only the patients of its own hospital, unless a dispatcher decides otherwise |
 | `ALERT_WEBHOOK_URL` | No | Where the server sends problems: a webhook of Slack, Discord or Google Chat, or an ntfy topic. Keep it secret. `npm run test:alert` tries it |
+| `BACKUP_PASSWORD`, `BACKUP_FOLDER`, `BACKUP_KEEP_DAYS` | For `npm run backup` | Password of at least 12 characters, folder (`backups`) and days until own files are deleted (`30`) |
 | `PATIENT_DATA_DAYS` | No, `30` | Only with `FLEET_MODE=real`: days until the exact place of a patient is deleted from a closed call |
 | `SEED_ADMIN_PASSWORD`, `SEED_DISPATCHER_PASSWORD`, `SEED_DRIVER_PASSWORD` | For `npm run seed` | First passwords. `npm run setup:env` makes them |
 
@@ -590,10 +591,13 @@ The frontend can run on Vercel and the backend on Render. The browser then talks
 | Render | `ALLOWED_ORIGINS` | The Vercel address, such as `https://example.vercel.app` |
 | Vercel | Root directory | `frontend` |
 | Vercel | `VITE_BACKEND_URL` | The Render address, such as `https://example.onrender.com` |
+| Vercel (optional) | `VITE_TILE_URL`, `VITE_TILE_CREDIT` | Another provider for the map pictures, such as `https://tiles.example.com/{z}/{x}/{y}.png?key=...`, and its name. The key is visible to visitors, so limit it to your address |
 | Vercel (optional) | `SITE_URL` | Your own domain, for link previews. Without it, the project's Vercel address is used |
 
 On Render, use `/api/alive` as the health check. **Not** `/api/health`: that one answers 503 when the database is out of reach, and a
 restart would then lose the calls that are not saved yet.
+
+A server for real ambulances needs its own database: see [docs/OPERATIONS.md](docs/OPERATIONS.md), also for backups, new versions and the load test.
 
 ### Monitoring and alerts
 
@@ -705,6 +709,7 @@ The page policy is made in `frontend/vite.config.js` and the headers in `fronten
 - A call can be at most 300 m away from a road on the map. The map covers only a small part of Bengaluru.
 - Two calls close together give a warning only for calls of the last half hour within 150 m, and only for pages that send a request key.
 - The time of the server is trusted. If its clock is set forward, waiting times look longer than they were.
+- No backup is made by itself, and backups still hold places of patients that were deleted since. The restore was tested on a real MongoDB only by the tests on GitHub.
 - Alerts reach a chat only if `ALERT_WEBHOOK_URL` is set, and nobody is on call. Errors in a visitor's browser are only written to the log of
   the server, see [Monitoring and alerts](#monitoring-and-alerts).
 - Each junction has two phases, without separate turn signals. Turn restrictions are ignored.
@@ -716,8 +721,8 @@ The page policy is made in `frontend/vite.config.js` and the headers in `fronten
 - A phone shares its location only while the page is open. The page keeps the screen on where the browser allows it, and says so where
   it does not. Closing the page, locking the phone or opening another app stops sharing. GPS inside a building can be wrong by many metres.
 - The Hindi and Kannada texts have not been checked by a native speaker yet.
-- A token stays valid for up to 8 hours, or 7 days for a driver who chose "Keep me logged in on this phone". Logging out removes it
-  from the phone, but does not cancel it on the server. Disabling a driver or resetting a password cancels it, but changing a role in the database does not.
+- A token stays valid for up to 8 hours, or 7 days for a driver who chose "Keep me logged in on this phone". Logging out,
+  disabling a driver or resetting a password cancels it on the server, but changing a role in the database does not.
 - A hospital that forgets its password has to ask an admin for a new one. No email is sent. The six drivers from `npm run seed` still share one password.
 - Limits are counted in memory, so a restart clears them. Failed logins are counted per visitor and username, and per visitor. On Render the visitor's address is read from `X-Forwarded-For`, from the right,
   and only past private and Cloudflare addresses, because the left part can be faked. An attacker with many addresses gets more tries.

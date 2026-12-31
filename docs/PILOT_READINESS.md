@@ -180,13 +180,29 @@ of different hospitals. That was a check by hand, with storage in memory.
 Login, setup of the app, hidden places and logout were also tried once in a browser with `FLEET_MODE=real`, with storage in memory. Deleting old places was
 tested with a stand-in for the database, never with a real MongoDB.
 
+### Result of stage D
+
+| Hazard | Test in `backend/test` | What is still open |
+|---|---|---|
+| H15 database down | `degradedMode`, `realMongo` | A call is still answered before it is saved, see the decision below. Nothing starts a backup by itself |
+| H19 real and demo data mix | `databaseKind`, `realMongo` | **No pilot server exists.** You have to rent and set it up |
+
+- **Separate databases.** A database is marked as real or demo, and a server of the other kind refuses to start.
+- **Backup.** One encrypted file, checked after writing. A restore goes only into an empty database. `realMongo` needs a real MongoDB, so it runs on GitHub and is
+  skipped on a computer without one. No backup of the live database was made.
+- **Versions.** Saved data has a number. A changed format needs `npm run migrate`, and an older program refuses newer data.
+- **Outage.** With real ambulances the page and the alert say to use the paper process, and an alert is repeated every 10 minutes.
+- **Load.** Ten times an assumed pilot worked on this computer. The test found that 20 phones behind one address would have locked each other out. That is fixed.
+- **Map pictures.** The provider is a setting now. None was ordered.
+- **Hosting, targets, prices, steps:** [OPERATIONS.md](OPERATIONS.md). They are proposals.
+
 ### Decisions I will bring to you
 
 - **Saving before confirming.** Today an ambulance goes even if the database is down, on purpose. Your Phase 4 wants the opposite. For
   shadow use the difference is small. For real dispatch I suggest: save first, and if that fails, say so loudly and let the dispatcher
   use the paper process.
 - **App or tracker** (stage E). Trackers do not depend on a driver's phone, but need the vendor's data feed.
-- **New services** cost money: hosting that never sleeps, map tiles, SMS, a monitoring service. I will compare prices then, not now.
+- **New services** cost money: hosting that never sleeps, map tiles, SMS, a monitoring service. Prices for the first three are in [OPERATIONS.md](OPERATIONS.md#7-what-it-would-cost). SMS comes with stage G.
 - **New packages**, if any, one by one with a reason.
 
 ## 4. Blocked until someone else acts

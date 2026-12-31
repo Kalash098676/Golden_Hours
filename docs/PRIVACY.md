@@ -23,7 +23,8 @@ who somebody is. So it is treated as patient data.
 | Registration of a hospital: name, place, departments, beds, ambulances, password hash | Checking the request | Admins | `registrations` | No limit yet **[lawyer]** |
 | Network address of a visitor | Stopping guesses and floods | Nobody | Only in memory. The hosts keep their own logs | Until the server restarts |
 
-**Copies.** A backup of the database holds deleted places until the backup itself is deleted. The time limit of backups has to fit (stage D).
+**Copies.** A backup of the database holds deleted places until the backup itself is deleted. `npm run backup` encrypts its files and deletes its own
+ones after `BACKUP_KEEP_DAYS` (30), so a place can exist for up to 60 days in total. After a restore, places that an admin deleted by hand have to be deleted again.
 
 **Other companies.** Vercel serves the pages, Render runs the server, MongoDB Atlas holds the database, and OpenStreetMap sends the map pictures: it
 sees the network address and which part of the map somebody looks at. An alert goes to the chat you choose. It never names a patient or a place, and
