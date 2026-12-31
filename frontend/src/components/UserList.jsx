@@ -60,12 +60,16 @@ export default function UserList() {
                 <li key={id}>
                   <span><strong>{username}</strong>{person && ` ${person}`}{hospitalId && <><br /><span className="muted">{staff ? 'Works at' : 'Only'} {hospitals.find((hospital) => hospital.id === hospitalId)?.name ?? 'a closed hospital'}</span></>}</span>
                   <span className={`badge ${disabled ? '' : 'badge-green'}`}>{disabled ? 'Cannot log in' : 'Can log in'}</span>
-                  {(kind === 'dispatcher' || kind === 'admin' || staff) && username !== own && (
+                  {(kind === 'dispatcher' || kind === 'admin' || staff || twoFactor) && username !== own && (
                     <span className="buttons">
-                      {disabled
-                        ? <button type="button" onClick={() => change(() => setLoginDisabled(id, false))}>Enable</button>
-                        : <RemoveButton label="Disable" onConfirm={() => change(() => setLoginDisabled(id, true))} />}
-                      <RemoveButton label="Reset password" onConfirm={() => change(() => resetLoginPassword(id), true)} />
+                      {(kind !== 'hospital' || staff) && (
+                        <>
+                          {disabled
+                            ? <button type="button" onClick={() => change(() => setLoginDisabled(id, false))}>Enable</button>
+                            : <RemoveButton label="Disable" onConfirm={() => change(() => setLoginDisabled(id, true))} />}
+                          <RemoveButton label="Reset password" onConfirm={() => change(() => resetLoginPassword(id), true)} />
+                        </>
+                      )}
                       {twoFactor && <RemoveButton label="Reset second step" onConfirm={() => change(() => resetTwoFactor(id))} />}
                     </span>
                   )}

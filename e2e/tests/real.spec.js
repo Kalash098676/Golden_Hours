@@ -23,21 +23,26 @@ async function setUp(request, { port }) {
     return answer.status() === 204 ? null : answer.json();
   };
   const visitor = as(null);
-  const first = await visitor('POST', '/auth/login', { username: 'admin', password: E2E_ADMIN_PASSWORD });
-  expect(first.user.mustSetUp).toBe(true);
-  const { secret } = await as(first.token)('POST', '/auth/two-factor/start', {});
-  const step = Math.floor(Date.now() / 30_000);
-  const admin = as((await as(first.token)('POST', '/auth/two-factor/confirm', { code: codeAt(secret, step) })).token);
+  /** The first login of somebody who sees patients: connects an app. The next code is for a login on a page, each counts once. */
+  const secure = async (username, password) => {
+    const first = await visitor('POST', '/auth/login', { username, password });
+    expect(first.user.mustSetUp).toBe(true);
+    const { secret } = await as(first.token)('POST', '/auth/two-factor/start', {});
+    const step = Math.floor(Date.now() / 30_000);
+    const { token } = await as(first.token)('POST', '/auth/two-factor/confirm', { code: codeAt(secret, step) });
+    return { send: as(token), nextCode: () => codeAt(secret, step + 1) };
+  };
+  const { send: admin, nextCode } = await secure('admin', E2E_ADMIN_PASSWORD);
 
   const places = (await visitor('GET', '/registrations/places')).map(({ position }) => position).sort((a, b) => distanceMeters(a, CENTRE) - distanceMeters(b, CENTRE));
   const home = places.at(-1); // far away, so that nobody arrives by chance
   await visitor('POST', '/registrations', { name: 'FAKE Test Hospital', position: home, specialties: ['cardiac', 'general'], totalBeds: 5, ambulances: [home], password: PASSWORD });
   const [{ id }] = await admin('GET', '/registrations');
   await admin('POST', `/registrations/${id}/approve`, {});
-  const hospitalLogin = (await admin('GET', '/users')).find(({ role, hospitalId }) => role === 'hospital' && hospitalId)?.username ?? 'hospital1';
-  const hospital = as((await visitor('POST', '/auth/login', { username: hospitalLogin, password: PASSWORD })).token);
+  const hospitalUser = (await admin('GET', '/users')).find(({ role, disabled }) => role === 'hospital' && !disabled);
+  const { send: hospital, nextCode: nextHospitalCode } = await secure(hospitalUser.username, PASSWORD);
   const [ambulance] = (await hospital('GET', '/hospital')).ambulances;
-  return { api, admin, hospital, hospitalLogin, ambulance, home, nextCode: () => codeAt(secret, step + 1) }; // each code counts once
+  return { api, admin, hospital, hospitalUser, ambulance, home, nextCode, nextHospitalCode };
 }
 
 async function openAs(browser, site, options = {}) {
@@ -76,7 +81,7 @@ async function stayUntil(phone, [latitude, longitude], happened) {
 test('real crews: two login steps, a call that a crew accepts, a hospital that agrees, no network for a moment, and arrival', async ({ browser, request }) => {
   test.setTimeout(180_000); // a phone needs three good places for each step
   const { site } = FLEETS.send;
-  const { admin, hospital, hospitalLogin, ambulance, home, nextCode } = await setUp(request, FLEETS.send);
+  const { admin, hospital, hospitalUser, ambulance, home, nextCode } = await setUp(request, FLEETS.send);
   await admin('POST', `/ambulances/${ambulance.id}/level`, { level: 'BASIC' });
   const driver = await hospital('POST', '/hospital/drivers', { ambulanceId: ambulance.id });
 
@@ -84,8 +89,22 @@ test('real crews: two login steps, a call that a crew accepts, a hospital that a
   await logIn(desk, 'admin', E2E_ADMIN_PASSWORD, nextCode);
   await expect(desk.getByRole('button', { name: 'Add at map centre' })).toBeEnabled();
 
+  // The hospital has lost the phone with its codes: an admin resets the step, and the next login connects a new app.
+  await desk.goto(`${site}/#/manage`);
+  await desk.getByRole('tab', { name: 'Users' }).click();
+  const row = desk.getByRole('listitem').filter({ hasText: hospitalUser.username });
+  await expect(row.getByRole('button', { name: 'Disable' })).toHaveCount(0);
+  await row.getByRole('button', { name: 'Reset second step' }).click();
+  await row.getByRole('button', { name: 'Yes, reset second step' }).click();
+  await expect(row.getByRole('button', { name: 'Reset second step' })).toHaveCount(0);
+  await desk.goto(`${site}/#/live`);
+
   const ward = await openAs(browser, site);
-  await logIn(ward, hospitalLogin, PASSWORD);
+  await logIn(ward, hospitalUser.username, PASSWORD);
+  await ward.getByRole('button', { name: 'Show the key' }).click();
+  const key = (await ward.locator('p.password').textContent()).replaceAll(' ', '');
+  await ward.getByLabel('Code from your app').fill(codeAt(key, Math.floor(Date.now() / 30_000)));
+  await ward.getByRole('button', { name: 'Turn on' }).click();
   await ward.getByLabel('Beds free for new patients').fill('3');
   await ward.getByRole('button', { name: 'Confirm', exact: true }).click();
   await expect(ward.getByText('Nobody is on the way.')).toBeVisible();
@@ -132,7 +151,7 @@ test('real crews: two login steps, a call that a crew accepts, a hospital that a
 
 test('shadow mode: nothing leaves, the suggestion comes after the decision, and the report counts it', async ({ browser, request }) => {
   const { site, port } = FLEETS.shadow;
-  const { api, admin, hospital, hospitalLogin, ambulance, home, nextCode } = await setUp(request, FLEETS.shadow);
+  const { api, admin, hospital, hospitalUser, ambulance, home, nextCode, nextHospitalCode } = await setUp(request, FLEETS.shadow);
   await hospital('POST', '/hospital/beds', { freeBeds: 3 });
   await admin('POST', `/ambulances/${ambulance.id}/tracker`, { trackerId: 'FAKE-1' });
   const track = () => request.post(`http://127.0.0.1:${port}/api/tracker/positions`, {
@@ -162,7 +181,7 @@ test('shadow mode: nothing leaves, the suggestion comes after the decision, and 
   await expect(card.getByText('GoldenHour would have chosen the same ambulance.')).toBeVisible();
 
   const ward = await openAs(browser, site);
-  await logIn(ward, hospitalLogin, PASSWORD);
+  await logIn(ward, hospitalUser.username, PASSWORD, nextHospitalCode);
   await expect(ward.getByRole('heading', { name: 'FAKE Test Hospital' })).toBeVisible();
   await expect(ward.getByRole('button', { name: 'Accept', exact: true })).toHaveCount(0);
 

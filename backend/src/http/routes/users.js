@@ -6,7 +6,7 @@ import { Router } from 'express';
 import { hashPassword } from '../../auth/passwords.js';
 import { createNextUser, newPassword } from '../accounts.js';
 import { describe } from '../audit.js';
-import { allow } from '../auth.js';
+import { allow, SECOND_STEP_ROLES } from '../auth.js';
 import { HttpError } from '../errors.js';
 import { invalidInput, requireObject } from '../validate.js';
 
@@ -77,9 +77,12 @@ export function userRoutes({ users, sessions, runner, realOnly = false }) {
 
   // For someone who has lost the phone with the codes. With real ambulances, the next login sets up a new one.
   router.delete('/:id/two-factor', async (req, res) => {
-    const { username } = await change(req, {});
-    sessions.end(await users.setTwoFactor(req.params.id, null));
-    describe(res, username);
+    const id = requireOther(req);
+    // Unlike the other changes also for the main login of a hospital: nobody else could help it.
+    const user = (await users.listAll()).find((each) => each.id === id && SECOND_STEP_ROLES.includes(each.role));
+    if (!user) throw new HttpError(404, 'NOT_FOUND', 'No login with a second step has that id');
+    sessions.end(await users.setTwoFactor(id, null));
+    describe(res, user.username);
     res.status(204).end();
   });
 

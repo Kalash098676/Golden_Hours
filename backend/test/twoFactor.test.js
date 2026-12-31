@@ -72,7 +72,7 @@ async function setUp({ send }, token, body = {}) {
 
 test('real ambulances: staff must set it up before they can do anything else', async (t) => {
   const app = await start(t, { realOnly: true });
-  for (const username of ['root', 'sam']) {
+  for (const username of ['root', 'sam', 'care']) {
     const { status, body } = await app.logIn(username);
     assert.deepEqual([status, body.user.mustSetUp], [200, true]);
     assert.equal((await app.send('GET', '/users', body.token)).status, 401);
@@ -83,7 +83,7 @@ test('real ambulances: staff must set it up before they can do anything else', a
     assert.equal((await app.send('GET', '/auth/me', login.token)).status, 200);
     assert.equal((await app.send('POST', '/auth/two-factor/start', body.token, {})).status, 401, 'the first token is used up');
   }
-  for (const username of ['care', 'ann']) assert.equal((await app.logIn(username)).body.user.mustSetUp, undefined);
+  assert.equal((await app.logIn('ann')).body.user.mustSetUp, undefined, 'a driver has only the own job');
 });
 
 test('afterwards the password alone is not enough, and no code works twice', async (t) => {
@@ -97,6 +97,19 @@ test('afterwards the password alone is not enough, and no code works twice', asy
   assert.equal((await app.logIn('sam', { code: next })).code, 'WRONG_CODE');
   assert.equal((await app.logIn('sam', { password: 'wrong-password', code: next })).code, 'WRONG_LOGIN', 'a wrong password says nothing about codes');
   assert.ok(!JSON.stringify(app.entries).includes(secret));
+});
+
+test('a lost phone: another admin resets the step, also for the main login of a hospital', async (t) => {
+  const app = await start(t, { realOnly: true });
+  const { login: admin } = await setUp(app, (await app.logIn('root')).body.token);
+  const { login: hospital } = await setUp(app, (await app.logIn('care')).body.token);
+  assert.equal((await app.logIn('care')).code, 'CODE_NEEDED');
+  assert.equal((await app.send('DELETE', '/users/u3/two-factor', hospital.token)).status, 403);
+  assert.equal((await app.send('DELETE', '/users/u3/two-factor', admin.token)).status, 204);
+  assert.equal((await app.send('GET', '/auth/me', hospital.token)).status, 401, 'the lost phone is logged out');
+  assert.equal((await app.logIn('care')).body.user.mustSetUp, true, 'the next login needs a new app');
+  assert.ok(app.entries.some(({ action, target }) => action === 'dispatcher.twoFactor' && target === 'care'));
+  for (const [id, status] of [['u1', 409], ['u4', 404], ['nobody', 404]]) assert.equal((await app.send('DELETE', `/users/${id}/two-factor`, admin.token)).status, status, id);
 });
 
 test('codes cannot be guessed, also not from many addresses', async (t) => {
@@ -118,6 +131,8 @@ test('the simulation: nobody has to, and only an admin can, with the password ag
   const { login } = await setUp(app, token, { password: PASSWORD });
   assert.equal((await app.send('GET', '/auth/me', token)).status, 401, 'older logins end');
   assert.equal((await app.logIn('root')).code, 'CODE_NEEDED');
+  assert.equal((await app.logIn('care')).body.user.mustSetUp, undefined);
+  assert.equal((await app.send('POST', '/auth/two-factor/start', (await app.logIn('care')).body.token, { password: PASSWORD })).status, 403);
   assert.equal((await app.send('POST', '/auth/two-factor/start', login.token, { password: PASSWORD })).status, 409);
 });
 

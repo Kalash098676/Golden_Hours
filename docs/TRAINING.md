@@ -33,6 +33,8 @@ Practise: one normal call, one with a different ambulance, one with a vehicle th
 ## Hospital staff (about 5 minutes)
 
 - You hear of patients in your usual way. The GoldenHour page does not show them.
+- At the first login you connect an app on your phone, such as Google Authenticator. Later you type its code after the password.
+- Phone lost? Call the admin, who resets this step.
 - Report free beds on that page if you can. An old number counts as unknown.
 
 ## Admin and person on call (about 1 hour)

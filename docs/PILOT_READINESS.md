@@ -22,7 +22,7 @@ What each part can do today is in [What exists](#what-exists), what is missing f
 | Priority at signals | 4, 5 | A simulated controller answers. Nothing can reach a real light |
 | Equipment of ambulances | 3 | Shown, with a warning for critical patients. The program does not choose by it: that rule has to come from a doctor |
 | Shadow mode and its report | 2 | Tested in a browser and with made-up calls. Never used beside a real dispatcher |
-| Logins, roles, second step, activity log | 1 | Every route is tried with every role. Drivers and hospital staff have no second step |
+| Logins, roles, second step, activity log | 1 | Every route is tried with every role. Drivers have no second step: they see only their own job |
 | New password by email | 6 | An admin or the hospital gives a new one by hand |
 | Alerts, health checks, numbered log | 2 | Tested. A real chat is set up by nobody yet, and nobody is on call |
 | Backup and restore | 2 | Tested with a real MongoDB. No schedule, never done with the live database |
@@ -195,7 +195,7 @@ of different hospitals. That was a check by hand, with storage in memory.
 | H13 stolen password | `twoFactor`, `logout`, `accounts` | Drivers and hospital staff log in with a password alone |
 | H14 patient data leaks | `privacy`, `ownership` | **A lawyer has not read anything yet.** Backups keep deleted places (stage D). Someone has to read the activity log |
 
-- **Login.** With real ambulances, admins and dispatchers need a code from an app. Logging out ends the login on the server.
+- **Login.** With real ambulances, admins, dispatchers and hospital staff need a code from an app. Logging out ends the login on the server.
 - **One login per person.** An admin adds dispatchers, hospital staff and admins, with a name. The shared logins of the demo are refused.
 - **Places of patients (16).** Hidden until a dispatcher asks, each look is written down, deleted after `PATIENT_DATA_DAYS`. The 30 days are a guess.
 - **Documents.** [PRIVACY.md](PRIVACY.md) with a data map and a draft notice, and [SECURITY.md](SECURITY.md). Both are drafts.

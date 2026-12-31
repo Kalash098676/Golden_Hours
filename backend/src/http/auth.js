@@ -28,15 +28,15 @@ export function allow(...roles) {
 
 const publicUser = (user) => ({ username: user.username, role: user.role, ambulanceId: user.ambulanceId ?? null, ...(scopeOf(user) && { hospitalId: user.hospitalId }) });
 
-/** These can see patients and send ambulances. */
-const STAFF = ['admin', 'dispatcher'];
+/** These can see patients. With real ambulances they need the second step. A driver sees only the own job. */
+export const SECOND_STEP_ROLES = ['admin', 'dispatcher', 'hospital'];
 const SETUP_MS = 10 * 60 * 1000;
 
 /**
  * @param {boolean} deps.behindProxy  true when visitors arrive through the host's proxy
  * @param {object} deps.vault  encrypts the secrets of the second step, see auth/twoFactor.js
  * @param {() => void} deps.onFailedLogin  for the alert when somebody guesses passwords
- * @param {boolean} deps.realOnly  real ambulances: staff must use the second step
+ * @param {boolean} deps.realOnly  real ambulances: staff and hospitals must use the second step
  */
 export function authRoutes({ users, tokens, sessions = createSessions({ tokens }), vault, realOnly = false, shadow = false, behindProxy = false, audit = { record() {} }, crewContact = {}, onFailedLogin = () => {} }) {
   const router = Router();
@@ -88,7 +88,7 @@ export function authRoutes({ users, tokens, sessions = createSessions({ tokens }
     }
     perUser.reset(key);
     perVisitor.undo(visitor);
-    if (realOnly && STAFF.includes(user.role) && !user.twoFactor) {
+    if (realOnly && SECOND_STEP_ROLES.includes(user.role) && !user.twoFactor) {
       res.json({ token: sessions.sign(user, { mustSetUp: true }), user: { ...publicUser(user), mustSetUp: true }, kept: false });
       return;
     }
@@ -123,8 +123,8 @@ export function authRoutes({ users, tokens, sessions = createSessions({ tokens }
   router.post('/two-factor/start', authenticate(sessions, sessions.verifyAny), async (req, res) => {
     const { password } = requireObject(req.body, ['password']);
     const { id, username, role, mustSetUp } = req.user;
-    // The demo's dispatcher is shared, so there only an admin has a second step.
-    if (!(realOnly ? STAFF : ['admin']).includes(role)) throw new HttpError(403, 'FORBIDDEN', 'This login has no second step');
+    // The demo's other logins are shared, so there only an admin has a second step.
+    if (!(realOnly ? SECOND_STEP_ROLES : ['admin']).includes(role)) throw new HttpError(403, 'FORBIDDEN', 'This login has no second step');
     const user = await users.findByUsername(username);
     if (user.twoFactor) throw new HttpError(409, 'ALREADY_ON', 'The second step is already on. An admin can reset it.');
     if (!mustSetUp) {

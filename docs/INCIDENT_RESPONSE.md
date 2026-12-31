@@ -32,7 +32,7 @@ These steps were never practised with a hospital.
 3. **On call:** look under **Manage > Ambulances** when it was last heard, and why its places were not used.
 4. Silent for a day: call the tracker company, and take the crew off duty in GoldenHour so that it is not suggested.
 
-**A dispatcher's or admin's phone with the login codes is lost:** an admin opens **Manage > Users** and resets the second step. That ends the logins of this person.
+**A phone with the login codes of a dispatcher, an admin or a hospital is lost:** make sure on the phone or in person who is asking. Then an admin opens **Manage > Users** and resets the second step. That ends the logins of this person.
 If the only admin lost it, run `npm run reset:two-factor` in `backend`.
 
 ## A crew does not answer

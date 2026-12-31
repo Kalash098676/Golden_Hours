@@ -582,7 +582,7 @@ Password hashing uses `scrypt`, which is built into Node.
 ## Security
 
 Roles are checked on the server for every request and every live message, and a test tries each route with each role. Passwords are salted hashes, guesses
-are limited, and staff with real ambulances need a second login step. Everything else, who may do what, and what is left open is in
+are limited, and with real ambulances staff and hospitals need a second login step. Everything else, who may do what, and what is left open is in
 [docs/SECURITY.md](docs/SECURITY.md). No security company has checked it.
 
 ## Known limits

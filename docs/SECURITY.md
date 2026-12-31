@@ -8,7 +8,7 @@ Written for the planned shadow pilot. **Not checked by a security company**, and
 |---|---|
 | Passwords | Salted `scrypt` hashes. A new password is shown once and never logged |
 | Logins | Signed JWT for 8 hours. Logging out, disabling a login or resetting a password ends it on the server at once |
-| Second login step | A code from an app. With `FLEET_MODE=real`, admins and dispatchers must use it. In the demo, an admin can turn it on under **Manage > Users** |
+| Second login step | A code from an app. With `FLEET_MODE=real`, admins, dispatchers and hospital staff must use it. In the demo, an admin can turn it on under **Manage > Users** |
 | One login per person | An admin adds dispatchers, hospital staff and other admins. With `FLEET_MODE=real`, the shared logins of the demo do not work |
 | Places of real patients | Hidden until somebody asks, every look is written down, deleted after `PATIENT_DATA_DAYS`. See [PRIVACY.md](PRIVACY.md) |
 | Roles | Checked on the server for every route and every WebSocket message. A test tries each route with each role |
@@ -54,7 +54,7 @@ What could be attacked, by whom, and what stands in the way.
 
 | Who | What they could try | What stands in the way | Test | What is left |
 |---|---|---|---|---|
-| Stranger on the internet | Guess passwords | Limits per visitor and username, an alert for 30 failures in 5 minutes. Real staff also need a code from an app | `security`, `twoFactor`, `watch` | Drivers and hospital staff have no second step |
+| Stranger on the internet | Guess passwords | Limits per visitor and username, an alert for 30 failures in 5 minutes. Real staff also need a code from an app | `security`, `twoFactor`, `watch` | Drivers have no second step. They see only their own job |
 | | Flood the server | Limits on requests, sockets and sizes | `security` | A large attack needs protection from the host |
 | | Read data without a login | Every route needs a login and a role | `access` | |
 | Someone with a stolen password | Log in as a dispatcher | The code from the app. An admin can end the login | `twoFactor` | A person can still be tricked into telling a code that is valid now |

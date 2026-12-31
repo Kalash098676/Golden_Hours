@@ -44,7 +44,7 @@ took more than a second.
 | `GET /api/ready` | For a load balancer in front of two servers: 200 only from the one that decides, otherwise 503 |
 | `POST /api/client-errors` | `message`, `page`, `source`. An error on a page, only written to the server log |
 | `POST /api/auth/login` | `username`, `password`, `keep` (drivers only), `code`. Gives `token` and `user`. `CODE_NEEDED`: send it again with the `code` from the app. If `user.mustSetUp` is true, the token works for 15 minutes and only for the two routes below |
-| `POST /api/auth/two-factor/start` | Turns on the second login step: staff with `FLEET_MODE=real`, otherwise only admins. `password`, unless `mustSetUp`. Gives `secret` and `link` for the app |
+| `POST /api/auth/two-factor/start` | Turns on the second login step: staff and hospitals with `FLEET_MODE=real`, otherwise only admins. `password`, unless `mustSetUp`. Gives `secret` and `link` for the app |
 | `POST /api/auth/two-factor/confirm` | `code` from the app. Ends the older logins and gives a new `token` and `user` |
 | `POST /api/auth/logout` | Ends this login on the server |
 | `GET /api/registrations/places` | Junctions to choose from in the registration form |
@@ -190,7 +190,7 @@ Each request is about the hospital's own data.
 | `POST /api/users` | Admin | A new login, one for each person. `role`: `dispatcher` (default), `admin` or `hospital`. `person`: whose it is, needed with `FLEET_MODE=real`. `hospitalId`: needed for hospital staff. A dispatcher with one reaches only the calls and ambulances of that hospital. The password is shown once |
 | `PATCH /api/users/:id` | Admin | `disabled` true or false. Not for drivers, the main login of a hospital, or yourself |
 | `POST /api/users/:id/password` | Admin | A new password, shown once |
-| `DELETE /api/users/:id/two-factor` | Admin | Turns off the second login step of someone who lost the phone |
+| `DELETE /api/users/:id/two-factor` | Admin | Turns off the second login step of someone who lost the phone, also of the main login of a hospital |
 | `GET /api/registrations` | Admin | Hospitals that wait for an answer |
 | `POST /api/registrations/:id/approve` | Admin | The hospital and its ambulances join |
 | `POST /api/registrations/:id/reject` | Admin | Forgets the request's password |
