@@ -8,6 +8,7 @@
 // Emergency:  WAITING -> TO_PATIENT -> ON_SCENE -> TO_HOSPITAL -> COMPLETED
 
 import { severityEntry } from './condition.js';
+import { holdBed, knownFreeBeds, useBed } from './beds.js';
 import { chooseAmbulance, chooseHospital, compareUrgency } from './dispatch.js';
 import { canDispatch, isLost } from './duty.js';
 import { RuleError } from './errors.js';
@@ -31,7 +32,6 @@ import { DEFAULT_CLOCK, edgesInCircle, hourOfDay, moveClock, travelTimesNow } fr
 export const DEFAULT_CORRIDOR = { enabled: true, thresholdSeconds: 10 };
 export const ON_SCENE_SECONDS = 180; // assumed time to treat and load the patient
 const REROUTE_CHECK_TICKS = 5 * TICKS_PER_SECOND;
-export const BED_STAY_SECONDS = 1800; // assumed; short, so that beds free up in a demo
 
 /**
  * @param {object[]} setup.ambulances  { id, code, nodeId }
@@ -257,7 +257,7 @@ export function tick(graph, world, { isolate = false } = {}) {
   const trafficChanged = next.congestion !== world.congestion || hourOfDay(next) !== hourOfDay(world);
   const cost = travelTimesNow(graph, next);
 
-  releaseBeds(next, changed);
+  if (!next.realTime) releaseBeds(next, changed);
   // Signals first: an ambulance only enters on the light as it is now.
   next.signals = next.realTime ? world.signals : updateSignals(graph, next, world.signals, changed, cost);
   if (next.queues) next.queues = stepQueues(graph, next, next.signals, next.queues);
@@ -424,7 +424,7 @@ function updateAmbulance(graph, world, ambulance, changed, cost) {
     emergency.status = 'COMPLETED';
     recordTime(emergency, 'atHospital', world.simTime);
     const hospital = world.hospitals.find(({ id }) => id === emergency.hospitalId);
-    hospital.bedsFreeAt = [...hospital.bedsFreeAt, world.simTime + BED_STAY_SECONDS];
+    Object.assign(hospital, useBed(world, hospital));
   }
   changed.emergencies.add(emergency);
   changed.ambulances.add(ambulance);
@@ -508,14 +508,24 @@ function reserveHospitals(graph, world, changed, cost, alone) {
   for (const emergency of needed) alone('hospital', emergency, [emergency], () => reserve(emergency));
 
   function reserve(emergency) {
-    const hospital = chooseHospital(graph, world.hospitals, emergency.nodeId, emergency.type, cost);
+    const hospital = pickHospital(graph, world, emergency, cost);
     if (!hospital) return; // none has a bed now, so try again next tick
-    hospital.freeBeds -= 1;
+    holdBed(world, hospital, emergency);
     emergency.hospitalId = hospital.id;
     emergency.hospitalName = hospital.name;
     changed.emergencies.add(emergency);
     changed.hospitals.add(hospital);
   }
+}
+
+/** The nearest suitable one with a free bed. If nobody has confirmed any, the nearest one that could still have a bed. */
+function pickHospital(graph, world, { nodeId, type }, cost) {
+  const choose = (test) => {
+    const list = world.hospitals.filter((hospital) => test(knownFreeBeds(world, hospital))).map((hospital) => ({ ...hospital, freeBeds: 1 }));
+    const chosen = chooseHospital(graph, list, nodeId, type, cost);
+    return chosen && world.hospitals.find(({ id }) => id === chosen.id);
+  };
+  return choose((free) => free > 0) ?? choose((free) => free === null);
 }
 
 /** Readings from before a step do not count for it. */

@@ -1,6 +1,7 @@
 // What a hospital may see: its own ambulances, and patients on the way to it.
 // Like ws/visibility.js, this lists what IS allowed, so nothing new leaks by accident.
 
+import { bedView } from '../core/beds.js';
 import { CRITICAL } from '../core/condition.js';
 import { compareUrgency } from '../core/dispatch.js';
 import { canDispatch, isLost } from '../core/duty.js';
@@ -28,7 +29,7 @@ export function hospitalOverview(graph, world, hospitalId) {
   const fromPatient = patients.length > 0 ? secondsTo(graph, hospital.nodeId, cost) : null;
   return {
     name: hospital.name,
-    freeBeds: hospital.freeBeds,
+    ...bedView(world, hospital),
     totalBeds: hospital.totalBeds,
     ambulances: ownAmbulances(world, hospitalId).map((ambulance) => ({
       id: ambulance.id, code: ambulance.code, status: ambulance.status, duty: ambulance.duty,

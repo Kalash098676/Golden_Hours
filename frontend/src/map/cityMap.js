@@ -2,7 +2,7 @@
 // 60 position changes per second never cause a React re-render.
 
 import L from 'leaflet';
-import { formatDuration, minutesOf } from '../labels.js';
+import { describeBeds, formatDuration, minutesOf } from '../labels.js';
 import { mayMoveMap } from './autoView.js';
 import { groupNear } from './groups.js';
 import { addSample, positionAt, RENDER_DELAY_MS } from './interpolation.js';
@@ -321,10 +321,10 @@ export function createCityMap(container, { onClick, onAmbulance, overview = fals
     arrange();
   }
 
-  const hospitalPopup = ({ name, specialties, freeBeds, totalBeds }) => popupText(name, [
+  const hospitalPopup = ({ name, specialties, ...beds }) => popupText(name, [
     `Specialties: ${specialties.join(', ')}`,
-    `Beds: ${freeBeds} of ${totalBeds} free`,
-    'Beds and specialties are simulated',
+    `Beds: ${describeBeds(beds)}`,
+    beds.bedsAt === undefined ? 'Beds and specialties are simulated' : 'Call the hospital before you rely on this',
   ]);
 
   let frame = requestAnimationFrame(function draw() {
@@ -367,17 +367,17 @@ export function createCityMap(container, { onClick, onAmbulance, overview = fals
         const { id, name, position } = hospital;
         const icon = labelIcon('hospital-marker', 'H', [26, 26]);
         const marker = L.marker(position, { icon, title: name, alt: `Hospital: ${name}` })
-          .bindPopup(hospitalPopup(hospital))
+          .bindPopup(() => hospitalPopup(hospitals.get(id).hospital)) // made when it opens, so the age is right
           .addTo(hospitalLayer);
         hospitals.set(id, { marker, hospital });
       }
     },
 
-    setFreeBeds(id, freeBeds) {
+    setBeds({ id, freeBeds, bedsAt }) {
       const entry = hospitals.get(id);
       if (!entry) return;
-      entry.hospital = { ...entry.hospital, freeBeds };
-      entry.marker.setPopupContent(hospitalPopup(entry.hospital));
+      entry.hospital = { ...entry.hospital, freeBeds, bedsAt };
+      entry.marker.setPopupContent(() => hospitalPopup(entry.hospital));
     },
 
     /** Full state: replaces all ambulances and routes. */
@@ -388,7 +388,7 @@ export function createCityMap(container, { onClick, onAmbulance, overview = fals
       for (const marker of emergencies.values()) marker.remove();
       emergencies.clear();
       open.forEach(setEmergency);
-      for (const { id, freeBeds } of beds) this.setFreeBeds(id, freeBeds);
+      beds.forEach((each) => this.setBeds(each));
       for (const { marker } of ambulances.values()) marker.remove();
       ambulances.clear();
       for (const state of list) {

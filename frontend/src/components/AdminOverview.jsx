@@ -34,7 +34,7 @@ export default function AdminOverview() {
           <Tile name="Open emergencies" value={emergencies.open}>{emergencies.critical} critical, {emergencies.waiting} waiting for an ambulance</Tile>
           <Tile name="Free ambulances" value={`${ambulances.free} of ${ambulances.total}`}>{ambulances.onTrip} on a trip{ambulances.total > 0 && ` (${Math.round((ambulances.onTrip / ambulances.total) * 100)}% in use)`}</Tile>
           <Tile name="Map coverage" value={now ? `${Math.round(now.shares.at(-1) * 100)}%` : 'None'}>of expected calls within 4 minutes, without red lights</Tile>
-          <Tile name="Free beds" value={`${beds.free} of ${beds.total}`}>in all hospitals</Tile>
+          <Tile name="Free beds" value={`${beds.free} of ${beds.total}`}>{beds.unknown ? `${beds.unknown} hospitals have not reported lately` : 'in all hospitals'}</Tile>
         </dl>
       </section>
       <section>
@@ -55,7 +55,7 @@ export default function AdminOverview() {
           <Tile name="Memory" value={`${system.memoryMb} MB`}>used by the server</Tile>
         </dl>
       </section>
-      <p className="muted">All emergencies, trips and beds are simulated.</p>
+      {beds.unknown === undefined && <p className="muted">All emergencies, trips and beds are simulated.</p>}
     </>
   );
 }

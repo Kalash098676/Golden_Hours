@@ -2,11 +2,13 @@
 // health of the server. Every number is counted at the moment of the request.
 
 import { Router } from 'express';
+import { knownFreeBeds } from '../../core/beds.js';
 import { canDispatch } from '../../core/duty.js';
 import { allow } from '../auth.js';
 
 /** The part that comes from the running simulation. */
 export function liveOverview(world) {
+  const known = world.hospitals.map((hospital) => knownFreeBeds(world, hospital)).filter((beds) => beds !== null);
   const count = (list, test) => list.filter(test).length;
   return {
     ambulances: {
@@ -20,8 +22,9 @@ export function liveOverview(world) {
       critical: count(world.emergencies, ({ severity }) => severity === 1),
     },
     beds: {
-      free: world.hospitals.reduce((sum, { freeBeds }) => sum + freeBeds, 0),
+      free: known.reduce((sum, beds) => sum + beds, 0), // only those that somebody has confirmed
       total: world.hospitals.reduce((sum, { totalBeds }) => sum + totalBeds, 0),
+      ...(world.realTime && { unknown: world.hospitals.length - known.length }), // hospitals
     },
   };
 }

@@ -1,3 +1,4 @@
+import { BEDS_VALID_SECONDS } from '../../backend/src/core/beds.js';
 // Words shown for the codes the server uses.
 
 export const TYPES = {
@@ -110,6 +111,18 @@ export function formatDuration(seconds) {
  */
 export const minutesOf = (seconds) => Math.max(1, Math.round(seconds / 60));
 export const formatEstimate = (seconds) => `about ${minutesOf(seconds)} min`;
+
+/** When something was reported: 90 -> "1 min ago". */
+export const describeAge = (seconds) => (seconds < 60 ? 'just now' : seconds < 5400 ? `${Math.floor(seconds / 60)} min ago` : `${Math.round(seconds / 3600)} h ago`);
+
+/** The free beds of a hospital. bedsAt is only there for real hospitals: the second (UTC) in which a person reported the number. */
+export function describeBeds({ freeBeds, totalBeds, bedsAt }, now = Date.now()) {
+  if (bedsAt === undefined) return `${freeBeds} of ${totalBeds} free`;
+  if (bedsAt === null) return 'Unknown, nobody has reported them';
+  const age = describeAge(Math.max(0, now / 1000 - bedsAt));
+  const isOld = freeBeds === null || now / 1000 - bedsAt > BEDS_VALID_SECONDS; // the map may not have heard of it yet
+  return isOld ? `Unknown, last report ${age}` : `${freeBeds} of ${totalBeds} free, reported ${age}`;
+}
 
 /** 1 -> "1 second", 48.2 -> "48 seconds", 75 -> "1:15 minutes" */
 export function formatSeconds(seconds) {

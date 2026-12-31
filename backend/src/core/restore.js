@@ -3,7 +3,8 @@
 // two are written at different moments, so they can disagree a little.
 
 import { asReal } from './duty.js';
-import { atRealTime, BED_STAY_SECONDS, startRoute } from './engine.js';
+import { giveBack, holdBed, useBed } from './beds.js';
+import { atRealTime, startRoute } from './engine.js';
 import { TICKS_PER_SECOND } from './time.js';
 import { travelTimesNow } from './traffic/travelTimes.js';
 
@@ -16,7 +17,7 @@ export function takeSnapshot({ tick, simTime, realTime = false, clock, corridor,
     ambulances: ambulances.map(({ id, status, emergencyId, mode, nodeId, position, route }) => (
       mode === 'GPS' ? { id, status, emergencyId } : { id, status, emergencyId, nodeId, position, route }
     )),
-    hospitals: hospitals.map(({ id, freeBeds, bedsFreeAt }) => ({ id, freeBeds, bedsFreeAt })),
+    hospitals: hospitals.map(({ id, freeBeds, bedsFreeAt, bedsAt }) => ({ id, freeBeds, bedsFreeAt, ...(bedsAt !== undefined && { bedsAt }) })),
     emergencies,
   };
 }
@@ -61,7 +62,9 @@ export function restoreWorld(graph, world, snapshot, stored) {
     congestion: snapshot.congestion.map((area) => ({ ...area, edgeIds: area.edgeIds.filter((id) => graph.edges.has(id)) })),
     hospitals: world.hospitals.map((hospital) => {
       const saved = savedHospitals.get(hospital.id);
-      return saved ? { ...hospital, freeBeds: Math.min(hospital.totalBeds, saved.freeBeds), bedsFreeAt: saved.bedsFreeAt } : hospital;
+      if (!saved) return { ...hospital };
+      const freeBeds = Math.min(hospital.totalBeds, saved.freeBeds);
+      return { ...hospital, freeBeds, bedsFreeAt: saved.bedsFreeAt, ...(world.realTime && saved.bedsAt !== undefined && { bedsAt: saved.bedsAt }) };
     }),
     ambulances: world.ambulances.map((ambulance) => placeOf(graph, ambulance, savedAmbulances.get(ambulance.id))),
     emergencies: [],
@@ -72,13 +75,14 @@ export function restoreWorld(graph, world, snapshot, stored) {
   for (const call of calls) {
     if (!savedCalls.get(call.id)?.hospitalId && call.hospitalId) {
       const hospital = next.hospitals.find((item) => item.id === call.hospitalId);
-      if (hospital) hospital.freeBeds = Math.max(0, hospital.freeBeds - 1);
+      if (hospital && world.realTime) holdBed(next, hospital, call);
+      else if (hospital) hospital.freeBeds = Math.max(0, hospital.freeBeds - 1);
     }
     if (canGoOn(graph, next, call, savedAmbulances.get(call.ambulanceId), cost)) next.emergencies.push(call);
     else {
       lostIds.push(call.id);
       const hospital = next.hospitals.find((item) => item.id === call.hospitalId);
-      if (hospital) hospital.freeBeds = Math.min(hospital.totalBeds, hospital.freeBeds + 1);
+      if (hospital) Object.assign(hospital, giveBack(hospital, call));
     }
   }
   return { world: next, lostIds };
@@ -117,8 +121,7 @@ function keepBed(world, saved, open, stored) {
   if (open || !saved.hospitalId) return;
   const hospital = world.hospitals.find(({ id }) => id === saved.hospitalId);
   if (!hospital) return;
-  if (stored.status === 'COMPLETED') hospital.bedsFreeAt = [...hospital.bedsFreeAt, world.simTime + BED_STAY_SECONDS];
-  else hospital.freeBeds = Math.min(hospital.totalBeds, hospital.freeBeds + 1);
+  Object.assign(hospital, stored.status === 'COMPLETED' ? useBed(world, hospital) : giveBack(hospital, saved));
 }
 
 function canGoOn(graph, world, call, ...rest) {

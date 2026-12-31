@@ -27,6 +27,7 @@ export const ACTIONS = [
   ['POST', '/emergencies/:id/close', 'emergency.close'],
   ['POST', '/phones', 'phone.invite'],
   ['DELETE', '/phones', 'phone.stopAll'],
+  ['POST', '/hospital/beds', 'beds.report'],
   ['POST', '/hospital/plan', 'plan.choose'],
   ['POST', '/hospital/ambulances', 'ambulance.add'],
   ['POST', '/hospital/drivers', 'driver.add'],

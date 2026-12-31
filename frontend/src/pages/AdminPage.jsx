@@ -12,6 +12,7 @@ import PageHead from '../components/PageHead.jsx';
 import RemoveButton from '../components/RemoveButton.jsx';
 import Tabs from '../components/Tabs.jsx';
 import UserList from '../components/UserList.jsx';
+import { describeBeds } from '../labels.js';
 import { useAttempt } from '../hooks/useAttempt.js';
 import { useSearch } from '../hooks/useSearch.jsx';
 
@@ -91,20 +92,20 @@ export default function AdminPage({ onRequests }) {
 
   const hospitalForms = (
     <section>
-      <p className="muted">Specialties and bed counts are made up for this simulation.</p>
+      <p className="muted">{hospitals[0]?.bedsAt === undefined ? 'Specialties and bed counts are made up for this simulation.' : 'Saving a number of free beds confirms it for 2 hours. Leave it empty if you do not know it.'}</p>
       {hospitalSearch}
       <ul className="rows">
-        {hospitals.filter(({ name, specialties }) => isHospital(name, ...specialties)).map(({ id, name, specialties, totalBeds, freeBeds, plan }) => (
+        {hospitals.filter(({ name, specialties }) => isHospital(name, ...specialties)).map(({ id, name, specialties, totalBeds, freeBeds, bedsAt, plan }) => (
           <li key={id}>
-            <span><strong>{name}</strong><br /><span className="muted">{specialties.join(', ')}</span></span>
+            <span><strong>{name}</strong><br /><span className="muted">{specialties.join(', ')}{bedsAt !== undefined && <><br />Beds: {describeBeds({ freeBeds, totalBeds, bedsAt })}</>}</span></span>
             <form
               key={`${totalBeds}-${freeBeds}`}
               onSubmit={onSubmit(`${name} updated.`, (values) => updateHospital(id, {
-                totalBeds: Number(values.get('totalBeds')), freeBeds: Number(values.get('freeBeds')),
+                totalBeds: Number(values.get('totalBeds')), ...(values.get('freeBeds') !== '' && { freeBeds: Number(values.get('freeBeds')) }),
               }))}
             >
               <NumberField label="Total beds" name="totalBeds" min="0" max="500" defaultValue={totalBeds} />
-              <NumberField label="Free beds" name="freeBeds" min="0" max="500" defaultValue={freeBeds} />
+              <NumberField label="Free beds" name="freeBeds" min="0" max="500" defaultValue={freeBeds ?? ''} required={bedsAt === undefined} />
               <button type="submit">Save</button>
             </form>
             <span className="buttons">

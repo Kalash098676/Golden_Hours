@@ -57,3 +57,16 @@ test('the simulation still shows its exact times', async () => {
   assert.match(html, /Waited at red/);
   assert.doesNotMatch(html, /estimate/i);
 });
+
+test('an old or missing bed number is called unknown and never free', async () => {
+  const { describeBeds } = await vite.ssrLoadModule('/src/labels.js');
+  const now = 1_800_000_000_000;
+  const beds = (freeBeds, ago) => describeBeds({ freeBeds, totalBeds: 5, bedsAt: ago === null ? null : now / 1000 - ago }, now);
+  assert.equal(beds(3, 120), '3 of 5 free, reported 2 min ago');
+  for (const text of [beds(null, null), beds(null, 9000), beds(3, 7300)]) {
+    assert.match(text, /^Unknown/);
+    assert.doesNotMatch(text, /free/);
+  }
+  assert.equal(describeBeds({ freeBeds: 3, totalBeds: 5 }), '3 of 5 free', 'the simulation as before');
+  assert.match(await show('BedReport', { beds: { freeBeds: null, totalBeds: 5, bedsAt: null }, onReport() {} }), /Unknown/);
+});

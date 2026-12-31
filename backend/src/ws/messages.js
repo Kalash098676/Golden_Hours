@@ -1,5 +1,6 @@
 // Shapes the messages sent to browsers. They contain only what the UI needs.
 
+import { bedView } from '../core/beds.js';
 import { canDispatch, isLost } from '../core/duty.js';
 import { metersRemaining, secondsRemaining } from '../core/movement.js';
 import { pathGeometry } from '../core/routing/graph.js';
@@ -86,15 +87,15 @@ export function snapshotMessage(graph, world, settings) {
         code: world.ambulances[i].code,
         route: routeShape(graph, world.ambulances[i]),
       })),
-      hospitals: world.hospitals.map(({ id, name, freeBeds }) => ({ id, name, freeBeds })),
+      hospitals: world.hospitals.map((hospital) => ({ id: hospital.id, name: hospital.name, ...bedView(world, hospital) })),
       emergencies: world.emergencies.map(publicEmergency),
       congestion: world.congestion.map(publicCongestion),
     },
   };
 }
 
-/** Turns an engine event into a message. Sent only when something changes. */
-export function eventMessage(graph, event) {
+/** Turns an engine event into a message. The world is needed only with real ambulances, for the age of bed numbers. Sent only when something changes. */
+export function eventMessage(graph, event, world = {}) {
   switch (event.type) {
     case 'EMERGENCY_UPDATED':
       return { type: 'emergency.updated', payload: publicEmergency(event.emergency) };
@@ -106,7 +107,7 @@ export function eventMessage(graph, event) {
     case 'HOSPITAL_UPDATED':
       return {
         type: 'hospital.updated',
-        payload: { id: event.hospital.id, freeBeds: event.hospital.freeBeds },
+        payload: { id: event.hospital.id, ...bedView(world, event.hospital) },
       };
     case 'TRAFFIC_UPDATED':
       return { type: 'traffic.updated', payload: { congestion: event.congestion.map(publicCongestion) } };

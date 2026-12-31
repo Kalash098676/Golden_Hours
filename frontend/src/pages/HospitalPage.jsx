@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  addDriver, addOwnAmbulance, choosePlan, getHospitalAccount, getOwnHospital, getPlaces, resetDriverPassword, setDriverDisabled,
+  addDriver, addOwnAmbulance, choosePlan, reportBeds, getHospitalAccount, getOwnHospital, getPlaces, resetDriverPassword, setDriverDisabled,
 } from '../api/rest.js';
 import AmbulanceBadge from '../components/AmbulanceBadge.jsx';
+import BedReport from '../components/BedReport.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import { PlaceField } from '../components/HospitalFields.jsx';
 import NewPassword from '../components/NewPassword.jsx';
@@ -143,10 +144,12 @@ export default function HospitalPage() {
       </div>
 
       <dl className="facts">
-        <div><dt>Free beds</dt><dd>{freeBeds} <span>of {totalBeds}</span></dd></div>
+        <div><dt>Free beds</dt><dd>{freeBeds ?? 'Unknown'} <span>of {totalBeds}</span></dd></div>
         <div><dt>Patients on the way</dt><dd>{incoming.length}</dd></div>
         <div><dt>Ambulances on duty</dt><dd>{onDuty} <span>of {ambulances.length}</span></dd></div>
       </dl>
+
+      {realOnly && <BedReport beds={live} onReport={(number) => change('Free beds reported.', () => reportBeds(number))} />}
 
       <section>
         <h2>Incoming patients</h2>

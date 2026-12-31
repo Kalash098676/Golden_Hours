@@ -98,6 +98,7 @@ Each request is about the hospital's own data.
 | Request | Role | What it does |
 |---|---|---|
 | `GET /api/hospital` | Hospital | Beds, ambulances and patients on the way |
+| `POST /api/hospital/beds` | Hospital | `freeBeds`: free for new patients, without those on the way. Only with real ambulances. The number counts for 2 hours, then `freeBeds` is `null` everywhere: unknown |
 | `GET /api/hospital/account` | Hospital | Drivers, plan, arrived patients and the severity log |
 | `POST /api/hospital/plan` | Hospital | `plan`. A demo, nothing is paid |
 | `POST /api/hospital/ambulances` | Hospital | `position`. Adds an ambulance, if the plan has room |

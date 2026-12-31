@@ -3,6 +3,7 @@
 
 import { Router } from 'express';
 import { hashPassword } from '../../auth/passwords.js';
+import { bedView } from '../../core/beds.js';
 import { repositionAmbulance } from '../../core/engine.js';
 import {
   addAmbulance, addHospital, moveAmbulance, removeAmbulance, removeHospital, updateHospital,
@@ -71,9 +72,10 @@ export function fleetRoutes({ graph, runner, ambulances, hospitals, users, sessi
 
   // Bed counts change during a run, so take them from the live simulation.
   router.get('/hospitals', allow('admin', 'dispatcher'), async (req, res) => {
-    const live = new Map(runner.getWorld().hospitals.map((hospital) => [hospital.id, hospital]));
+    const world = runner.getWorld();
+    const live = new Map(world.hospitals.map((hospital) => [hospital.id, bedView(world, hospital)]));
     const list = await hospitals.listActive();
-    res.json(list.map((hospital) => ({ ...hospital, freeBeds: live.get(hospital.id)?.freeBeds ?? hospital.freeBeds })));
+    res.json(list.map((hospital) => ({ ...hospital, ...live.get(hospital.id) })));
   });
 
   router.post('/hospitals', adminOnly, async (req, res) => {

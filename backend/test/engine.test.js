@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BED_STAY_SECONDS, createEmergency, createWorld, ON_SCENE_SECONDS, tick } from '../src/core/engine.js';
+import { BED_STAY_SECONDS } from '../src/core/beds.js';
+import { createEmergency, createWorld, ON_SCENE_SECONDS, tick } from '../src/core/engine.js';
 import { createSimRunner } from '../src/sim/simRunner.js';
 import { squareGraph } from './helpers.js';
 

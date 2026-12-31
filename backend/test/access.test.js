@@ -103,7 +103,7 @@ const ROUTES = [
   ['POST', '/driver/condition', ['driver']], ['POST', '/driver/found-patient', ['driver']],
   ['GET', '/driver/ambulance', ['driver']], ['POST', '/driver/confirm', ['driver']], ['POST', '/driver/location', ['driver']],
   ['POST', '/driver/location/stop', ['driver']], ['POST', '/driver/duty', ['driver']],
-  ['GET', '/hospital', ['hospital']], ['GET', '/hospital/account', ['hospital']], ['POST', '/hospital/plan', ['hospital']],
+  ['GET', '/hospital', ['hospital']], ['GET', '/hospital/account', ['hospital']], ['POST', '/hospital/plan', ['hospital']], ['POST', '/hospital/beds', ['hospital']],
   ['POST', '/hospital/ambulances', ['hospital']], ['POST', '/hospital/drivers', ['hospital']],
   ['PATCH', `/hospital/drivers/${ID}`, ['hospital']], ['POST', `/hospital/drivers/${ID}/password`, ['hospital']],
   ['GET', '/audit', ['admin']], ['GET', '/overview', ['admin']],

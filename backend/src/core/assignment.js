@@ -4,7 +4,8 @@
 
 import { chooseAmbulance } from './dispatch.js';
 import { canDispatch, isLost } from './duty.js';
-import { BED_STAY_SECONDS, startLeg, startRoute } from './engine.js';
+import { giveBack, useBed } from './beds.js';
+import { startLeg, startRoute } from './engine.js';
 import { RuleError } from './errors.js';
 import { departure } from './movement.js';
 import { secondsTo } from './routing/search.js';
@@ -107,7 +108,7 @@ export function cancelEmergency(graph, world, { emergencyId, reason, by }) {
   const previous = world.ambulances.find((item) => item.id === old.ambulanceId);
   const released = previous && release(graph, previous, travelTimesNow(graph, world));
   const reserved = world.hospitals.find((item) => item.id === old.hospitalId);
-  const hospital = reserved && { ...reserved, freeBeds: Math.min(reserved.totalBeds, reserved.freeBeds + 1) };
+  const hospital = reserved && giveBack(reserved, old);
   return {
     world: {
       ...world,
@@ -148,9 +149,7 @@ export function closeTrip(world, { emergencyId, outcome, reason, by }) {
     ...(previous.duty === 'NEW' && { mode: null }),
   };
   const reserved = world.hospitals.find((item) => item.id === old.hospitalId);
-  const hospital = reserved && (outcome === 'arrived'
-    ? { ...reserved, bedsFreeAt: [...reserved.bedsFreeAt, world.simTime + BED_STAY_SECONDS] }
-    : { ...reserved, freeBeds: Math.min(reserved.totalBeds, reserved.freeBeds + 1) });
+  const hospital = reserved && (outcome === 'arrived' ? useBed(world, reserved) : giveBack(reserved, old));
   return {
     world: {
       ...world,

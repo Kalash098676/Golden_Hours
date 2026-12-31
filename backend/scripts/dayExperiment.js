@@ -10,7 +10,8 @@ import {
   CALLS_PER_DAY, compareDays, CONDITIONS, DAY_MEASURES, describeDays, HEAVY, HOUR_WEIGHTS, JAMS_PER_DAY, OUTAGE, planDay, runDay,
   SEVERITY_SHARES, SURGE, TARGETS, UNSERVED_SECONDS,
 } from '../src/core/dayStudy.js';
-import { BED_STAY_SECONDS, ON_SCENE_SECONDS } from '../src/core/engine.js';
+import { BED_STAY_SECONDS } from '../src/core/beds.js';
+import { ON_SCENE_SECONDS } from '../src/core/engine.js';
 import { round } from '../src/core/experiment.js';
 import { planPatients } from '../src/core/placementStudy.js';
 import { createRng } from '../src/core/rng.js';

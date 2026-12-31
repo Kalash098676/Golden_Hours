@@ -166,7 +166,7 @@ async function main() {
           hub.broadcast(getSnapshot());
           continue;
         }
-        hub.broadcast(eventMessage(graph, event));
+        hub.broadcast(eventMessage(graph, event, runner.getWorld()));
         if (event.type === 'EMERGENCY_UPDATED') recorder.record(event.emergency);
         if (event.type === 'SIGNAL_DECISION') decisionRecorder.record(event.decision);
       }

@@ -94,6 +94,8 @@ export const resetHospitalPassword = (id) => request('POST', `/hospitals/${id}/p
 /** For a hospital account. The server knows which hospital it is from the login. */
 export const getOwnHospital = () => get('/hospital');
 export const getHospitalAccount = () => get('/hospital/account');
+/** How many beds are free for new patients. Only with real ambulances. */
+export const reportBeds = (freeBeds) => request('POST', '/hospital/beds', { freeBeds });
 export const choosePlan = (plan) => request('POST', '/hospital/plan', { plan });
 export const addOwnAmbulance = (position) => request('POST', '/hospital/ambulances', { position });
 export const addDriver = (ambulanceId) => request('POST', '/hospital/drivers', { ambulanceId });

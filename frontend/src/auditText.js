@@ -24,6 +24,7 @@ const TEXT = {
   'emergency.close': () => 'Closed a trip by hand',
   'phone.invite': () => 'Made a link for a phone',
   'phone.stopAll': () => 'Stopped all phones',
+  'beds.report': () => 'Reported its free beds',
   'plan.choose': () => 'Chose a demo plan',
   'dispatcher.add': (what) => `Added dispatcher ${what}`,
   'dispatcher.update': (what) => `Changed dispatcher ${what}`,

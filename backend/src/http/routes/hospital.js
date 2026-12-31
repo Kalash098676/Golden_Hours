@@ -3,6 +3,7 @@
 
 import { Router } from 'express';
 import { hashPassword } from '../../auth/passwords.js';
+import { reportBeds } from '../../core/beds.js';
 import { releaseAmbulance } from '../../core/duty.js';
 import { addAmbulance } from '../../core/fleet.js';
 import { choosePlan, isExpired, PLANS, requirePlanRoom } from '../../core/plans.js';
@@ -11,7 +12,7 @@ import { describe } from '../audit.js';
 import { allow } from '../auth.js';
 import { HttpError } from '../errors.js';
 import { arrivedView, countAssessments, hospitalOverview, ownAmbulances, severityLogView } from '../hospitalView.js';
-import { invalidInput, requireNodeNear, requireObject } from '../validate.js';
+import { BEDS, invalidInput, requireNodeNear, requireObject, requireWholeNumber } from '../validate.js';
 
 const MAX_DRIVERS = 40; // disabled ones count too
 const COUNTED_DAYS = 30;
@@ -60,6 +61,16 @@ export function hospitalRoutes({ realOnly = false, graph, runner, hospitals, amb
       arrived: arrivedView(arrived, fleet),
       severityLog: severityLogView(assessed, fleet),
     });
+  });
+
+  // Also with an unchanged number: it then counts as confirmed again.
+  router.post('/beds', (req, res) => {
+    const freeBeds = requireWholeNumber(requireObject(req.body, ['freeBeds']).freeBeds, 'freeBeds', BEDS);
+    const { hospitalId } = req.user;
+    if (!runner.getWorld().hospitals.some(({ id }) => id === hospitalId)) throw closed();
+    describe(res, null, { freeBeds });
+    runner.change((world) => reportBeds(world, hospitalId, freeBeds));
+    res.status(204).end();
   });
 
   router.post('/plan', async (req, res) => {
