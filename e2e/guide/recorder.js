@@ -70,7 +70,7 @@ async function encode(frames, seconds, file) {
 }
 
 export async function openPage(browser, baseURL) {
-  const context = await browser.newContext({ baseURL, viewport: SIZE, colorScheme: 'dark' });
+  const context = await browser.newContext({ baseURL, viewport: SIZE, colorScheme: 'light' });
   await context.addInitScript(drawCursor);
   const page = await context.newPage();
   page.setDefaultTimeout(30_000);
