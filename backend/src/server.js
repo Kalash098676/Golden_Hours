@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { createSessions } from './auth/sessions.js';
 import { createVault } from './auth/twoFactor.js';
+import { claimDatabase } from './db/databaseKind.js';
 import { createEndedLoginRepository } from './db/repositories/endedLogins.js';
 import { createTokens } from './auth/tokens.js';
 import { readConfig } from './config.js';
@@ -35,6 +36,12 @@ import { eventMessage, publicResult, raceStateMessage, snapshotMessage, stateMes
 async function main() {
   const config = readConfig();
   const { client, db } = await connectDb(config);
+  try {
+    await claimDatabase(db, config); // before anything else is written
+  } catch (error) {
+    await client.close();
+    throw error;
+  }
   await ensureIndexes(db);
 
   const predictions = await createPredictionRepository(db).loadLatest();
@@ -93,6 +100,7 @@ async function main() {
   const isDatabaseOk = () => db.command({ ping: 1 }, { timeoutMS: 2000 }).then(() => true, () => false);
   const monitor = createMonitor({
     send: sendAlert,
+    ...(realOnly && { remindMs: 10 * 60_000 }),
     look: async () => findProblems({
       world: runner.getWorld(), realOnly, databaseOk: await isDatabaseOk(), savingLate: recorder.isLate(10_000), errors: serverErrors.recent(),
     }),

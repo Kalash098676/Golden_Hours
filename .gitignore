@@ -12,5 +12,10 @@ playwright-report/
 # Simulated measurements: large, and easy to create again
 ml/data/
 
+# Backups hold places of patients
+backups/
+*.backup
+*.backup.part
+
 # Experiments that were interrupted
 backend/.unfinished/

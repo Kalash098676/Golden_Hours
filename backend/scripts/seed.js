@@ -4,6 +4,7 @@
 import { hashPassword } from '../src/auth/passwords.js';
 import { readConfig } from '../src/config.js';
 import { accountsToSeed, buildSeedData } from '../src/core/seedData.js';
+import { claimDatabase } from '../src/db/databaseKind.js';
 import { connectDb, ensureIndexes } from '../src/db/connect.js';
 import { createAmbulanceRepository, createHospitalRepository } from '../src/db/repositories/named.js';
 import { createSignalRepository } from '../src/db/repositories/signals.js';
@@ -33,10 +34,11 @@ try {
 
   const connection = await connectDb(config);
   client = connection.client;
+  await claimDatabase(connection.db, config);
   await ensureIndexes(connection.db);
   await createHospitalRepository(connection.db).upsertMany(data.hospitals);
   const ambulances = createAmbulanceRepository(connection.db);
-  await ambulances.upsertMany(data.ambulances.map((ambulance) => ({ ...ambulance, duty: 'SIMULATED', mode: 'DEMO' })));
+  await ambulances.upsertMany(data.ambulances.map((ambulance) => ({ ...ambulance, ...(config.realOnly ? { duty: 'NEW', mode: null } : { duty: 'SIMULATED', mode: 'DEMO' }) })));
 
   const seeded = new Set(data.ambulances.map(({ code }) => code));
   const fleet = (await ambulances.listActive()).filter(({ code }) => seeded.has(code));

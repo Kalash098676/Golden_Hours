@@ -1,0 +1,48 @@
+// A database belongs either to the demo or to real ambulances, and it knows
+// which program version it fits. Both are checked before anything is written.
+
+export const MARK = { _id: 'database' };
+
+/**
+ * Changes of saved data that a new program version needs, oldest first: { version, name, up(db) }.
+ * They never run by themselves, see scripts/migrate.js. Make a backup first, because there is no way back.
+ */
+export const MIGRATIONS = [
+  { version: 1, name: 'The first version with a number. Changes nothing.', async up() {} },
+];
+
+export const pendingMigrations = (version, list = MIGRATIONS) => list.filter((migration) => migration.version > version);
+const newest = () => Math.max(...MIGRATIONS.map(({ version }) => version));
+
+/** @returns {{ kind?: string, warn?: string, refuse?: string }} */
+export function decideKind({ marker, simulatedCalls, realCalls, simulatedAmbulances }, realOnly) {
+  const kind = realOnly ? 'real' : 'simulation';
+  if (marker) {
+    if (marker.kind === kind) return { kind };
+    return { refuse: marker.kind === 'real' ? 'This database belongs to real ambulances. The demo must not use it.' : 'This database belongs to the demo. Real ambulances need their own one.' };
+  }
+  if (realOnly && (simulatedCalls > 0 || simulatedAmbulances > 0)) {
+    return { refuse: 'This database holds simulated ambulances or calls. Real ambulances need an empty database of their own.' };
+  }
+  // The demo is never stopped here, because it ran for a long time before databases were marked.
+  if (!realOnly && realCalls > 0) return { kind, warn: `This database of the demo also holds ${realCalls} real calls. Move them away.` };
+  return { kind };
+}
+
+/** Checks the database, and marks it if it is new. Throws if this server must not use it. */
+export async function claimDatabase(db, { realOnly }) {
+  const meta = db.collection('meta');
+  const calls = db.collection('emergencies');
+  const marker = await meta.findOne(MARK);
+  if (marker?.version > newest()) throw new Error('This database was changed by a newer version of GoldenHour. Start that version, or restore a backup from before the change.');
+  const [simulatedCalls, realCalls, simulatedAmbulances] = marker ? [0, 0, 0] : await Promise.all([
+    calls.countDocuments({ realTime: { $ne: true } }), calls.countDocuments({ realTime: true }), db.collection('ambulances').countDocuments({ active: true, duty: 'SIMULATED' }),
+  ]);
+  const { kind, warn, refuse } = decideKind({ marker, simulatedCalls, realCalls, simulatedAmbulances }, realOnly);
+  if (refuse) throw new Error(refuse);
+  if (warn) console.warn(warn);
+  if (!marker) await meta.updateOne(MARK, { $set: { kind, version: newest() } }, { upsert: true });
+  const pending = pendingMigrations(marker?.version ?? newest());
+  if (pending.length > 0) throw new Error(`The database is older than this program. Make a backup, then run "npm run migrate". Open: ${pending.map(({ name }) => name).join(' ')}`);
+  return kind;
+}
