@@ -61,6 +61,8 @@ A failed request answers with a code for programs and a message for people:
 | `GET /api/emergencies/:id` | Staff | One saved emergency |
 | `GET /api/emergencies/:id/options` | Staff | The free ambulances and how long each would need |
 | `POST /api/emergencies/:id/assign` | Staff | `from`: the ambulance that the page showed, or `null`. `to`: the new one. Refused if someone else changed it in the meantime |
+| `GET /api/emergencies/:id/hospitals` | Staff | Every hospital with its drive, beds and refusals |
+| `POST /api/emergencies/:id/hospital` | Staff | `from`: the hospital that the page showed, or `null`. `to`: the new one. Possible until the patient has arrived |
 | `GET /api/emergencies/:id/routes` | Staff | The route now and up to two others |
 | `POST /api/emergencies/:id/route` | Staff | `via`: the road that belongs to the chosen route |
 | `POST /api/emergencies/:id/cancel` | Staff | `reason`: `duplicate`, `false_alarm` or `not_needed`. Only until someone has reached the patient |
@@ -98,6 +100,7 @@ Each request is about the hospital's own data.
 | Request | Role | What it does |
 |---|---|---|
 | `GET /api/hospital` | Hospital | Beds, ambulances and patients on the way |
+| `POST /api/hospital/patients/:id/answer` | Hospital | `accept`: true, or false with a `reason`: `no_bed`, `no_specialist`, `no_equipment` or `closed`. Only with real ambulances. After a refusal another hospital is suggested; during the drive to the hospital a dispatcher has to decide |
 | `POST /api/hospital/beds` | Hospital | `freeBeds`: free for new patients, without those on the way. Only with real ambulances. The number counts for 2 hours, then `freeBeds` is `null` everywhere: unknown |
 | `GET /api/hospital/account` | Hospital | Drivers, plan, arrived patients and the severity log |
 | `POST /api/hospital/plan` | Hospital | `plan`. A demo, nothing is paid |

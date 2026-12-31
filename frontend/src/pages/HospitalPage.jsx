@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  addDriver, addOwnAmbulance, choosePlan, reportBeds, getHospitalAccount, getOwnHospital, getPlaces, resetDriverPassword, setDriverDisabled,
+  addDriver, addOwnAmbulance, answerPatient, choosePlan, reportBeds, getHospitalAccount, getOwnHospital, getPlaces, resetDriverPassword, setDriverDisabled,
 } from '../api/rest.js';
 import AmbulanceBadge from '../components/AmbulanceBadge.jsx';
 import BedReport from '../components/BedReport.jsx';
@@ -8,6 +8,7 @@ import EmptyState from '../components/EmptyState.jsx';
 import { PlaceField } from '../components/HospitalFields.jsx';
 import NewPassword from '../components/NewPassword.jsx';
 import PageHead from '../components/PageHead.jsx';
+import PatientAnswer from '../components/PatientAnswer.jsx';
 import RemoveButton from '../components/RemoveButton.jsx';
 import { createChime, criticalIds, updateAlerts } from '../criticalAlert.js';
 import { useAttempt } from '../hooks/useAttempt.js';
@@ -161,15 +162,16 @@ export default function HospitalPage() {
         {incoming.length === 0 ? <EmptyState icon="hospital" title="Nobody is on the way.">New patients appear here by themselves.</EmptyState> : (
           <div className="table-scroll">
             <table className="text-table">
-              <thead><tr><th scope="col">Type</th><th scope="col">Severity</th><th scope="col">Now</th><th scope="col">Ambulance</th><th scope="col">Arrives in about</th></tr></thead>
+              <thead><tr><th scope="col">Type</th><th scope="col">Severity</th><th scope="col">Now</th><th scope="col">Ambulance</th><th scope="col">Arrives in about</th>{realOnly && <th scope="col">Can you take this patient?</th>}</tr></thead>
               <tbody>
-                {incoming.map(({ id, type, severity, confirmed, status, ambulance, arrivalSeconds }) => (
+                {incoming.map(({ id, type, severity, confirmed, status, ambulance, arrivalSeconds, accepted }) => (
                   <tr key={id} className={alerts.includes(id) ? 'new-critical' : undefined}>
                     <th scope="row">{TYPES[type]}</th>
                     <td><Severity level={severity} />{confirmed && <span className="muted">set by the crew</span>}</td>
                     <td>{STATUSES[status]}</td>
                     <td>{ambulance ?? 'Not one of yours'}</td>
                     <td><strong>{arrivalSeconds === null ? 'Unknown' : realOnly ? formatEstimate(arrivalSeconds) : formatDuration(arrivalSeconds)}</strong></td>
+                    {realOnly && <td><PatientAnswer accepted={accepted} onAnswer={(accept, reason) => change(accept ? 'Patient accepted.' : 'Patient refused.', () => answerPatient(id, accept, reason))} /></td>}
                   </tr>
                 ))}
               </tbody>

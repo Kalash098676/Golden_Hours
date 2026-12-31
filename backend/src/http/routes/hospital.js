@@ -5,6 +5,7 @@ import { Router } from 'express';
 import { hashPassword } from '../../auth/passwords.js';
 import { reportBeds } from '../../core/beds.js';
 import { releaseAmbulance } from '../../core/duty.js';
+import { answerPatient, REFUSAL_REASONS } from '../../core/hospitalChoice.js';
 import { addAmbulance } from '../../core/fleet.js';
 import { choosePlan, isExpired, PLANS, requirePlanRoom } from '../../core/plans.js';
 import { createNextAmbulance, createNextUser, newPassword } from '../accounts.js';
@@ -70,6 +71,16 @@ export function hospitalRoutes({ realOnly = false, graph, runner, hospitals, amb
     if (!runner.getWorld().hospitals.some(({ id }) => id === hospitalId)) throw closed();
     describe(res, null, { freeBeds });
     runner.change((world) => reportBeds(world, hospitalId, freeBeds));
+    res.status(204).end();
+  });
+
+  router.post('/patients/:id/answer', (req, res) => {
+    const { accept, reason } = requireObject(req.body, ['accept', 'reason']);
+    if (typeof accept !== 'boolean') throw invalidInput('accept must be true or false');
+    if (accept ? reason !== undefined : !REFUSAL_REASONS.includes(reason)) throw invalidInput(`A refusal needs a reason: ${REFUSAL_REASONS.join(', ')}`);
+    const { username: by, hospitalId } = req.user;
+    describe(res, req.params.id, { accept, ...(reason && { reason }) });
+    runner.change((world) => answerPatient(world, { emergencyId: req.params.id, hospitalId, accept, reason, by }));
     res.status(204).end();
   });
 

@@ -1,6 +1,7 @@
 import CallActions from './CallActions.jsx';
 import CloseTrip from './CloseTrip.jsx';
 import EmptyState from './EmptyState.jsx';
+import HospitalChoice from './HospitalChoice.jsx';
 import PatientPlace from './PatientPlace.jsx';
 import TripSteps from './TripSteps.jsx';
 import { CLOSE_OUTCOMES, CLOSE_REASONS, describeAssessment, describeWalk, formatDuration, formatEstimate, PLACE_LABELS, SEVERITIES, STATUSES, TYPES } from '../labels.js';
@@ -29,7 +30,7 @@ export default function EmergencyList({ calls, emergencies, finished, interrupte
       <h2>Emergencies</h2>
       {emergencies.length === 0 && <EmptyState icon="check" title="No open emergencies">{realOnly ? 'Click the map to add one.' : 'Click the map to add one, or start with a random one.'}</EmptyState>}
       <ul className="cards">
-        {urgentFirst.map(({ id, type, severity, status, ambulanceId, hospitalName, reroutes, severityLog, position, pin, pinMeters, place, problems }) => (
+        {urgentFirst.map(({ id, type, severity, status, ambulanceId, hospitalName, reroutes, severityLog, position, pin, pinMeters, place, problems, hospitalId, hospitalAnswer, bedUnconfirmed, refusals }) => (
           <li key={id} className={`call severity-${severity}`}>
             <span className="card-title">
               <strong>{TYPES[type]}</strong>
@@ -46,8 +47,8 @@ export default function EmergencyList({ calls, emergencies, finished, interrupte
                 {formatDuration(reroutes.at(-1).savedSeconds)}
               </span>
             )}
+            {ambulanceId && <HospitalChoice calls={calls} emergency={{ id, hospitalId, hospitalName, hospitalAnswer, bedUnconfirmed, refusals }} disabled={disabled} realOnly={realOnly} />}
             <span className="call-place">
-              {ambulanceId && <span className="muted">{hospitalName ?? 'Waiting for a suitable hospital bed'}</span>}
               <button type="button" className="link" onClick={() => onShow(pin ?? position)}>Show on map</button>
             </span>
             {calls.close && <CloseTrip onClose={(outcome, reason) => calls.close(id, outcome, reason)} status={status} lost={ambulanceOf(ambulanceId)?.location === 'LOST'} hospital={hospitalName} disabled={disabled} realOnly={realOnly} />}

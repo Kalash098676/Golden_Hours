@@ -42,6 +42,9 @@ export const createEmergency = (emergency) => request('POST', '/emergencies', em
 /** The ambulances that could take a call, fastest first. */
 export const getAssignmentOptions = (id) => get(`/emergencies/${id}/options`);
 export const assignAmbulance = (id, change) => request('POST', `/emergencies/${id}/assign`, change);
+/** Every hospital for a call, the current one first. */
+export const getHospitalOptions = (id) => get(`/emergencies/${id}/hospitals`);
+export const changeHospital = (id, change) => request('POST', `/emergencies/${id}/hospital`, change);
 /** The route of its ambulance and other ways, with their shapes. */
 export const getRouteOptions = (id) => get(`/emergencies/${id}/routes`);
 export const chooseRoute = (id, via) => request('POST', `/emergencies/${id}/route`, { via });
@@ -96,6 +99,8 @@ export const getOwnHospital = () => get('/hospital');
 export const getHospitalAccount = () => get('/hospital/account');
 /** How many beds are free for new patients. Only with real ambulances. */
 export const reportBeds = (freeBeds) => request('POST', '/hospital/beds', { freeBeds });
+/** reason: see REFUSAL_REASONS in labels.js, only for a refusal */
+export const answerPatient = (id, accept, reason) => request('POST', `/hospital/patients/${id}/answer`, { accept, reason });
 export const choosePlan = (plan) => request('POST', '/hospital/plan', { plan });
 export const addOwnAmbulance = (position) => request('POST', '/hospital/ambulances', { position });
 export const addDriver = (ambulanceId) => request('POST', '/hospital/drivers', { ambulanceId });

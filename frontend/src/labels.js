@@ -115,6 +115,17 @@ export const formatEstimate = (seconds) => `about ${minutesOf(seconds)} min`;
 /** When something was reported: 90 -> "1 min ago". */
 export const describeAge = (seconds) => (seconds < 60 ? 'just now' : seconds < 5400 ? `${Math.floor(seconds / 60)} min ago` : `${Math.round(seconds / 3600)} h ago`);
 
+/** Why a hospital cannot take a patient. */
+export const REFUSAL_REASONS = { no_bed: 'No free bed', no_specialist: 'No specialist', no_equipment: 'No equipment', closed: 'Closed now' };
+
+/** What the hospital of a real call has said. Null: there is no hospital yet. */
+export function describeHospitalAnswer({ hospitalName, hospitalAnswer, bedUnconfirmed }) {
+  if (!hospitalName) return null;
+  if (hospitalAnswer?.accepted) return 'The hospital has accepted this patient.';
+  if (hospitalAnswer) return `The hospital refused: ${REFUSAL_REASONS[hospitalAnswer.reason].toLowerCase()}. The ambulance is still driving there. Choose another hospital and call the crew.`;
+  return bedUnconfirmed ? 'No free bed is confirmed there. Call the hospital.' : 'The hospital has not answered yet.';
+}
+
 /** The free beds of a hospital. bedsAt is only there for real hospitals: the second (UTC) in which a person reported the number. */
 export function describeBeds({ freeBeds, totalBeds, bedsAt }, now = Date.now()) {
   if (bedsAt === undefined) return `${freeBeds} of ${totalBeds} free`;

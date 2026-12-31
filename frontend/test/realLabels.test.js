@@ -70,3 +70,15 @@ test('an old or missing bed number is called unknown and never free', async () =
   assert.equal(describeBeds({ freeBeds: 3, totalBeds: 5 }), '3 of 5 free', 'the simulation as before');
   assert.match(await show('BedReport', { beds: { freeBeds: null, totalBeds: 5, bedsAt: null }, onReport() {} }), /Unknown/);
 });
+
+test('the dispatcher sees what the hospital said, and an unconfirmed bed is never quiet', async () => {
+  const calls = { getHospitals() {}, changeHospital() {} };
+  const choice = (emergency, realOnly = true) => show('HospitalChoice', { calls, emergency: { id: 'e', hospitalId: 'h', hospitalName: 'H', ...emergency }, realOnly });
+  assert.match(await choice({}), /has not answered yet/);
+  assert.match(await choice({ bedUnconfirmed: true }), /No free bed is confirmed/);
+  assert.match(await choice({ bedUnconfirmed: true, hospitalAnswer: { accepted: true } }), /has accepted/);
+  assert.match(await choice({ hospitalAnswer: { accepted: false, reason: 'no_bed' } }), /role="alert".*refused: no free bed/);
+  assert.match(await choice({ hospitalName: null, refusals: [{ hospitalName: 'Other' }] }), /Waiting for a suitable.*Refused by: Other/);
+  assert.doesNotMatch(await choice({}, false), /answered/, 'simulated hospitals do not answer');
+  assert.match(await show('PatientAnswer', { accepted: null, onAnswer() {} }), /Accept.*Refuse/);
+});

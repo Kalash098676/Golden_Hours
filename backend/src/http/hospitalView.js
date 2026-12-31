@@ -40,6 +40,7 @@ export function hospitalOverview(graph, world, hospitalId) {
       const seconds = arrivalSeconds(graph, world, emergency, ambulance, fromPatient, cost);
       return {
         id: emergency.id, type: emergency.type, severity: emergency.severity, status: emergency.status,
+        ...(world.realTime && { accepted: emergency.hospitalAnswer?.accepted ?? null }), // null: no answer yet
         confirmed: emergency.severityLog.length > 0,
         arrivalSeconds: seconds === null ? null : Math.ceil(seconds),
         ambulance: ambulance.hospitalId === hospitalId ? ambulance.code : null, // null: not one of its own

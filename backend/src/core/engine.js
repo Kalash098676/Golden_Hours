@@ -513,15 +513,17 @@ function reserveHospitals(graph, world, changed, cost, alone) {
     holdBed(world, hospital, emergency);
     emergency.hospitalId = hospital.id;
     emergency.hospitalName = hospital.name;
+    if (emergency.refusals) emergency.hospitalAnswer = null; // the new one has not answered yet
     changed.emergencies.add(emergency);
     changed.hospitals.add(hospital);
   }
 }
 
-/** The nearest suitable one with a free bed. If nobody has confirmed any, the nearest one that could still have a bed. */
-function pickHospital(graph, world, { nodeId, type }, cost) {
+/** The nearest suitable one with a free bed, except those that refused this patient. If nobody has confirmed any, the nearest one that could still have a bed. */
+function pickHospital(graph, world, { nodeId, type, refusals = [] }, cost) {
+  const open = world.hospitals.filter(({ id }) => !refusals.some(({ hospitalId }) => hospitalId === id));
   const choose = (test) => {
-    const list = world.hospitals.filter((hospital) => test(knownFreeBeds(world, hospital))).map((hospital) => ({ ...hospital, freeBeds: 1 }));
+    const list = open.filter((hospital) => test(knownFreeBeds(world, hospital))).map((hospital) => ({ ...hospital, freeBeds: 1 }));
     const chosen = chooseHospital(graph, list, nodeId, type, cost);
     return chosen && world.hospitals.find(({ id }) => id === chosen.id);
   };

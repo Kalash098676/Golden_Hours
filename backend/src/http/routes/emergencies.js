@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { assignmentOptions, CANCEL_REASONS, cancelEmergency, CLOSE_OUTCOMES, CLOSE_REASONS, closeTrip, reassign } from '../../core/assignment.js';
 import { isSameRequest, nearbyCalls } from '../../core/duplicates.js';
+import { changeHospital, hospitalOptions } from '../../core/hospitalChoice.js';
 import { chooseRoute } from '../../core/routing/alternatives.js';
 import { describe } from '../audit.js';
 import { allow } from '../auth.js';
@@ -101,6 +102,19 @@ export function emergencyRoutes({ graph, runner, emergencies, realOnly = false, 
     const codeOf = (id) => runner.getWorld().ambulances.find((item) => item.id === id)?.code ?? 'none';
     describe(res, emergencyId, { from: codeOf(from), to: codeOf(to) });
     runner.change((world) => reassign(graph, world, { emergencyId, from, to, by: req.user.username }));
+    res.status(204).end();
+  });
+
+  router.get('/:id/hospitals', (req, res) => res.json(hospitalOptions(graph, runner.getWorld(), requireId(req.params.id))));
+
+  router.post('/:id/hospital', (req, res) => {
+    const emergencyId = requireId(req.params.id);
+    const { from, to } = requireObject(req.body, ['from', 'to']);
+    if (from !== null && typeof from !== 'string') throw invalidInput('from must be the id of a hospital, or null');
+    if (typeof to !== 'string') throw invalidInput('to must be the id of a hospital');
+    const nameOf = (id) => runner.getWorld().hospitals.find((item) => item.id === id)?.name ?? 'none';
+    describe(res, emergencyId, { from: nameOf(from), to: nameOf(to) });
+    runner.change((world) => changeHospital(graph, world, { emergencyId, from, to, by: req.user.username }));
     res.status(204).end();
   });
 
