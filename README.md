@@ -523,6 +523,7 @@ npm run dev
 | `SERVICE_AREA` | No, the whole road map | `south,west,north,east`: where drivers can share their place while they are free. On a trip they are followed everywhere |
 | `AMBULANCE_SHARING` | No, `all` | Only with `FLEET_MODE=real`. `own`: an ambulance serves only the patients of its own hospital, unless a dispatcher decides otherwise |
 | `ALERT_WEBHOOK_URL` | No | Where the server sends problems: a webhook of Slack, Discord or Google Chat, or an ntfy topic. Keep it secret. `npm run test:alert` tries it |
+| `PATIENT_DATA_DAYS` | No, `30` | Only with `FLEET_MODE=real`: days until the exact place of a patient is deleted from a closed call |
 | `SEED_ADMIN_PASSWORD`, `SEED_DISPATCHER_PASSWORD`, `SEED_DRIVER_PASSWORD` | For `npm run seed` | First passwords. `npm run setup:env` makes them |
 
 In a second terminal:
@@ -669,7 +670,10 @@ Password hashing uses `scrypt`, which is built into Node.
 | Protection | How it works |
 |---|---|
 | Passwords | Salted `scrypt` hashes. A new password is shown once and never logged |
-| Logins | Signed JWT for 8 hours. Disabling a driver or resetting a password ends open logins at once |
+| Logins | Signed JWT for 8 hours. Logging out, disabling a login or resetting a password ends it on the server at once |
+| Second login step | A code from an app. With `FLEET_MODE=real`, admins and dispatchers must use it. In the demo, an admin can turn it on under **Manage > Users** |
+| One login per person | An admin adds dispatchers, hospital staff and other admins. With `FLEET_MODE=real`, the shared logins of the demo do not work |
+| Places of real patients | Hidden until somebody asks, every look is written down, deleted after `PATIENT_DATA_DAYS`. See [docs/PRIVACY.md](docs/PRIVACY.md) |
 | Roles | Checked on the server for every route and every WebSocket message. A test tries each route with each role |
 | Guessing passwords | 10 failures per visitor and username, and 50 per visitor, in 15 minutes |
 | Floods | 600 requests per visitor and minute, 50 open sockets per visitor, 60 messages per socket in 10 seconds, 20 kB per request |
@@ -677,6 +681,10 @@ Password hashing uses `scrypt`, which is built into Node.
 | Other websites | Only the addresses in `ALLOWED_ORIGINS` may use the API and the sockets |
 | Browser | A content security policy lets pages run only their own scripts. Pages cannot be shown inside another website |
 | Activity log | Logins and changes by admins, dispatchers and hospitals, under **Manage > Activity**. Kept for 180 days |
+| Each push | GitHub looks for mistakes (ESLint), secrets in Git, and packages with known problems |
+
+Who could attack what is in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md). If an admin loses the phone with the codes, run
+`npm run reset:two-factor -- admin` in `backend` and restart the server. After a new `JWT_SECRET`, everyone with a second step needs this.
 
 The page policy is made in `frontend/vite.config.js` and the headers in `frontend/vercel.json` and
 `backend/src/http/securityHeaders.js`. A page that should load something from a new address needs that address in the policy.
@@ -690,9 +698,9 @@ The page policy is made in `frontend/vite.config.js` and the headers in `fronten
   reading, shows no signals and calls every time an estimate. But traffic is still made up, so an estimate can be far off,
   and bed numbers are only as good as what each hospital reports. A driver who does not react is not replaced by another one. Changing this setting ends the open calls, which are
   then listed under "Ended without confirmation".
-- With `FLEET_MODE=real`, the exact place, address and notes of a call are saved **without a time limit**, and dispatchers of
-  the whole service see all of them. Use only
-  made-up patients until that is solved.
+- **No real patients yet.** The exact place of a real patient is deleted after `PATIENT_DATA_DAYS`, but no lawyer has read [docs/PRIVACY.md](docs/PRIVACY.md),
+  and the kind of emergency, its times and a rough area are kept without a limit. Drivers and hospital staff log in with a password alone.
+- In the demo, all seeded drivers share one password.
 - A hospital that does not answer is not replaced by another one, and no patient is turned around without a dispatcher. The 2 hours for bed numbers are a guess.
 - A call can be at most 300 m away from a road on the map. The map covers only a small part of Bengaluru.
 - Two calls close together give a warning only for calls of the last half hour within 150 m, and only for pages that send a request key.

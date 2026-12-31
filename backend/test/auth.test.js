@@ -14,9 +14,10 @@ test('passwords: right and wrong ones, and equal passwords get different hashes'
 test('tokens: valid, changed, signed by someone else, unsigned and missing', () => {
   const tokens = createTokens('a'.repeat(32));
   const token = tokens.sign({ id: 'u1', username: 'sam', role: 'driver', ambulanceId: 'a1' });
-  const { expiresAt, ...user } = tokens.verify(token);
+  const { expiresAt, loginId, ...user } = tokens.verify(token);
   assert.deepEqual(user, { id: 'u1', username: 'sam', role: 'driver', ambulanceId: 'a1' });
   assert.ok(expiresAt > Date.now());
+  assert.notEqual(loginId, tokens.verify(tokens.sign({ id: 'u1', username: 'sam', role: 'driver' })).loginId, 'each login has its own id');
 
   const [header, body, signature] = token.split('.');
   const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');

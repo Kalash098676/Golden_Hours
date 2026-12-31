@@ -3,7 +3,7 @@
 **Goal:** a supervised shadow pilot with one private hospital in Bengaluru. GoldenHour watches real ambulances and suggests.
 People dispatch by their existing process and never depend on it.
 
-**Status, 31 December 2026: stages A and B are coded and tested on one computer. Not ready for real ambulances.** Stages C to G have not
+**Status, 31 December 2026: stages A, B and C are coded and tested on one computer. Not ready for real ambulances.** Stages D to G have not
 started, and there is no partner, no approval and no real data. Nothing was ever tried with a real phone, vehicle, crew or hospital.
 
 Sections 1 and 2 describe the state **before** stage A (commit `c749ea3`), so that every fix can be compared with its problem.
@@ -73,7 +73,8 @@ a wrong record or a misleading suggestion. The names of tests are plans. Those t
 | H19 | Real calls and demo data mix | Wrong reports, leaked data | Reports skip trips finished by the simulator | Separate server, database and address for the pilot | A pilot server refuses to start with simulated ambulances |
 | H20 | A wrong claim about time saved | Bad decision by the partner | `docs.test.js` checks numbers in the pitch | Sample sizes in every report, no savings claims | `shadowReport`: no result without a sample size |
 
-H1 to H3 and H5 to H10 now have passing tests, see the results of [stage A](#result-of-stage-a) and [stage B](#result-of-stage-b). Every other hazard stays **open**. Open hazards get a named owner before the pilot. Until you name others, that is you.
+H1 to H3, H5 to H10, H13 and H14 now have passing tests, see the results of [stage A](#result-of-stage-a), [stage B](#result-of-stage-b) and
+[stage C](#result-of-stage-c). H14 stays open until a lawyer has read the notice. Every other hazard stays **open**. Open hazards get a named owner before the pilot. Until you name others, that is you.
 
 ## 3. Plan
 
@@ -140,8 +141,8 @@ the browser tests in `e2e` cover only the simulation.
 The loop has 100 ms for each step, so a map of the whole city needs a faster route search first. A district of about nine times
 today's map should work, but was only measured, not used.
 
-**New since stage A:** addresses and notes of patients are now saved, without a time limit (problem 16). So **no real patient data before
-stage C**, not even for a trial.
+**New since stage A:** addresses and notes of patients are saved. Since stage C they are deleted after a time. Still **no real patient data before a
+lawyer has read [PRIVACY.md](PRIVACY.md)**, not even for a trial.
 
 ### Result of stage B
 
@@ -162,6 +163,22 @@ stage C**, not even for a trial.
 
 One call with a made-up patient was played in a browser with `FLEET_MODE=real`: beds reported, accepted, refused, and moved by hand, with two dispatchers
 of different hospitals. That was a check by hand, with storage in memory.
+
+### Result of stage C
+
+| Hazard | Test in `backend/test` | What is still open |
+|---|---|---|
+| H13 stolen password | `twoFactor`, `logout`, `accounts` | Drivers and hospital staff log in with a password alone |
+| H14 patient data leaks | `privacy`, `ownership` | **A lawyer has not read anything yet.** Backups keep deleted places (stage D). Someone has to read the activity log |
+
+- **Login.** With real ambulances, admins and dispatchers need a code from an app. Logging out ends the login on the server.
+- **One login per person.** An admin adds dispatchers, hospital staff and admins, with a name. The shared logins of the demo are refused.
+- **Places of patients (16).** Hidden until a dispatcher asks, each look is written down, deleted after `PATIENT_DATA_DAYS`. The 30 days are a guess.
+- **Documents.** [PRIVACY.md](PRIVACY.md) with a data map and a draft notice, and [THREAT_MODEL.md](THREAT_MODEL.md). Both are drafts.
+- **Scans.** Each push is checked for mistakes, secrets in Git, and packages with known problems.
+
+Login, setup of the app, hidden places and logout were also tried once in a browser with `FLEET_MODE=real`, with storage in memory. Deleting old places was
+tested with a stand-in for the database, never with a real MongoDB.
 
 ### Decisions I will bring to you
 
