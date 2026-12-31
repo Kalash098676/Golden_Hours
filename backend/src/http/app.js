@@ -27,6 +27,7 @@ import { simulationRoutes } from './routes/simulation.js';
 import { trafficRoutes } from './routes/traffic.js';
 import { userRoutes } from './routes/users.js';
 import { limitToHospital } from './scope.js';
+import { requireLeading } from './standby.js';
 import { securityHeaders } from './securityHeaders.js';
 
 const NO_AUDIT = { record() {}, list: async () => [] };
@@ -47,6 +48,7 @@ export function createApp(allDeps) {
   app.disable('x-powered-by');
   app.use(securityHeaders({ https: deps.behindProxy }));
   app.use(allowOrigins(deps.allowedOrigins));
+  if (deps.mayDecide) app.use('/api/tracker', requireLeading(deps.mayDecide));
   app.use('/api/tracker', trackerRoutes(deps)); // it has its own secret and limits
   app.use(limitRequests({ ...deps.requestLimit, behindProxy: deps.behindProxy, verify: deps.sessions.verify }));
   app.use(express.json({ limit: '20kb' }));
@@ -59,6 +61,9 @@ export function createApp(allDeps) {
   });
   // For the host, which restarts a server that fails this. A restart does not repair a database, and it would lose calls.
   app.get('/api/alive', (req, res) => res.json({ server: 'ok' }));
+  if (deps.mayDecide) app.use('/api', requireLeading(deps.mayDecide));
+  // For a load balancer in front of two servers: only the one that leads answers with 200.
+  app.get('/api/ready', (req, res) => res.json({ server: 'ok' }));
   app.use('/api/client-errors', clientErrorRoutes(deps));
   app.use('/api/auth', authRoutes(deps));
   app.use('/api/phone', phoneRoutes(deps));

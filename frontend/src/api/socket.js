@@ -1,4 +1,4 @@
-import { socketUrl } from './server.js';
+import { servers, socketUrl } from './server.js';
 import { endSession, getSession } from './session.js';
 
 const FIRST_RETRY_MS = 500;
@@ -25,6 +25,8 @@ export function openSocket({ onMessage, onStatus }) {
 
   function connect() {
     onStatus('connecting');
+    const server = servers.get();
+    let loggedIn = false;
     const current = new WebSocket(socketUrl());
     socket = current;
     let lost = false;
@@ -45,6 +47,7 @@ export function openSocket({ onMessage, onStatus }) {
         }
         if (message.type === 'auth.ok') {
           retryDelay = FIRST_RETRY_MS;
+          loggedIn = true;
           onStatus('live');
           watch = setInterval(() => {
             if (Date.now() - lastMessage < SILENT_MS) return;
@@ -67,6 +70,7 @@ export function openSocket({ onMessage, onStatus }) {
         return;
       }
       onStatus('offline');
+      if (!loggedIn) servers.switchFrom(server); // it did not let us in, so perhaps the other one leads
       retryTimer = setTimeout(connect, retryDelay);
       retryDelay = Math.min(retryDelay * 2, MAX_RETRY_MS);
     }

@@ -59,9 +59,8 @@ test('a driver with a phone finishes the steps with one tap, and is warned about
   await phone.context().setGeolocation({ latitude: latitude + 0.0018, longitude });
   await expect(async () => {
     await arrived.click({ timeout: 1000 });
-    await expect(arrived).toBeHidden({ timeout: 1500 });
+    await expect(phone.getByText('No job right now.')).toBeVisible({ timeout: 1500 }); // the button hides before the server has agreed
   }).toPass({ timeout: 20_000 });
-  await expect(phone.getByText('No job right now.')).toBeVisible();
   await phone.getByRole('button', { name: 'Go off duty' }).click();
   await expect(phone.getByRole('button', { name: 'Go on duty' })).toBeVisible();
 });

@@ -401,6 +401,9 @@ year. The map library, the engine and the road data load only on pages that need
 - **Real hospitals answer.** With `FLEET_MODE=real`, a hospital reports its free beds and accepts or refuses each patient. A number of beds counts for
   2 hours, then it is unknown and never shown as free. After a refusal the next hospital is suggested. If the ambulance already drives there,
   a dispatcher has to decide.
+- **Crews answer.** Only when GoldenHour really sends ambulances (`FLEET_MODE=real`, `SHADOW_MODE=off`): the phone of a crew rings, and they accept or say why
+  they cannot. After 30 seconds without an answer the next ambulance is asked, up to three. Then a dispatcher has to decide. The dispatcher can change it at any time.
+- **No network.** What a driver presses waits on the phone and is sent once, in order, with the time it was pressed.
 - **Routes.** The page shows the route now and up to two others, with driving time, length, traffic jams and signals. The expected wait at red
   is an average from the signal timings, not a forecast. A route that a dispatcher chose stays, unless traffic makes it clearly slower than it was.
 - **With a phone,** arriving and leaving are noticed from its place. If GPS is wrong, the driver taps a button. "Arrived" is refused more than 500 m away.
@@ -528,6 +531,10 @@ npm run dev
 | `ALERT_WEBHOOK_URL` | No | Where the server sends problems: a webhook of Slack, Discord or Google Chat, or an ntfy topic. Keep it secret. `npm run test:alert` tries it |
 | `BACKUP_PASSWORD`, `BACKUP_FOLDER`, `BACKUP_KEEP_DAYS` | For `npm run backup` | Password of at least 12 characters, folder (`backups`) and days until own files are deleted (`30`) |
 | `TRACKER_SECRET` | No | Only with `FLEET_MODE=real`: lets GPS trackers in vehicles send places, see [docs/LOCATION_SOURCE.md](docs/LOCATION_SOURCE.md) |
+| `PUSH_PRIVATE_KEY` | No | Only for sending real crews: rings a locked phone. `npm run make:push-key` makes it |
+| `SMS_PROVIDER` | No | If a crew does not answer. Only `fake` exists: it writes into the log and reaches nobody |
+| `DISPATCH_PHONE` | No | The number that a driver calls with one tap |
+| `STANDBY` | No, `off` | `on`: a second server waits and takes over, see [docs/OPERATIONS.md](docs/OPERATIONS.md#8-a-second-server) |
 | `PATIENT_DATA_DAYS` | No, `30` | Only with `FLEET_MODE=real`: days until the exact place of a patient is deleted from a closed call |
 | `SEED_ADMIN_PASSWORD`, `SEED_DISPATCHER_PASSWORD`, `SEED_DRIVER_PASSWORD` | For `npm run seed` | First passwords. `npm run setup:env` makes them |
 
@@ -595,6 +602,7 @@ The frontend can run on Vercel and the backend on Render. The browser then talks
 | Render | `ALLOWED_ORIGINS` | The Vercel address, such as `https://example.vercel.app` |
 | Vercel | Root directory | `frontend` |
 | Vercel | `VITE_BACKEND_URL` | The Render address, such as `https://example.onrender.com` |
+| Vercel (optional) | `VITE_STANDBY_URL` | The address of a second server. The page changes to it when the first one does not answer |
 | Vercel (optional) | `VITE_TILE_URL`, `VITE_TILE_CREDIT` | Another provider for the map pictures, such as `https://tiles.example.com/{z}/{x}/{y}.png?key=...`, and its name. The key is visible to visitors, so limit it to your address |
 | Vercel (optional) | `SITE_URL` | Your own domain, for link previews. Without it, the project's Vercel address is used |
 
@@ -700,13 +708,15 @@ The page policy is made in `frontend/vite.config.js` and the headers in `fronten
 
 ## Known limits
 
-- Only one server can run. Its live state is saved every 2 seconds and at every step of a call, and a restart continues the open calls.
+- The demo runs on one server. A second one that takes over (`STANDBY=on`) was tried only on one computer. The live state is saved every 2 seconds and at every step of a call, and a restart continues the open calls.
   The place of a real phone is not saved, so the driver has to share it again. When a new version starts while the old one still runs, a call
   that the old one accepts in that time is not continued. It is listed under "Ended without confirmation".
 - `FLEET_MODE=real` is not ready for real ambulances, see [docs/PILOT_READINESS.md](docs/PILOT_READINESS.md). It uses real time, checks every GPS
   reading, shows no signals and calls every time an estimate. But traffic is still made up, so an estimate can be far off,
-  and bed numbers are only as good as what each hospital reports. A driver who does not react is not replaced by another one. Changing this setting ends the open calls, which are
+  and bed numbers are only as good as what each hospital reports. Changing this setting ends the open calls, which are
   then listed under "Ended without confirmation".
+- Accepting calls, ringing a locked phone and the second server were tried only with made-up calls. No push message has reached a real phone, no real SMS service is
+  built in, and the limits (30 seconds, three crews) are guesses. A page cannot send its place while the phone is locked: that needs a tracker in the vehicle.
 - Shadow mode does not show how much time could be saved, because no ambulance follows its suggestions. It depends on dispatchers who record every call.
 - **No real patients yet.** The exact place of a real patient is deleted after `PATIENT_DATA_DAYS`, but no lawyer has read [docs/PRIVACY.md](docs/PRIVACY.md),
   and the kind of emergency, its times and a rough area are kept without a limit. Drivers and hospital staff log in with a password alone.

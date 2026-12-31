@@ -6,6 +6,7 @@ import {
 } from '../core/engine.js';
 import { createAutoMove } from '../core/autoMove.js';
 import { createShadowCall } from '../core/shadow.js';
+import { RuleError } from '../core/errors.js';
 import { TICK_SECONDS } from '../core/time.js';
 
 const LOOP_MS = 50;
@@ -14,9 +15,10 @@ const MAX_CATCH_UP_SECONDS = 0.5;
 
 /**
  * @param {object} [planner]  from core/redeploy.js. Without it, ambulances cannot move by themselves.
+ * @param {() => boolean} [mayDecide]  false while another server could lead, see leadership.js. Then nothing moves
  * @param {object} [clock]    from realClock.js, for real ambulances. Without it, time is simulated.
  */
-export function createSimRunner({ graph, world, speed = 1, planner = null, realOnly = false, clock = null, onState, onEvents, onError, onProblem = () => {} }) {
+export function createSimRunner({ graph, world, speed = 1, planner = null, realOnly = false, clock = null, onState, onEvents, onError, onProblem = () => {}, mayDecide = () => true }) {
   let currentWorld = world;
   let paused = false;
   let timer = null;
@@ -27,6 +29,7 @@ export function createSimRunner({ graph, world, speed = 1, planner = null, realO
 
   /** Runs whole ticks for the real time that passed. Exported for tests. */
   function step(elapsedMs) {
+    if (!mayDecide()) return;
     refreshTime();
     if (!paused) {
       // After a freeze (such as laptop sleep), skip ahead instead of racing.
@@ -76,6 +79,7 @@ export function createSimRunner({ graph, world, speed = 1, planner = null, realO
 
   /** Commands run between ticks, so they never see a half-finished world. */
   function apply(result) {
+    if (!mayDecide()) throw new RuleError('This server does not lead right now. Use the paper process.', 'STANDBY');
     currentWorld = result.world;
     if (result.events.length > 0) tell(() => onEvents(result.events));
     return result;

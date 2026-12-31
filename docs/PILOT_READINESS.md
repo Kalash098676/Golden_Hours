@@ -63,7 +63,7 @@ a wrong record or a misleading suggestion. The names of tests are plans. Those t
 | H9 | One bad record stops everything | All calls stop | Restart, alert, start without the state after two crashes | Set aside that call only, alert the dispatcher | `badRecord`: the call beside it still goes on |
 | H10 | The wrong hospital or fleet is chosen | Refused patient, dispute | A dispatcher can change the ambulance only | Policy per pilot; override of the hospital | `ownership`: each policy, each role |
 | H11 | The phone locks or loses its battery | Place lost, call unheard | The page keeps the screen on where it can; alert on a trip | Phase 2: native app or vehicle tracker | On real phones, with a written protocol |
-| H12 | No network at the driver | Steps lost or sent twice | An error message on the page | Queue on the phone, sent once and in order | `offlineQueue`: offline, doubled, reordered |
+| H12 | No network at the driver | Steps lost or sent twice | An error message on the page | Queue on the phone, sent once and in order | `offlineSteps`, and `stepQueue` in `frontend/test`: offline, doubled, reordered |
 | H13 | A stolen password | Patient data, false calls | Limited guesses, logins can be ended by an admin | Two-factor login, logout on the server, one account per person | `twoFactor`, `logout` |
 | H14 | Patient data leaks | Harm to the patient, legal risk | Few fields; alerts hold no patients or places | Fewest fields, limited roles, log of views, deletion | `privacy`: a marked fake patient appears in no log or alert |
 | H15 | The database is down | A call is lost at a restart | Warning on the map, retries, alert | Durable before confirming, or a clear degraded mode | `degradedMode` |
@@ -219,13 +219,31 @@ You chose a tracker in the vehicle. **H11 stays open: only a fake tracker was ev
 - One call was also played by hand in a browser, with fake trackers and storage in memory: entered, recorded, explained, seen in the report.
 - **The software for a shadow pilot is there. The pilot cannot start**: see the list "Before the first day" in [SHADOW_PILOT.md](SHADOW_PILOT.md#before-the-first-day).
 
+### Result of stage G
+
+It is used only when GoldenHour really sends ambulances (`SHADOW_MODE=off`). In the shadow pilot it does nothing.
+
+| Hazard | Test in `backend/test` | What is still open |
+|---|---|---|
+| H4 driver does not notice | `acknowledge`, `crewAlerts` | No real phone was woken. No real SMS service. 30 seconds and three crews are guesses |
+| H12 no network | `offlineSteps`, `stepQueue` in `frontend/test` | Accepting needs a network. Otherwise the crew phones the dispatcher |
+| H16 server down | `failover`, `standby` | Tried on one computer. Costs a second server |
+| H17 two servers | `failover`: the old one can no longer write | Duty and settings are guarded by time only |
+
+- **Accepting.** Offered, accepted, declined with a reason, or no answer after 30 seconds. Then the next ambulance, up to three, then the dispatcher, who can always decide.
+  If no other ambulance is free, the silent one keeps the call and the dispatcher is told to phone.
+- **Alerts.** The page rings and vibrates. A locked phone gets a push message without any detail. SMS has an interface and a labelled fake.
+- **For the driver.** Large buttons, one tap to the dispatcher, hand-off to a navigation app, dark theme. Hindi and Kannada texts need a native speaker.
+- One call was also played by hand in a browser with made-up data: offered, accepted, the network cut, two entries sent later.
+- **Not built: an app of our own.** This computer has no Android tools, so it could not have been tested.
+
 ### Decisions I will bring to you
 
 - **Saving before confirming.** Today an ambulance goes even if the database is down, on purpose. Your Phase 4 wants the opposite. For
   shadow use the difference is small. For real dispatch I suggest: save first, and if that fails, say so loudly and let the dispatcher
   use the paper process.
 - **App or tracker** (stage E). Trackers do not depend on a driver's phone, but need the vendor's data feed. Decided: a
-  tracker for the shadow pilot. An app follows in stage G, see [LOCATION_SOURCE.md](LOCATION_SOURCE.md).
+  tracker for the shadow pilot. No own app in stage G, see [LOCATION_SOURCE.md](LOCATION_SOURCE.md#an-app-of-our-own-not-built).
 - **New services** cost money: hosting that never sleeps, map tiles, SMS, a monitoring service. Prices for the first three are in [OPERATIONS.md](OPERATIONS.md#7-what-it-would-cost). SMS comes with stage G.
 - **New packages**, if any, one by one with a reason.
 

@@ -3,6 +3,7 @@
 
 import { isLost } from './core/duty.js';
 import { isStuck } from './core/isolate.js';
+import { isUnanswered } from './core/offers.js';
 
 const WAITING_TOO_LONG = 5 * 60; // seconds
 const MANY_ERRORS = 5;
@@ -28,6 +29,8 @@ export function findProblems({ world, realOnly, databaseOk, savingLate, errors }
     if ([...world.emergencies, ...world.ambulances].some(isStuck)) problems.set('stuck', 'The system cannot go on with a call by itself. A dispatcher has to decide.');
     const onTrip = world.ambulances.filter(({ emergencyId }) => emergencyId);
     if (onTrip.some(isLost)) problems.set('lost', 'An ambulance on a trip sends no location.');
+    if (world.emergencies.some((call) => isUnanswered(call) && call.offer.late)) problems.set('answer', 'The crew of an ambulance has not accepted its call. Somebody has to phone them.');
+    if (world.emergencies.some(({ askPerson }) => askPerson)) problems.set('nobody', 'No crew has accepted a call. A dispatcher has to decide.');
     if (world.emergencies.some(({ noOwnAmbulance }) => noOwnAmbulance)) {
       problems.set('sharing', 'A call has no ambulance of its own hospital. A dispatcher has to decide.');
     }

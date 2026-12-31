@@ -88,7 +88,7 @@ test('a driver with a phone finishes each step once', () => {
   });
   let world = run(square, createEmergency(square, start, { id: 'e1', type: 'other', severity: 2, nodeId: 'c' }).world, 2);
   const press = (status) => { world = run(square, finishStep(square, world, { ambulanceId: 'a1', status }).world, 1); };
-  assert.throws(() => press('ON_SCENE'), /already done/);
+  assert.throws(() => press('ON_SCENE'), /earlier step/);
   press('TO_PATIENT');
   assert.equal(world.emergencies[0].status, 'ON_SCENE');
   assert.throws(() => press('TO_PATIENT'), /already done/, 'a second tap changes nothing');

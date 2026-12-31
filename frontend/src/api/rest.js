@@ -1,8 +1,9 @@
-import { apiUrl } from './server.js';
+import { apiUrl, servers } from './server.js';
 import { endSession, getSession } from './session.js';
 
 /** Calls the backend and turns every failure into an Error with a clear message. */
-async function request(method, path, body, token = getSession()?.token) {
+async function request(method, path, body, token = getSession()?.token, isRetry = false) {
+  const server = servers.get();
   let response;
   try {
     response = await fetch(apiUrl(path), {
@@ -14,11 +15,15 @@ async function request(method, path, body, token = getSession()?.token) {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
+    // Reading again does no harm. Whether a change arrived is unknown, so only a person may send it again.
+    if (servers.switchFrom(server) && method === 'GET' && !isRetry) return request(method, path, body, token, true);
     throw new Error('Cannot reach the server. If it was asleep, it needs about a minute to start. Please try again.');
   }
   if (response.status === 204) return null; // success, with nothing to read
   const answer = await response.json().catch(() => null);
   if (!response.ok) {
+    // This server refused without doing anything, so the other one can be asked.
+    if (answer?.error?.code === 'STANDBY' && servers.switchFrom(server) && !isRetry) return request(method, path, body, token, true);
     if (response.status === 401 && token) endSession('Your login has expired. Please log in again.');
     throw Object.assign(new Error(answer?.error?.message ?? `The server is not available (${response.status})`), { status: response.status, code: answer?.error?.code, nearby: answer?.error?.nearby });
   }
@@ -72,7 +77,12 @@ export const setDuty = (onDuty) => request('POST', '/driver/duty', { onDuty });
 /** From the driver of the ambulance. The server takes the ambulance from the login. */
 export const setCondition = (change) => request('POST', '/driver/condition', change);
 /** The driver of a phone says that the current step is done. */
-export const finishStep = (status) => request('POST', '/driver/step', { status });
+export const finishStep = (step) => request('POST', '/driver/step', step);
+/** Whom to phone, and the key for alerts to a locked phone. */
+export const getCrewContact = () => get('/driver/contact');
+export const savePush = (endpoint) => request('POST', '/driver/push', { endpoint });
+export const answerCall = (answer) => request('POST', '/driver/answer', answer);
+export const enterAccepted = (id, ambulanceId) => request('POST', `/emergencies/${id}/accepted`, { ambulanceId });
 export const startFoundPatient = (patient) => request('POST', '/driver/found-patient', patient);
 export const compareRoutes = (from, to) => request('POST', '/routes/compare', { from, to });
 
@@ -100,6 +110,7 @@ export const addAmbulance = (ambulance) => request('POST', '/ambulances', ambula
 export const moveAmbulance = (id, position) => request('PATCH', `/ambulances/${id}`, { position });
 export const getTrackers = () => get('/trackers');
 export const pairTracker = (id, trackerId) => request('POST', `/ambulances/${id}/tracker`, { trackerId });
+export const setAlertPhone = (id, number) => request('POST', `/ambulances/${id}/phone`, { number });
 export const setAmbulanceDuty = (id, onDuty) => request('POST', `/ambulances/${id}/duty`, { onDuty });
 export const removeAmbulance = (id) => request('DELETE', `/ambulances/${id}`);
 export const getHospitals = () => get('/hospitals');

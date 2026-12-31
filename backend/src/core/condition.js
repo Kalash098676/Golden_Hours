@@ -25,12 +25,12 @@ export function severityEntry({ from, to, reason = null, by, at, simTime }) {
 }
 
 /** Confirms or changes the severity of the driver's current patient. */
-export function assessPatient(world, { emergencyId, ambulanceId, severity, reason, by, at }) {
+export function assessPatient(world, { emergencyId, ambulanceId, severity, reason, by, at, agoSeconds = 0 }) {
   const old = world.emergencies.find(({ id }) => id === emergencyId);
   // The same answer for both, so nobody learns about the jobs of others.
-  if (!old || !ambulanceId || old.ambulanceId !== ambulanceId) throw new RuleError('This is not your current job');
-  if (!WITH_PATIENT.includes(old.status)) throw new RuleError('Set the condition after you have reached the patient');
-  const entry = severityEntry({ from: old.severity, to: severity, reason, by, at, simTime: world.simTime });
+  if (!old || !ambulanceId || old.ambulanceId !== ambulanceId) throw new RuleError('This is not your current job', 'CALL_OVER');
+  if (!WITH_PATIENT.includes(old.status)) throw new RuleError('Set the condition after you have reached the patient', 'TOO_EARLY');
+  const entry = severityEntry({ from: old.severity, to: severity, reason, by, at, simTime: world.simTime - agoSeconds });
   // A second tap on the same button is not a new decision.
   if (entry.from === entry.to && old.severityLog.length > 0) return { world, events: [] };
   if (old.severityLog.length >= MAX_LOG) throw new RuleError('The condition was changed too often on this trip');

@@ -5,7 +5,15 @@ import { withoutPatient } from '../../core/patientData.js';
 
 const UNFINISHED = ['WAITING', 'TO_PATIENT', 'ON_SCENE', 'TO_HOSPITAL'];
 
-export function createEmergencyRepository(db) {
+const DUPLICATE_KEY = 11000;
+
+/** A server with a newer term leads now. What this one wants to save must not count any more. */
+export class ReplacedError extends Error {}
+
+/** @param {number} [term]  only with a standby server, see lease.js */
+export function createEmergencyRepository(db, term = null) {
+  const OLDER = { $or: [{ term: { $exists: false } }, { term: { $lt: term } }] };
+  const NOT_NEWER = { $or: [{ term: { $exists: false } }, { term: { $lte: term } }] };
   const collection = db.collection('emergencies');
   const toPublic = ({ _id, ...rest }) => ({ id: String(_id), ...rest });
 
@@ -25,11 +33,17 @@ export function createEmergencyRepository(db) {
      */
     async save({ id, ...fields }, runId) {
       const createdAt = fields.realTime && !fields.timesEstimated ? new Date(fields.times.created * 1000) : new Date();
-      await collection.updateOne(
-        { _id: new ObjectId(id) },
-        { $set: { ...fields, runId }, $setOnInsert: { createdAt } },
-        { upsert: true },
-      );
+      try {
+        await collection.updateOne(
+          { _id: new ObjectId(id), ...(term !== null && NOT_NEWER) },
+          { $set: { ...fields, runId, ...(term !== null && { term }) }, $setOnInsert: { createdAt } },
+          { upsert: true },
+        );
+      } catch (error) {
+        // The call exists with a newer term, so the update did not find it and tried to add it again.
+        if (term !== null && error.code === DUPLICATE_KEY) throw new ReplacedError('another server leads now');
+        throw error;
+      }
     },
 
     /**
@@ -104,10 +118,20 @@ export function createEmergencyRepository(db) {
       return document !== null;
     },
 
+    /**
+     * Open calls that an older leader saved. From now on it can no longer change them. After the start this also finds
+     * a call that the old leader was just saving when this server took over.
+     */
+    async takeOverOpen() {
+      const old = await collection.find({ status: { $in: UNFINISHED }, ...OLDER }, { projection: { runId: 0, createdAt: 0, term: 0 } }).toArray();
+      if (old.length > 0) await collection.updateMany({ _id: { $in: old.map(({ _id }) => _id) }, ...OLDER }, { $set: { term } });
+      return old.map(toPublic);
+    },
+
     /** For a restart: every open call, and those with these ids, whatever became of them. */
     async listForRestore(ids) {
       const documents = await collection
-        .find({ $or: [{ status: { $in: UNFINISHED } }, { _id: { $in: ids.map((id) => new ObjectId(id)) } }] }, { projection: { runId: 0, createdAt: 0 } })
+        .find({ $or: [{ status: { $in: UNFINISHED } }, { _id: { $in: ids.map((id) => new ObjectId(id)) } }] }, { projection: { runId: 0, createdAt: 0, term: 0 } })
         .toArray();
       return documents.map(toPublic);
     },

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import {
-  addCongestion, assignAmbulance, cancelEmergency, changeHospital, getHospitalOptions, closeTrip, compareRoutes, createEmergency, chooseRoute, explainDecision, getAssignmentOptions, getCoverage, getExpectedCalls, getRouteOptions, getFinishedEmergencies, getHospitals, getInterrupted, getNetwork, getPhones,
+  addCongestion, assignAmbulance, cancelEmergency, changeHospital, getHospitalOptions, closeTrip, compareRoutes, createEmergency, chooseRoute, enterAccepted, explainDecision, getAssignmentOptions, getCoverage, getExpectedCalls, getRouteOptions, getFinishedEmergencies, getHospitals, getInterrupted, getNetwork, getPhones,
   erasePatientPlace, getPatientPlace, getSignalDecisions, getTrafficLevels, removeCongestion, repositionAmbulance, updateSimulation,
 } from '../api/rest.js';
 import { openSocket } from '../api/socket.js';
@@ -32,7 +32,7 @@ import { createCityMap } from '../map/cityMap.js';
 import { CONGESTION_FIELDS, EMERGENCY_FIELDS, PLACE_FIELDS } from '../mapFields.js';
 import { initialState, liveReducer } from '../state/liveState.js';
 
-const CALLS = { getOptions: getAssignmentOptions, assign: assignAmbulance, getRoutes: getRouteOptions, chooseRoute, cancel: cancelEmergency, close: closeTrip, explain: explainDecision, getHospitals: getHospitalOptions, changeHospital, getPatientPlace };
+const CALLS = { getOptions: getAssignmentOptions, assign: assignAmbulance, accepted: enterAccepted, getRoutes: getRouteOptions, chooseRoute, cancel: cancelEmergency, close: closeTrip, explain: explainDecision, getHospitals: getHospitalOptions, changeHospital, getPatientPlace };
 const ADMIN_CALLS = { ...CALLS, erasePatientPlace };
 const DAY_MS = 86_400_000;
 const pick = (list) => list[Math.floor(Math.random() * list.length)];

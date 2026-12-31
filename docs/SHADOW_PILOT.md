@@ -82,7 +82,7 @@ Stop the pilot, and go on without GoldenHour, if one of these happens:
 | Wrong data as a reason | At most 2% of the calls | Report |
 | Server | The targets for the pilot in [OPERATIONS.md](OPERATIONS.md#6-proposed-targets) were met | Alerts, uptime |
 | Safety | None of the reasons to stop, and every hazard of [PILOT_READINESS.md](PILOT_READINESS.md) closed | Pilot plan |
-| Stage G | Accepting calls, loud alerts, offline steps and a second server are built and tried on the road | Pilot plan |
+| Stage G | Accepting calls, loud alerts, offline steps and a second server are tried on the road with real phones and two servers. They are built, but only tried on one computer | Pilot plan |
 
 A high agreement is **not** on the list. Agreeing with people does not show that a suggestion is good, and a different choice is not a mistake.
 

@@ -109,7 +109,8 @@ export function asReal({ duty = 'SIMULATED', mode }) {
   return mode === 'GPS' ? { duty, mode } : { duty: duty === 'ON' ? 'OFF' : duty, mode: null };
 }
 
-export const setDuty = (world, id, onDuty) => change(world, id, (old) => {
+/** @param {boolean} [radio]  a dispatcher says it, because this crew has no phone with this page */
+export const setDuty = (world, id, onDuty, radio = false) => change(world, id, (old) => {
   requireConfirmed(old);
   if (!onDuty) {
     requireNoTrip(old);
@@ -117,5 +118,8 @@ export const setDuty = (world, id, onDuty) => change(world, id, (old) => {
   }
   if (old.mode === null) throw new RuleError('Set your location first');
   if (isLost(old)) throw new RuleError('Your phone is not sending its location. Share it again first.');
-  return { duty: 'ON' };
+  return { duty: 'ON', ...((radio || old.radio) && { radio }) };
 });
+
+/** Its crew has a phone with this page after all. */
+export const usePhone = (world, id) => change(world, id, () => ({ radio: false }));

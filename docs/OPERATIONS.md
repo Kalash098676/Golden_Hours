@@ -93,7 +93,8 @@ would have locked each other out. Now each login behind an address has its own l
 | Restart during a trip | `realTime`, `restore` |
 | Clock set back, stall | `realTime`. A clock set *forward* is not noticed |
 | Same message twice, or in the wrong order | `duplicateCall`, `gpsQuality` |
-| Phone without network | `gpsQuality`. Steps pressed without network are not queued yet (stage G) |
+| Phone without network | `gpsQuality`, `offlineSteps`, and `stepQueue` in `frontend/test` |
+| The leading server is killed during a trip | `failover`, on a real MongoDB |
 
 ## 6. Proposed targets
 
@@ -125,3 +126,27 @@ Not included: staging, the website (check if Vercel's free plan allows this use)
 
 My suggestion: the smallest server for the shadow pilot after the load test has passed on it, the dedicated database as soon as real patients are entered, and
 a service that calls the person on duty.
+
+## 8. A second server
+
+Not needed for the shadow pilot. Before real dispatch it is.
+
+**How it works.** Both servers use one database. One holds a lease of 15 seconds, renews it every 3 and decides. The other one waits and refuses every request
+with `STANDBY`. A leader that cannot renew stops deciding 3 seconds **before** its lease ends, so two never decide at once. Each lease has a higher number than the
+one before, and calls are saved only with the newest number. An old server that wakes up cannot overwrite them.
+
+**Setting it up**
+
+1. Two servers with the same version and the same settings, above all `JWT_SECRET`, the database and `STANDBY=on`.
+2. Either a load balancer that asks `/api/ready`, or `VITE_BACKEND_URL` and `VITE_STANDBY_URL` for the website. The address of the trackers can only be one, so trackers need the load balancer.
+3. Try it before the first day and after each new version: play a made-up call, stop the leader, watch the call go on.
+
+**What was seen.** On one computer with a real MongoDB, the standby led 16 seconds after the leader was killed in the middle of a trip, with the same crew, answer and call.
+
+**What is left**
+
+- **It was never tried on two rented servers.**
+- During those seconds nobody can enter or change a call: paper process. Phones share their place again by themselves, but a driver may have to tap once.
+- The database is still only one. If it does not answer for about 12 seconds, the leader stops too. Without a standby the server would go on from memory.
+- Settings such as who is on duty are guarded by the lease, but not by its number like calls are.
+- It costs a second server, see above, and perhaps a load balancer.

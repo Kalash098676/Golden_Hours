@@ -10,6 +10,7 @@ import { isTrackerId } from '../../core/trackerReading.js';
 import {
   addAmbulance, addHospital, moveAmbulance, removeAmbulance, removeHospital, updateHospital,
 } from '../../core/fleet.js';
+import { isPhoneNumber } from '../../config.js';
 import { newPassword } from '../accounts.js';
 import { describe } from '../audit.js';
 import { allow } from '../auth.js';
@@ -21,7 +22,7 @@ import {
 
 const notFound = (what) => new HttpError(404, 'NOT_FOUND', `No active ${what} has that id`);
 
-export function fleetRoutes({ graph, runner, ambulances, hospitals, users, sessions, trackers, trackerSecret = null, realOnly = false }) {
+export function fleetRoutes({ graph, runner, ambulances, hospitals, users, sessions, trackers, trackerSecret = null, crewContact = {}, realOnly = false }) {
   const router = Router();
   const adminOnly = allow('admin');
 
@@ -79,7 +80,7 @@ export function fleetRoutes({ graph, runner, ambulances, hospitals, users, sessi
 
   // Also the ones that send places but belong to no ambulance yet, so that an admin can choose instead of type.
   router.get('/trackers', adminOnly, (req, res) => {
-    res.json({ enabled: realOnly && trackerSecret !== null, trackers: trackers.list() });
+    res.json({ enabled: realOnly && trackerSecret !== null, realOnly, sms: crewContact.smsProvider ?? null, trackers: trackers.list() });
   });
 
   router.post('/ambulances/:id/tracker', adminOnly, async (req, res) => {
@@ -89,6 +90,18 @@ export function fleetRoutes({ graph, runner, ambulances, hospitals, users, sessi
     const { id, code } = requireLive('ambulances', req.params.id, 'ambulance');
     describe(res, code, { tracker: trackerId ?? 'none' });
     await trackers.pair(id, trackerId);
+    res.status(204).end();
+  });
+
+  // The phone that lies in the vehicle. It gets an SMS when the crew does not answer a call.
+  router.post('/ambulances/:id/phone', adminOnly, async (req, res) => {
+    const { number } = requireObject(req.body, ['number']);
+    if (number !== null && !isPhoneNumber(number)) throw invalidInput('number must be a phone number or null');
+    if (!realOnly) throw new HttpError(409, 'REAL_ONLY', 'This is only for real ambulances');
+    const { id, code } = requireLive('ambulances', req.params.id, 'ambulance');
+    describe(res, code);
+    await ambulances.update(id, { alertPhone: number });
+    crewContact.setPhone?.(id, number);
     res.status(204).end();
   });
 
@@ -102,8 +115,8 @@ export function fleetRoutes({ graph, runner, ambulances, hospitals, users, sessi
     describe(res, code, { onDuty });
     if (!trackers.has(id)) throw new HttpError(409, 'NO_TRACKER', 'Its driver goes on duty on the phone');
     if (onDuty && isLost(ambulance)) throw new HttpError(409, 'NO_PLACE', 'The tracker of this ambulance sends no place');
-    runner.change((world) => setDuty(world, id, onDuty));
-    await ambulances.update(id, { duty: runner.getWorld().ambulances.find((item) => item.id === id).duty });
+    runner.change((world) => setDuty(world, id, onDuty, true));
+    await ambulances.update(id, { radio: onDuty, duty: runner.getWorld().ambulances.find((item) => item.id === id).duty });
     res.status(204).end();
   });
 

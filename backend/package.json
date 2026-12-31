@@ -25,6 +25,7 @@
     "restore": "node --env-file-if-exists=.env scripts/restore.js",
     "migrate": "node --env-file-if-exists=.env scripts/migrate.js",
     "fake:tracker": "node --env-file-if-exists=.env scripts/fakeTracker.js",
+    "make:push-key": "node scripts/makePushKey.js",
     "test:load": "node scripts/loadTest.js",
     "find:secrets": "node scripts/findSecrets.js",
     "test:alert": "node --env-file-if-exists=.env scripts/testAlert.js",

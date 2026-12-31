@@ -16,7 +16,7 @@ function Step({ number, title, done, active, text, children }) {
 }
 
 /** What a driver does before the first call: confirm the ambulance, set the location, go on duty. */
-export default function DriverSetup({ text, ambulance, hospitalName, steps, location, realOnly = false }) {
+export default function DriverSetup({ text, ambulance, hospitalName, steps, location, realOnly = false, hasTracker = false }) {
   const { confirmed, located } = steps;
   const [busy, setBusy] = useState(false);
   const { error, attempt } = useAttempt();
@@ -41,7 +41,7 @@ export default function DriverSetup({ text, ambulance, hospitalName, steps, loca
           )}
         </Step>
         <Step number={2} title={text.stepLocation} done={located} active={confirmed && !located} text={text}>
-          <LocationStep text={text} located={located} mode={ambulance.location} location={location} realOnly={realOnly} />
+          {hasTracker ? <p>{located ? text.trackerActive : text.trackerLost}</p> : <LocationStep text={text} located={located} mode={ambulance.location} location={location} realOnly={realOnly} />}
         </Step>
         <Step number={3} title={text.stepDuty} done={false} active={located} text={text}>
           <p>{text.dutyInfo}</p>

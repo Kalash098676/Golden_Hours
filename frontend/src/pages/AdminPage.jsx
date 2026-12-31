@@ -10,6 +10,7 @@ import EmptyState from '../components/EmptyState.jsx';
 import NewPassword from '../components/NewPassword.jsx';
 import PageHead from '../components/PageHead.jsx';
 import RemoveButton from '../components/RemoveButton.jsx';
+import CrewPhones from '../components/CrewPhones.jsx';
 import TrackerForm from '../components/TrackerForm.jsx';
 import Tabs from '../components/Tabs.jsx';
 import UserList from '../components/UserList.jsx';
@@ -89,6 +90,7 @@ export default function AdminPage({ onRequests }) {
         <button type="submit" className="primary">Add ambulance</button>
       </form>
       <TrackerForm ambulances={ambulances} onChange={load} />
+      <CrewPhones ambulances={ambulances} onChange={load} />
     </section>
   );
 

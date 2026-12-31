@@ -14,9 +14,8 @@ const siteAddress = { name: 'site-address', transformIndexHtml: (html) => html.r
 // It is not used by "npm run dev", because Vite's live updates need more. The
 // headers in vercel.json add what only a header can say.
 function contentPolicy(env) {
-  const server = env.VITE_BACKEND_URL ?? '';
-  const url = server.trim() ? new URL(server.trim()) : null;
-  const connect = url ? ` ${url.origin} ${url.origin.replace(/^http/, 'ws')}` : '';
+  const urls = [env.VITE_BACKEND_URL, env.VITE_STANDBY_URL].filter((address) => address?.trim()).map((address) => new URL(address.trim()).origin);
+  const connect = urls.map((origin) => ` ${origin} ${origin.replace(/^http/, 'ws')}`).join('');
   const policy = [
     "default-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'self'",
     `img-src 'self' data: ${tilesFrom(env).origin}`, `connect-src 'self'${connect}`,

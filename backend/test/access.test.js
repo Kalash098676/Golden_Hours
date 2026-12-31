@@ -101,6 +101,8 @@ const ROUTES = [
   ['POST', '/traffic/congestion', ['admin']], ['DELETE', '/traffic/congestion/x', ['admin']],
   ['GET', '/races', STAFF], ['POST', '/races', STAFF], ['GET', '/races/x', STAFF],
   ['GET', '/phones', STAFF], ['POST', '/phones', STAFF], ['DELETE', '/phones', STAFF],
+  ['GET', '/driver/contact', ['driver']], ['POST', '/driver/push', ['driver']], ['POST', '/driver/push/stop', ['driver']], ['POST', `/ambulances/${ID}/phone`, ['admin']],
+  ['POST', '/driver/answer', ['driver']], ['POST', `/emergencies/${ID}/accepted`, STAFF],
   ['POST', '/driver/condition', ['driver']], ['POST', '/driver/found-patient', ['driver']],
   ['GET', '/driver/ambulance', ['driver']], ['POST', '/driver/confirm', ['driver']], ['POST', '/driver/location', ['driver']],
   ['POST', '/driver/location/stop', ['driver']], ['POST', '/driver/duty', ['driver']],

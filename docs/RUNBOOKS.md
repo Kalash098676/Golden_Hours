@@ -35,6 +35,14 @@ These steps were never practised with a hospital.
 **A dispatcher's or admin's phone with the login codes is lost:** an admin opens **Manage > Users** and resets the second step. That ends the logins of this person.
 If the only admin lost it, run `npm run reset:two-factor` in `backend`.
 
+## A crew does not answer
+
+*Only when GoldenHour sends ambulances itself, not in the shadow pilot.*
+
+1. **Dispatcher:** phone the crew as soon as the call says "has not answered". If they go, press **The crew said yes on the phone**. If not, choose another ambulance.
+2. "No crew has taken this call": choose yourself, now, and phone.
+3. Afterwards, ask why: phone silent, page closed, messages not turned on?
+
 ## The location is wrong
 
 *An ambulance is shown where it is not, or a patient's pin is wrong.*

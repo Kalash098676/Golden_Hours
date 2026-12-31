@@ -170,3 +170,6 @@ export const LEFT_OUT = {
   not_reached: 'Still on the way, or the end of the drive was not seen', times_guessed: 'Its times had to be guessed', recorded_late: 'It was recorded after the vehicle had left', changed: 'The plan changed during the drive',
   no_estimate: 'There was no location or no road map', silent: 'The location was missing during the drive', very_short: 'The vehicle was less than a minute away',
 };
+
+/** Why a crew did not take a call. The same codes as in backend/src/core/offers.js. no_answer comes from the server. */
+export const DECLINE_REASONS = { crew_busy: 'Crew is not ready', vehicle_problem: 'Problem with the vehicle', other: 'Something else' };

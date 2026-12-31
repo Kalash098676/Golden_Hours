@@ -5,6 +5,7 @@
 import { asReal } from './duty.js';
 import { giveBack, holdBed, useBed } from './beds.js';
 import { atRealTime, startRoute } from './engine.js';
+import { isUnanswered } from './offers.js';
 import { TICKS_PER_SECOND } from './time.js';
 import { travelTimesNow } from './traffic/travelTimes.js';
 
@@ -137,6 +138,7 @@ function canGoOn(graph, world, call, ...rest) {
 /** Puts a call and its ambulance back together. False if that is not possible. */
 function goOn(graph, world, call, saved, cost) {
   if (!graph.nodes.has(call.nodeId)) return false;
+  if (isUnanswered(call)) call.offer = { ...call.offer, at: world.simTime }; // nobody could answer without a server
   if (call.status === 'WAITING') return true;
   const ambulance = world.ambulances.find(({ id }) => id === call.ambulanceId);
   const hospital = world.hospitals.find(({ id }) => id === call.hospitalId);
@@ -160,7 +162,19 @@ function goOn(graph, world, call, saved, cost) {
   return true;
 }
 
+/**
+ * Calls that the server before this one was still saving when it was replaced. Nobody drives to them, so they start
+ * again. @returns {{ world, events }}
+ */
+export function adoptCalls(world, calls) {
+  const known = new Set(world.emergencies.map(({ id }) => id));
+  const added = calls.filter(({ id, status }) => !known.has(id) && ['WAITING', 'TO_PATIENT'].includes(status)).map((call) => ({
+    ...call, status: 'WAITING', ambulanceId: null, hospitalId: null, hospitalName: null, times: { ...call.times, assigned: null }, ...(call.offer && { offer: null }),
+  }));
+  return { world: { ...world, emergencies: [...world.emergencies, ...added] }, events: added.map((emergency) => ({ type: 'EMERGENCY_UPDATED', emergency })) };
+}
+
 /** The ambulances of the database for a new world. With realOnly, the simulator drives none of them. */
-export const startingFleet = (fleet, realOnly) => fleet.map(({ id, code, homeNodeId, hospitalId, duty, mode }) => (
-  { id, code, nodeId: homeNodeId, hospitalId, ...(realOnly ? asReal({ duty, mode }) : { duty, mode }) }
+export const startingFleet = (fleet, realOnly) => fleet.map(({ id, code, homeNodeId, hospitalId, duty, mode, radio }) => (
+  { id, code, nodeId: homeNodeId, hospitalId, ...(realOnly ? asReal({ duty, mode }) : { duty, mode }), ...(radio && { radio }) }
 ));

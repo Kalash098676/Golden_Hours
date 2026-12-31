@@ -13,7 +13,7 @@ export const NOT_LOGGED_IN = 4401; // our own close code, like HTTP 401
 export const TOO_MANY = 4429; // like HTTP 429
 const MAX_MESSAGES = 60; // in 10 seconds. A page sends a few in its whole life
 
-export function createHub({ server, allowedOrigins, verifyToken, getSnapshot, getRaceMessages, ownerOf, authTimeoutMs = 5000, shadow = false, behindProxy = false, maxPerVisitor = 50 }) {
+export function createHub({ server, allowedOrigins, verifyToken, getSnapshot, getRaceMessages, ownerOf, authTimeoutMs = 5000, shadow = false, mayDecide = () => true, behindProxy = false, maxPerVisitor = 50 }) {
   const clients = new Map(); // logged-in socket -> { user, raceId, expiry }
   const open = new Map(); // visitor -> number of open sockets. After the login, each login counts for itself
   const wss = new WebSocketServer({
@@ -39,6 +39,10 @@ export function createHub({ server, allowedOrigins, verifyToken, getSnapshot, ge
     const hasRoom = enter(address);
     socket.on('close', leave);
     socket.on('error', (error) => console.warn('WebSocket error:', error.message));
+    if (!mayDecide()) {
+      socket.close(1013, 'This server does not lead right now');
+      return;
+    }
     if (!hasRoom) {
       socket.close(TOO_MANY, 'Too many connections');
       return;

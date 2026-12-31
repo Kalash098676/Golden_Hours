@@ -5,14 +5,14 @@ connected**. Nothing was ordered. Facts were looked up on the same day.
 
 **The problem (H11).** Today a driver shares the place from a web page. It stops when the phone locks, the page closes or another app opens.
 
-**Recommendation: a tracker in the vehicle for the shadow pilot. A phone app later, in stage G**, because drivers then have to receive and accept calls, and no tracker can do that.
+**Recommendation: a tracker in the vehicle for the shadow pilot. The phone only receives calls**, with the web page and push messages.
 
 | | Tracker in the vehicle | App on the driver's phone |
 |---|---|---|
 | Works with a locked or empty phone | Yes, it has the power of the vehicle | Locked: yes, with a permanent notification. Empty: no |
 | What the crew has to do | Nothing | Install it, allow the location all the time, start it on every shift |
 | Follows | The vehicle | A person, also outside work if they forget to stop. More questions for the lawyer |
-| Receives and accepts calls | No | Yes, in stage G |
+| Receives and accepts calls | No | Yes. Built as a web page |
 | How often | Set in the device. Second-hand sources on India's standard AIS 140 say every 5 seconds to 10 minutes | Every few seconds |
 | Cost | Sellers name about ₹4,000 to ₹18,000 per vehicle, and ₹1,000 to ₹2,500 a year. **Get a written offer** | No device. Work to build it and to keep up with new Android versions. iPhones need a Mac and Apple's yearly fee |
 | Depends on | The hospital, and the seller's data feed | Google's rules, and the battery settings of each phone brand |
@@ -44,7 +44,10 @@ Try it with `FLEET_MODE=real` and a `TRACKER_SECRET`: `npm run fake:tracker` in 
 **Ask the hospital or seller:** Which device is in each ambulance? How often does it report while driving, and can that be 10 seconds or less? Can the places be sent to our server too, live, and in which format?
 Who owns the data? What does it cost?
 
-## The app, for stage G
+## An app of our own: not built
+
+Stage G gave the web page push messages, so a locked phone can ring. **A web page still cannot send its place while the phone is locked.** The tracker does that. Without
+a tracker, the free Traccar Client app on the phone can send to the same Traccar server (never tried here). An own app needs Android tools and real phones. What it would take:
 
 - Capacitor (MIT licence) can wrap the page we have. Two free plugins for the location were updated this month:
   [community](https://github.com/capacitor-community/background-geolocation) (MIT) and [Capgo](https://github.com/Cap-go/capacitor-background-geolocation) (MPL 2.0). Each would be a new dependency.

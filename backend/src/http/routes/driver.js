@@ -3,11 +3,13 @@
 
 import { Router } from 'express';
 import { assessPatient, CRITICAL_REASONS } from '../../core/condition.js';
-import { confirmAmbulance, loseLocation, setDuty, startGps, useDemo } from '../../core/duty.js';
+import { confirmAmbulance, loseLocation, setDuty, startGps, useDemo, usePhone } from '../../core/duty.js';
 import { moveByGps, startFoundPatient } from '../../core/engine.js';
 import { isInside, serviceAreaOf } from '../../core/routing/nearby.js';
 import { finishStep } from '../../core/gps.js';
+import { answerOffer, DECLINE_REASONS } from '../../core/offers.js';
 import { IGNORED } from '../../core/gpsQuality.js';
+import { isPushAddress } from '../../sim/push.js';
 import { createStaleTimers } from '../../sim/staleTimers.js';
 import { allow } from '../auth.js';
 import { HttpError } from '../errors.js';
@@ -18,6 +20,12 @@ function requireReason(reason = null) {
     throw invalidInput(`reason must be one of ${CRITICAL_REASONS.join(', ')}`);
   }
   return reason;
+}
+
+/** A phone without network keeps what the driver pressed. Counted with the clock of the phone alone. */
+function requireAgo(agoSeconds = 0) {
+  if (!Number.isFinite(agoSeconds) || agoSeconds < 0 || agoSeconds > 24 * 3600) throw invalidInput('agoSeconds must be from 0 to 86400');
+  return agoSeconds;
 }
 
 /**
@@ -33,13 +41,20 @@ function requireQuality({ accuracy, sequence, capturedAt, sentAt }, needed) {
   return { accuracy, sequence, capturedAt, ageSeconds: (sentAt - capturedAt) / 1000 };
 }
 
-export function driverRoutes({ graph, runner, emergencies, ambulances, hospitals, phoneStaleMs, serviceArea = serviceAreaOf(graph), trackers, realOnly = false, waitUntilSaved = async () => true }) {
+export function driverRoutes({ graph, runner, emergencies, ambulances, hospitals, phoneStaleMs, serviceArea = serviceAreaOf(graph), trackers, crewContact = {}, realOnly = false, waitUntilSaved = async () => true }) {
   const router = Router();
   router.use(allow('driver'));
   const signature = ({ user }) => ({ ambulanceId: user.ambulanceId, by: user.username, at: new Date().toISOString() });
 
   const live = (id) => runner.getWorld().ambulances.find((item) => item.id === id);
-  const phones = createStaleTimers({ staleMs: phoneStaleMs, onStale: (id) => pausePhone(id) });
+  const phones = createStaleTimers({ staleMs: phoneStaleMs, onStale(id) {
+    try {
+      pausePhone(id);
+    } catch (error) {
+      if (error.code !== 'STANDBY') throw error;
+      phones.touch(id); // nothing may change right now, so look again later
+    }
+  } });
 
   function pausePhone(id) {
     phones.clear(id);
@@ -53,8 +68,8 @@ export function driverRoutes({ graph, runner, emergencies, ambulances, hospitals
   async function changeOwn({ user: { ambulanceId: id } }, makeChange) {
     const before = live(id);
     runner.change((world) => makeChange(world, id)); // refuses if there is no such ambulance
-    const { duty, mode } = live(id);
-    if (duty !== before.duty || mode !== before.mode) await ambulances.update(id, { duty, mode });
+    const { duty, mode, radio = false } = live(id);
+    if (duty !== before.duty || mode !== before.mode || radio !== (before.radio ?? false)) await ambulances.update(id, { duty, mode, ...(radio !== (before.radio ?? false) && { radio }) });
   }
 
   /** Two sources at once would make the ambulance jump. */
@@ -66,7 +81,25 @@ export function driverRoutes({ graph, runner, emergencies, ambulances, hospitals
     const [fleet, list] = await Promise.all([ambulances.listActive(), hospitals.listActive()]);
     const own = fleet.find(({ id }) => id === req.user.ambulanceId);
     if (!own) throw new HttpError(404, 'NOT_FOUND', 'Your ambulance is out of service');
-    res.json({ code: own.code, hospitalName: list.find(({ id }) => id === own.hospitalId)?.name ?? null, serviceArea });
+    res.json({ hasTracker: trackers.has(own.id), code: own.code, hospitalName: list.find(({ id }) => id === own.hospitalId)?.name ?? null, serviceArea });
+  });
+
+  // How this phone can be woken for a call, and whom to phone. Empty in the simulation.
+  const { pushKey = null, subscriptions, dispatchPhone = null } = crewContact;
+  router.get('/contact', (req, res) => res.json({ pushKey, dispatchPhone }));
+
+  router.post('/push', async (req, res) => {
+    const { endpoint } = requireObject(req.body, ['endpoint']);
+    if (!isPushAddress(endpoint)) throw invalidInput('endpoint must be the address of a known push service');
+    if (!pushKey) throw new HttpError(409, 'NO_PUSH', 'Alerts to a locked phone are not set up here');
+    await subscriptions.save({ endpoint, userId: req.user.id, ambulanceId: req.user.ambulanceId });
+    res.status(204).end();
+  });
+
+  router.post('/push/stop', async (req, res) => {
+    requireObject(req.body, []);
+    if (pushKey) await subscriptions.removeUsers([req.user.id]);
+    res.status(204).end();
   });
 
   router.post('/confirm', async (req, res) => {
@@ -125,18 +158,32 @@ export function driverRoutes({ graph, runner, emergencies, ambulances, hospitals
   });
 
   router.post('/condition', (req, res) => {
-    const { emergencyId, severity, reason } = requireObject(req.body, ['emergencyId', 'severity', 'reason']);
+    const { emergencyId, severity, reason } = requireObject(req.body, ['emergencyId', 'severity', 'reason', 'agoSeconds']);
+    const agoSeconds = realOnly ? requireAgo(req.body.agoSeconds) : 0;
     if (typeof emergencyId !== 'string') throw invalidInput('emergencyId must be a text');
-    const change = { emergencyId, severity: requireSeverity(severity), reason: requireReason(reason), ...signature(req) };
+    const change = { emergencyId, severity: requireSeverity(severity), reason: requireReason(reason), agoSeconds, ...signature(req), at: new Date(Date.now() - agoSeconds * 1000).toISOString() };
     runner.change((world) => assessPatient(world, change));
+    res.status(204).end();
+  });
+
+  // Real crews say if they take a call, see core/offers.js.
+  router.post('/answer', async (req, res) => {
+    const { emergencyId, accept, reason } = requireObject(req.body, ['emergencyId', 'accept', 'reason']);
+    if (typeof emergencyId !== 'string') throw invalidInput('emergencyId must be a text');
+    if (typeof accept !== 'boolean') throw invalidInput('accept must be true or false');
+    if (!accept && !DECLINE_REASONS.includes(reason)) throw invalidInput(`reason must be one of ${DECLINE_REASONS.join(', ')}`);
+    const { ambulanceId, username: by } = req.user;
+    runner.change((world) => answerOffer(world, { emergencyId, ambulanceId, accept, reason, by }));
+    if (live(ambulanceId).radio) await changeOwn(req, (world, id) => usePhone(world, id)); // so this crew does have a phone
     res.status(204).end();
   });
 
   // The driver confirms the step that the page shows: with the patient, leaving, or at the hospital.
   router.post('/step', (req, res) => {
-    const { status } = requireObject(req.body, ['status']);
+    const { status, emergencyId, agoSeconds } = requireObject(req.body, ['status', 'emergencyId', 'agoSeconds']);
+    if (emergencyId !== undefined && typeof emergencyId !== 'string') throw invalidInput('emergencyId must be a text');
     if (!['TO_PATIENT', 'ON_SCENE', 'TO_HOSPITAL'].includes(status)) throw invalidInput('status must be the current step');
-    runner.change((world) => finishStep(graph, world, { ambulanceId: req.user.ambulanceId, status }));
+    runner.change((world) => finishStep(graph, world, { ambulanceId: req.user.ambulanceId, status, emergencyId, agoSeconds: realOnly ? requireAgo(agoSeconds) : 0 }));
     res.status(204).end();
   });
 

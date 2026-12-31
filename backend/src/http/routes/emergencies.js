@@ -7,6 +7,7 @@ import { changeHospital, hospitalOptions } from '../../core/hospitalChoice.js';
 import { ambulanceChoices, DISAGREE_REASONS, explainDecision, hideSuggestion, hospitalChoices, MISSED_REASONS, OUTSIDE, recordAmbulance, recordHospital } from '../../core/shadow.js';
 import { hidePatient, patientPlaceOf } from '../../core/patientData.js';
 import { chooseRoute } from '../../core/routing/alternatives.js';
+import { answerOffer } from '../../core/offers.js';
 import { describe } from '../audit.js';
 import { allow } from '../auth.js';
 import { routeOptionsView } from '../cityView.js';
@@ -165,6 +166,16 @@ export function emergencyRoutes({ graph, runner, emergencies, audit, missedCalls
     const codeOf = (id) => runner.getWorld().ambulances.find((item) => item.id === id)?.code ?? (id === OUTSIDE ? 'another vehicle' : 'none');
     describe(res, emergencyId, { from: codeOf(from), to: codeOf(to) });
     runner.change((world) => (shadow ? recordAmbulance : reassign)(graph, world, { emergencyId, from, to, by: req.user.username, ...(shadow && { late }) }));
+    res.status(204).end();
+  });
+
+  // The crew said yes on the phone or by radio, so the dispatcher enters it for them.
+  router.post('/:id/accepted', (req, res) => {
+    const emergencyId = requireId(req.params.id);
+    const { ambulanceId } = requireObject(req.body, ['ambulanceId']);
+    if (typeof ambulanceId !== 'string') throw invalidInput('ambulanceId must be the id of an ambulance');
+    describe(res, emergencyId);
+    runner.change((world) => answerOffer(world, { emergencyId, ambulanceId, accept: true, by: req.user.username }));
     res.status(204).end();
   });
 

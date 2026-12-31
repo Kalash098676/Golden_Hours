@@ -8,6 +8,7 @@ import { giveBack, useBed } from './beds.js';
 import { startLeg, startRoute } from './engine.js';
 import { RuleError } from './errors.js';
 import { departure } from './movement.js';
+import { newOffer } from './offers.js';
 import { mayBring, mayServe } from './ownership.js';
 import { secondsTo } from './routing/search.js';
 import { travelTimesNow } from './traffic/travelTimes.js';
@@ -84,9 +85,11 @@ export function reassign(graph, world, { emergencyId, from, to, by }) {
     ambulanceId: to,
     times: { ...old.times, assigned: old.times.assigned ?? world.simTime },
     ...(old.problems && { problems: [] }), // a person has decided now
+    ...(world.mustAccept && { offer: newOffer(world, chosen, by) }),
     reassigned: [...(old.reassigned ?? []), { from, to, by, simTime: world.simTime }],
   };
   delete emergency.noOwnAmbulance;
+  delete emergency.askPerson;
   // The program chose this hospital for the other ambulance. This one may bring patients only to its own.
   const reserved = world.hospitals.find(({ id }) => id === old.hospitalId);
   const isWrong = reserved && !old.hospitalChanges && !mayBring(world, ambulance, reserved.id);

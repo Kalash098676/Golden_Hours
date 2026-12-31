@@ -12,6 +12,7 @@ What could be attacked, by whom, and what stands in the way. Written for the pla
 | Someone with a stolen password | Log in as a dispatcher | The code from the app. An admin can end the login | `twoFactor` | A person can still be tricked into telling a code that is valid now |
 | Someone with a stolen token or an open page | Use it later | It ends after 8 hours, at logout, or when an admin disables it | `logout` | Drivers can stay logged in for 7 days on their phone |
 | Someone with a stolen driver phone | Follow the call, press wrong steps | Sees only the own ambulance and call. The hospital can end the login | `access` | Until somebody notices |
+| | Make our server call other computers through a false message address | Only addresses of known browser makers | `crewAlerts` | |
 | Curious or dishonest staff | Look up patients | The place is hidden, each look is written down, dispatchers can be limited to one hospital | `privacy`, `ownership` | Someone has to read the activity log |
 | | Send false calls or change trips | One login per person, activity log | `accounts` | Found afterwards, not prevented |
 | A bad admin | Everything | Each admin has an own login, and cannot change it | `accounts` | An admin can change other admins. Nobody else is told |

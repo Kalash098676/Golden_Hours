@@ -21,6 +21,10 @@ who somebody is. So it is treated as patient data.
 | Open calls | Going on after a restart | Nobody, only the server | `liveState` | Until the call is closed and the state is saved again |
 | Place of an ambulance during duty. With a GPS tracker also off duty, inside the service area | Choosing the ambulance, arrival times | Dispatchers, admins, the driver | Only in memory. Times and routes are saved with the call | Until sharing stops |
 | Logins of staff: username, password hash, name if an admin wrote it | Knowing who did something | Admins. A hospital sees its drivers | `users` | Until somebody deletes them. A disabled login stays **[lawyer]** |
+| Message address of a driver's phone | Ringing for a new call | Nobody, only the server | `pushSubscriptions` | Until logout, or when the browser maker says it has ended |
+| Phone number in a vehicle | SMS when nobody answers | Admins | `ambulances` | Until an admin removes it |
+| Steps pressed without network: codes and times, no place | Sending them later | The driver | On the phone | Until sent, at most 24 hours |
+| Who accepted or declined a call, with a reason from a list | Finding the next crew | Dispatchers, admins | `emergencies` | No limit yet **[lawyer]** |
 | Who did or looked at what | Finding misuse | Admins | `auditLog` | 180 days |
 | Urgency that a driver chose, with the username | Finding mistakes | The hospital of the driver or patient | `emergencies` | No limit yet **[lawyer]** |
 | Registration of a hospital: name, place, departments, beds, ambulances, password hash | Checking the request | Admins | `registrations` | No limit yet **[lawyer]** |
@@ -31,7 +35,8 @@ ones after `BACKUP_KEEP_DAYS` (30), so a place can exist for up to 60 days in to
 
 **Other companies.** Vercel serves the pages, Render runs the server, MongoDB Atlas holds the database, and OpenStreetMap sends the map pictures: it
 sees the network address and which part of the map somebody looks at. An alert goes to the chat you choose. It never names a patient or a place, and
-a test checks this. **[lawyer: contracts, and in which country the data may be]**
+a test checks this. A message to a locked phone goes through the browser's maker (Google, Apple, Mozilla or Microsoft) and is empty. If a driver opens the navigation app, **that app's
+company gets the exact place of the patient**; the page says so. **[lawyer: contracts, and in which country the data may be]**
 
 ## What the software does
 

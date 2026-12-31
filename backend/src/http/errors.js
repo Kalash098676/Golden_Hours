@@ -21,7 +21,7 @@ export const errorHandler = (onServerError = () => {}) => (error, req, res, next
     return res.status(error.status).json({ error: { ...error.details, code: error.code, message: error.message } });
   }
   if (error instanceof RuleError) {
-    return res.status(409).json({ error: { code: 'NOT_POSSIBLE_NOW', message: error.message } });
+    return res.status(409).json({ error: { code: error.code, message: error.message } });
   }
   if (error.type === 'entity.parse.failed') {
     return res.status(400).json({ error: { code: 'INVALID_JSON', message: 'Body is not valid JSON' } });

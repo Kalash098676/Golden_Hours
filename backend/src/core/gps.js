@@ -16,6 +16,9 @@ const SAME_ROAD_M = 10; // both directions of a road, and roads that meet
 /** Farther from every road than this, a route or a time would be made up. */
 const OFF_MAP_M = 300;
 
+const LATE_SECONDS = 10;
+const STEPS = ['TO_PATIENT', 'ON_SCENE', 'TO_HOSPITAL'];
+
 const METERS_PER_DEGREE = 111_195;
 
 /** The closest point of a road: how far along it, and how far away from the position. */
@@ -101,12 +104,17 @@ export const isAtGoal = (graph, world, ambulance) => metersToGoal(graph, world, 
  * The driver says that a step of the trip is done, because GPS can be wrong
  * near buildings. The next tick then goes on with the trip.
  * @param {string} status  the step the driver saw, so that a second tap cannot skip the next one
+ * @param {string} [emergencyId]  the call it belongs to
+ * @param {number} [agoSeconds]   how long ago the button was pressed. A phone without network sends it later
  */
-export function finishStep(graph, world, { ambulanceId, status }) {
+export function finishStep(graph, world, { ambulanceId, status, emergencyId, agoSeconds = 0 }) {
   const old = world.ambulances.find(({ id }) => id === ambulanceId);
-  if (!old?.emergencyId || old.status !== status) throw new RuleError('This step is already done');
+  if (emergencyId && old?.emergencyId !== emergencyId) throw new RuleError('This call is over for you', 'CALL_OVER');
+  if (!old?.emergencyId || STEPS.indexOf(status) < STEPS.indexOf(old.status)) throw new RuleError('This step is already done', 'STEP_DONE');
+  if (old.status !== status) throw new RuleError('An earlier step is not finished yet', 'TOO_EARLY');
   if (old.mode !== 'GPS') throw new RuleError('The simulator drives this ambulance and does this by itself');
-  if (old.fresh && old.goalId && metersToGoal(graph, world, old) > FAR_AWAY_M) throw new RuleError('Your phone is still more than 500 metres away');
-  const ambulance = { ...old, told: status };
+  // Where the phone is now says nothing about where it was then.
+  if (agoSeconds < LATE_SECONDS && old.fresh && old.goalId && metersToGoal(graph, world, old) > FAR_AWAY_M) throw new RuleError('Your phone is still more than 500 metres away');
+  const ambulance = { ...old, told: status, toldAt: world.simTime - agoSeconds };
   return { world: { ...world, ambulances: world.ambulances.map((item) => (item === old ? ambulance : item)) }, events: [] };
 }

@@ -11,6 +11,7 @@ import { severityEntry } from './condition.js';
 import { holdBed, knownFreeBeds, useBed } from './beds.js';
 import { chooseAmbulance, chooseHospital, compareUrgency } from './dispatch.js';
 import { canDispatch, isLost } from './duty.js';
+import { checkOffer, hasDeclined, newOffer } from './offers.js';
 import { mayBring, mayServe } from './ownership.js';
 import { RuleError } from './errors.js';
 import { createIsolation } from './isolate.js';
@@ -236,6 +237,7 @@ export function tick(graph, world, { isolate = false } = {}) {
     ...(world.realTime && { realTime: true }),
     ...(world.ownOnly && { ownOnly: true }),
     ...(world.shadow && { shadow: true }),
+    ...(world.mustAccept && { mustAccept: true }), // crews have to say that they take a call, see offers.js
     corridor: world.corridor,
     clock: world.clock,
     congestion: world.congestion,
@@ -273,6 +275,7 @@ export function tick(graph, world, { isolate = false } = {}) {
   }
   if (next.shadow) noteSilences(next, (call) => changed.emergencies.add(call)); // people decide, see shadow.js
   else {
+    for (const call of next.emergencies) if (call.offer) alone('offer', call, [call, ...next.ambulances, ...next.hospitals], () => checkOffer(next, call, changed));
     sendAmbulances(graph, next, changed, cost, alone);
     reserveHospitals(graph, next, changed, cost, alone);
   }
@@ -386,6 +389,8 @@ function rerouteAmbulances(graph, world, changed, cost, alone) {
 function updateAmbulance(graph, world, ambulance, changed, cost) {
   const byPhone = ambulance.mode === 'GPS';
   const told = ambulance.told === ambulance.status; // the driver pressed the button for this step, see gps.js
+  // When the button was pressed, but never before the step before it.
+  const stepTime = ({ times }) => (told ? Math.min(world.simTime, Math.max(ambulance.toldAt ?? world.simTime, ...Object.values(times).filter((time) => time !== null))) : world.simTime);
   const move = () => (byPhone ? told || (!isLost(ambulance) && ambulance.gps?.near >= STEP_READINGS) : drive(graph, world, ambulance, cost));
   if (ambulance.status === 'AVAILABLE') {
     if (!ambulance.goalId && !ambulance.route) return;
@@ -401,10 +406,11 @@ function updateAmbulance(graph, world, ambulance, changed, cost) {
       ? told || ambulance.gps?.away >= STEP_READINGS
       : world.simTime >= emergency.times.atPatient + ON_SCENE_SECONDS;
     if (!ready || !emergency.hospitalId) return; // stay with the patient until a bed is found
+    const leftAt = stepTime(emergency);
     ambulance.told = null;
     const hospital = world.hospitals.find(({ id }) => id === emergency.hospitalId);
     startLeg(graph, ambulance, emergency, 'TO_HOSPITAL', hospital.nodeId, cost);
-    recordTime(emergency, 'leftScene', world.simTime);
+    recordTime(emergency, 'leftScene', leftAt);
     changed.emergencies.add(emergency);
     changed.ambulances.add(ambulance);
     return;
@@ -418,19 +424,20 @@ function updateAmbulance(graph, world, ambulance, changed, cost) {
   }
 
   // Arrived: at the patient or at the hospital.
+  const arrivedAt = stepTime(emergency);
   ambulance.told = null;
   park(graph, ambulance);
   if (ambulance.status === 'TO_PATIENT') {
     ambulance.status = 'ON_SCENE';
     if (byPhone) ambulance.scene = ambulance.position;
     emergency.status = 'ON_SCENE';
-    recordTime(emergency, 'atPatient', world.simTime);
+    recordTime(emergency, 'atPatient', arrivedAt);
   } else {
     ambulance.status = 'AVAILABLE';
     ambulance.emergencyId = null;
     if (ambulance.duty === 'NEW') ambulance.mode = null; // its driver was taken off during the trip
     emergency.status = 'COMPLETED';
-    recordTime(emergency, 'atHospital', world.simTime);
+    recordTime(emergency, 'atHospital', arrivedAt);
     const hospital = world.hospitals.find(({ id }) => id === emergency.hospitalId);
     Object.assign(hospital, useBed(world, hospital));
   }
@@ -499,17 +506,27 @@ function sendAmbulances(graph, world, changed, cost, alone) {
   }
 
   function send(emergency) {
-    const allowed = world.ownOnly ? world.ambulances.filter((ambulance) => mayServe(world, ambulance, emergency)) : world.ambulances;
+    if (emergency.askPerson) return;
+    let allowed = world.ownOnly ? world.ambulances.filter((ambulance) => mayServe(world, ambulance, emergency)) : world.ambulances;
     if (world.ownOnly && !allowed.some(canDispatch)) { // others are free, so a person has to know
       if (!emergency.noOwnAmbulance) changed.emergencies.add(emergency);
       emergency.noOwnAmbulance = true;
       return;
+    }
+    if (emergency.declined) {
+      allowed = allowed.filter((ambulance) => !hasDeclined(emergency, ambulance));
+      if (!allowed.some(canDispatch)) { // the free ones have all been asked
+        emergency.askPerson = true;
+        changed.emergencies.add(emergency);
+        return;
+      }
     }
     const ambulance = chooseAmbulance(graph, allowed, emergency.nodeId, cost);
     if (!ambulance) throw new Error(`No free ambulance has a route to ${emergency.nodeId}`);
     delete emergency.noOwnAmbulance;
     ambulance.emergencyId = emergency.id;
     emergency.ambulanceId = ambulance.id;
+    if (world.mustAccept) emergency.offer = newOffer(world, ambulance);
     recordTime(emergency, 'assigned', world.simTime);
     startLeg(graph, ambulance, emergency, 'TO_PATIENT', emergency.nodeId, cost);
     changed.emergencies.add(emergency);

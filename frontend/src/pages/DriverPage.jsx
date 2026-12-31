@@ -1,15 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
-import { getOwnAmbulance, setDuty, startFoundPatient } from '../api/rest.js';
+import { finishStep, getCrewContact, getOwnAmbulance, setCondition, setDuty, startFoundPatient } from '../api/rest.js';
 import { openSocket } from '../api/socket.js';
 import ConditionButtons from '../components/ConditionButtons.jsx';
 import DriverJob from '../components/DriverJob.jsx';
 import DriverSetup from '../components/DriverSetup.jsx';
 import GpsInfo from '../components/GpsInfo.jsx';
+import PushChoice from '../components/PushChoice.jsx';
 import { setupSteps } from '../driverSteps.js';
 import { LANGUAGES, readLanguage, saveLanguage, TEXTS } from '../driverText.js';
 import { useAttempt } from '../hooks/useAttempt.js';
 import { useDriverLocation } from '../hooks/useDriverLocation.js';
+import { createSiren } from '../siren.js';
+import { createStepQueue } from '../stepQueue.js';
 import { createCityMap } from '../map/cityMap.js';
+
+const sendStep = ({ emergencyId, step, severity, reason }, agoSeconds) => (step ? finishStep({ status: step, emergencyId, agoSeconds }) : setCondition({ emergencyId, severity, reason, agoSeconds }));
 
 /** For a patient whom the driver meets without a call: what happened, and how urgent it is. */
 function FoundPatient({ text }) {
@@ -40,7 +45,8 @@ function FoundPatient({ text }) {
 }
 
 /** The phone moves the ambulance, but its place does not reach the server. */
-function LocationWarning({ text, location, onTrip, realOnly }) {
+function LocationWarning({ text, location, onTrip, realOnly, hasTracker }) {
+  if (hasTracker) return <div className="notice" role="alert"><h3>{text.lostTitle}</h3><p>{text.trackerLost}</p></div>;
   return (
     <div className="notice" role="alert">
       <h3>{text.lostTitle}</h3>
@@ -54,7 +60,7 @@ function LocationWarning({ text, location, onTrip, realOnly }) {
 }
 
 /** The server sends drivers only their own data, so this page shows whatever arrives. */
-export default function DriverPage({ onConnection }) {
+export default function DriverPage({ user, onConnection }) {
   const mapElement = useRef(null);
   const firstPanel = useRef(null);
   const cityMap = useRef(null);
@@ -69,11 +75,31 @@ export default function DriverPage({ onConnection }) {
   const [language, setLanguage] = useState(readLanguage);
   const [own, setOwn] = useState(null); // hospitalName, serviceArea
   const location = useDriverLocation({ area: own?.serviceArea, onTrip: job !== null });
+  const [contact, setContact] = useState({ pushKey: null, dispatchPhone: null });
   const { error: dutyError, attempt } = useAttempt();
+
+  // What the driver presses waits on this phone until the server has it.
+  const queue = useRef(null);
+  const [kept, setKept] = useState({ waiting: [], refused: null });
+  useEffect(() => {
+    queue.current = createStepQueue({ owner: user.username, send: sendStep, onChange: setKept });
+    setKept({ waiting: queue.current.getWaiting(), refused: null });
+    return () => queue.current.stop();
+  }, [user.username]);
+  useEffect(() => { if (connection === 'live') queue.current.flush(); }, [connection]);
+
+  const [soundReady, setSoundReady] = useState(false);
+  const [siren] = useState(() => createSiren({ onReady: setSoundReady }));
+  useEffect(() => {
+    const unlock = () => siren.unlock();
+    window.addEventListener('pointerdown', unlock);
+    return () => { window.removeEventListener('pointerdown', unlock); siren.stop(); };
+  }, [siren]);
   const text = TEXTS[language];
 
   useEffect(() => {
     getOwnAmbulance().then(setOwn, () => {}); // the page works without it
+    getCrewContact().then(setContact, () => {});
   }, []);
 
   const tap = useRef(null); // the map below is created only once
@@ -140,7 +166,7 @@ export default function DriverPage({ onConnection }) {
     };
   }, [onConnection]);
 
-  const steps = ambulance && setupSteps(ambulance, location.sharing);
+  const steps = ambulance && setupSteps(ambulance, location.sharing, own?.hasTracker);
   const ready = steps?.onDuty;
   const stale = loaded && connection !== 'live'; // nothing on the page is live now
   const located = steps?.located;
@@ -158,7 +184,7 @@ export default function DriverPage({ onConnection }) {
   }, [location.picking, located]);
 
   const phoneLost = ambulance?.duty === 'ON'
-    && (ambulance.location === 'LOST' || (ambulance.location === 'GPS' && (!location.sharing || location.silent)));
+    && (ambulance.location === 'LOST' || (ambulance.location === 'GPS' && !own?.hasTracker && (!location.sharing || location.silent)));
 
   function follow(on) {
     setFollowing(on);
@@ -177,7 +203,8 @@ export default function DriverPage({ onConnection }) {
   const duty = ready && (
     <section>
       <h2>{text.onDuty}</h2>
-      {ambulance.location === 'GPS' ? <GpsInfo text={text} screenOn={location.screenOn} /> : <p>{text.demoActive}</p>}
+      {own?.hasTracker ? <p>{text.trackerActive}</p> : ambulance.location === 'GPS' ? <GpsInfo text={text} screenOn={location.screenOn} /> : <p>{text.demoActive}</p>}
+      {realOnly && <PushChoice text={text} pushKey={contact.pushKey} />}
       {!job && <button type="button" className="found-button" onClick={() => attempt(() => setDuty(false))}>{text.goOffDuty}</button>}
       {dutyError && <p className="error" role="alert">{text.notSaved} <span lang="en">{dutyError}</span></p>}
     </section>
@@ -196,7 +223,7 @@ export default function DriverPage({ onConnection }) {
           </section>
         )}
         {phoneLost && (job || location.silent) && (
-          <section><LocationWarning text={text} location={location} onTrip={job !== null} realOnly={realOnly} /></section>
+          <section><LocationWarning text={text} location={location} onTrip={job !== null} realOnly={realOnly} hasTracker={own?.hasTracker} /></section>
         )}
         {takenBack && !job && (
           <section>
@@ -206,18 +233,19 @@ export default function DriverPage({ onConnection }) {
             </div>
           </section>
         )}
+        {!job && kept.refused && <section><p className="notice" role="alert">{text.queueRefused} <span lang="en">{kept.refused}</span></p></section>}
         {!job && languages}
         {!ambulance && !job && <section><p className="muted">{loaded ? text.outOfService : text.loading}</p></section>}
         {ambulance && !job && !ready && (
           <section>
             <h2>{text.setup}</h2>
-            <DriverSetup text={text} ambulance={ambulance} hospitalName={own?.hospitalName} steps={steps} location={location} realOnly={realOnly} />
+            <DriverSetup text={text} ambulance={ambulance} hospitalName={own?.hospitalName} steps={steps} location={location} realOnly={realOnly} hasTracker={own?.hasTracker} />
           </section>
         )}
         {(job || ready) && (
           <section>
             <h2>{text.currentJob}</h2>
-            {job ? <DriverJob text={text} job={job} ambulance={ambulance} stale={stale} realOnly={realOnly} /> : <FoundPatient text={text} />}
+            {job ? <DriverJob text={text} job={job} ambulance={ambulance} stale={stale} realOnly={realOnly} steps={{ ...kept, add: (item) => queue.current.add(item) }} siren={siren} soundReady={soundReady} dispatchPhone={contact.dispatchPhone} /> : <FoundPatient text={text} />}
           </section>
         )}
         {!job && duty}

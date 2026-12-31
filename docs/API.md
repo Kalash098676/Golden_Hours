@@ -28,6 +28,7 @@ A failed request answers with a code for programs and a message for people:
 | 413 | More than 20 kB |
 | 429 | Too many requests, failed logins or registrations |
 | 500 | A mistake in the server. The details are only in its log |
+| 503 | `STANDBY`: this server is not the one that decides, and it changed nothing. Ask the other one |
 
 **Staff** below means admin and dispatcher.
 
@@ -37,6 +38,7 @@ A failed request answers with a code for programs and a message for people:
 |---|---|
 | `GET /api/health` | For monitoring: 200 if the database answers and calls are being saved, otherwise 503 |
 | `GET /api/alive` | For the host: 200 as long as the server runs |
+| `GET /api/ready` | For a load balancer in front of two servers: 200 only from the one that decides, otherwise 503 |
 | `POST /api/client-errors` | `message`, `page`, `source`. An error on a page, only written to the server log |
 | `POST /api/auth/login` | `username`, `password`, `keep` (drivers only), `code`. Gives `token` and `user`. `CODE_NEEDED`: send it again with the `code` from the app. If `user.mustSetUp` is true, the token works for 15 minutes and only for the two routes below |
 | `POST /api/auth/two-factor/start` | Turns on the second login step: staff with `FLEET_MODE=real`, otherwise only admins. `password`, unless `mustSetUp`. Gives `secret` and `link` for the app |
@@ -65,6 +67,7 @@ A failed request answers with a code for programs and a message for people:
 | `GET /api/emergencies/:id` | Staff | One saved emergency |
 | `GET /api/emergencies/:id/options` | Staff | The free ambulances and how long each would need |
 | `POST /api/emergencies/:id/assign` | Staff | `from`: the ambulance that the page showed, or `null`. `to`: the new one. Refused if someone else changed it in the meantime |
+| `POST /api/emergencies/:id/accepted` | Staff | `ambulanceId`. The crew said yes by phone or radio. Only with real ambulances |
 | `POST /api/emergencies/:id/reason` | Staff | Only in shadow mode: why people decided differently from the suggestion. `part`: `ambulance` or `hospital`. `reason`: from a fixed list |
 | `POST /api/emergencies/missed` | Staff | Only in shadow mode: a call that was handled without entering it. `reason`: `too_busy`, `forgotten`, `system_down`, `no_login` or `other`. Optional: `at`, a time of the last 31 days |
 | `GET /api/emergencies/:id/patient` | Staff | The exact place, address and notes. For real patients, every other answer has only `hasPatientPlace`. Each look is written to the activity log |
@@ -94,8 +97,12 @@ Each request is about the driver's own ambulance, which the server takes from th
 | `POST /api/driver/location` | Driver | `mode` `GPS` with `position`, sent again and again, or `DEMO` with or without one. GPS also has `accuracy` (metres), `capturedAt` and `sentAt` (ms by the clock of the phone) and `sequence`, all four required with `FLEET_MODE=real`. 204, or 200 with `ignored` and `message` if the reading was too old, inaccurate, out of order or an impossible jump |
 | `POST /api/driver/location/stop` | Driver | The phone stops sharing its place |
 | `POST /api/driver/duty` | Driver | `onDuty` true or false |
-| `POST /api/driver/step` | Driver | `status`: the step that is finished now, such as `TO_PATIENT` |
-| `POST /api/driver/condition` | Driver | `emergencyId`, `severity`, and a `reason` when raising it to critical |
+| `POST /api/driver/step` | Driver | `status`: the step that is finished now, such as `TO_PATIENT`. With real ambulances also `emergencyId` and `agoSeconds`, for a step that waited on the phone. 409 with `STEP_DONE` (it had arrived), `TOO_EARLY` (an earlier step is missing) or `CALL_OVER` |
+| `POST /api/driver/condition` | Driver | `emergencyId`, `severity`, and a `reason` when raising it to critical. Also `agoSeconds`, as above |
+| `POST /api/driver/answer` | Driver | `emergencyId`, `accept`, and with `false` a `reason`: `crew_busy`, `vehicle_problem` or `other`. Only with real ambulances |
+| `GET /api/driver/contact` | Driver | `dispatchPhone` and `pushKey`, or `null` for what is not set up |
+| `POST /api/driver/push` | Driver | `endpoint`: where the browser of this phone gets its messages. Only addresses of known browser makers |
+| `POST /api/driver/push/stop` | Driver | `endpoint`. No more messages to this phone |
 | `POST /api/driver/found-patient` | Driver | `type`, `severity`, `reason`. Starts a trip for a patient found on the way |
 
 GPS finishes a step only after three good readings in a row (within 40 m to arrive, more than 60 m away to leave).
@@ -144,6 +151,7 @@ Each request is about the hospital's own data.
 | `GET /api/trackers` | Admin | `enabled`, and each GPS tracker that is paired or was heard: `trackerId`, `ambulanceId` or `null`, `seenAt`, `goodAt`, `parked`, `ignored` (why its last place was not used) |
 | `POST /api/ambulances/:id/tracker` | Admin | `trackerId`, or `null` to take it away. Only with real ambulances, not during a trip |
 | `POST /api/ambulances/:id/duty` | Staff | `onDuty`. Only for an ambulance with a tracker, because then no driver is logged in |
+| `POST /api/ambulances/:id/phone` | Admin | `number`, or `null`. The phone in the vehicle, for an SMS when nobody answers |
 | `DELETE /api/ambulances/:id` | Admin | Takes it out of service, not during a trip |
 | `GET /api/hospitals` | Staff | All hospitals with their free beds |
 | `POST /api/hospitals` | Admin | `name`, `position`, `specialties`, `totalBeds` |

@@ -1,7 +1,12 @@
 // Reads settings from environment variables and checks them once at startup,
 // so a bad setting fails immediately with a clear message.
 
+import { isPushKey } from './sim/push.js';
+import { SMS_PROVIDERS } from './sim/sms.js';
+
 export const ALLOWED_SPEEDS = [1, 5, 10];
+
+export const isPhoneNumber = (text) => typeof text === 'string' && /^\+?[\d -]{3,20}$/.test(text) && /\d{3}/.test(text.replace(/[ -]/g, ''));
 
 /** @param {Record<string, string | undefined>} env */
 export function readConfig(env = process.env) {
@@ -53,6 +58,21 @@ export function readConfig(env = process.env) {
   if (trackerSecret && trackerSecret.length < 32) problems.push('TRACKER_SECRET must have at least 32 characters');
   if (trackerSecret && fleetMode !== 'real') problems.push('TRACKER_SECRET needs FLEET_MODE=real');
 
+  const standby = env.STANDBY?.trim() || 'off';
+  if (!['on', 'off'].includes(standby)) problems.push('STANDBY must be on or off');
+  if (standby === 'on' && fleetMode !== 'real') problems.push('STANDBY=on needs FLEET_MODE=real');
+
+  const pushKey = env.PUSH_PRIVATE_KEY?.trim() || null;
+  if (pushKey && !isPushKey(pushKey)) problems.push('PUSH_PRIVATE_KEY must come from "npm run make:push-key"');
+  const site = (env.ALLOWED_ORIGINS ?? '').split(',').map((origin) => origin.trim()).find((origin) => origin.startsWith('https://')) ?? null;
+  if (pushKey && !site) problems.push('PUSH_PRIVATE_KEY needs an https address in ALLOWED_ORIGINS');
+
+  const smsProvider = env.SMS_PROVIDER?.trim() || null;
+  if (smsProvider && !SMS_PROVIDERS.includes(smsProvider)) problems.push(`SMS_PROVIDER must be empty or one of ${SMS_PROVIDERS.join(', ')}`);
+
+  const dispatchPhone = env.DISPATCH_PHONE?.trim() || null;
+  if (dispatchPhone && !isPhoneNumber(dispatchPhone)) problems.push('DISPATCH_PHONE must be a phone number such as +91 80 0000 0000');
+
   const jwtSecret = env.JWT_SECRET?.trim() ?? '';
   if (jwtSecret.length < 32) {
     problems.push('JWT_SECRET must have at least 32 characters. Run "npm run setup:env" to create one');
@@ -80,6 +100,10 @@ export function readConfig(env = process.env) {
     alertUrl,
     serviceArea,
     trackerSecret,
+    standby: standby === 'on',
+    push: pushKey && { privateKey: pushKey, site },
+    smsProvider,
+    dispatchPhone,
     jwtSecret,
     allowedOrigins: (env.ALLOWED_ORIGINS || 'http://localhost:5173,http://127.0.0.1:5173')
       .split(',')

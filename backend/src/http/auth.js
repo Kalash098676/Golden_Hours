@@ -37,7 +37,7 @@ const SETUP_MS = 10 * 60 * 1000;
  * @param {object} deps.vault  encrypts the secrets of the second step, see auth/twoFactor.js
  * @param {boolean} deps.realOnly  real ambulances: staff must use the second step
  */
-export function authRoutes({ users, tokens, sessions = createSessions({ tokens }), vault, realOnly = false, shadow = false, behindProxy = false, audit = { record() {} } }) {
+export function authRoutes({ users, tokens, sessions = createSessions({ tokens }), vault, realOnly = false, shadow = false, behindProxy = false, audit = { record() {} }, crewContact = {} }) {
   const router = Router();
   const perUser = createLimiter({ max: 10, windowMs: 15 * 60 * 1000 });
   // Stops someone who tries one password with many usernames. Higher, because a hospital can share one address.
@@ -110,6 +110,8 @@ export function authRoutes({ users, tokens, sessions = createSessions({ tokens }
   router.post('/logout', authenticate(sessions, sessions.verifyAny), (req, res) => {
     sessions.endOne(req.user);
     note(req.user, 'logout');
+    // This phone must not ring any more for the calls of somebody else.
+    if (req.user.role === 'driver') crewContact.subscriptions?.removeUsers([req.user.id]).catch((error) => console.error(`Could not forget the phone of a driver: ${error.message}`));
     res.status(204).end();
   });
 
