@@ -35,8 +35,8 @@ export function simulationRoutes({ runner, realOnly = false }) {
   const router = Router();
   router.patch('/', allow('admin'), (req, res) => {
     const settings = parseSettings(req.body);
-    // Real crews and patients do not stop, and their times would be wrong.
-    if (realOnly && (settings.paused || (settings.speed ?? 1) !== 1)) throw new HttpError(409, 'REAL_ONLY', 'Time cannot be changed while real ambulances are used');
+    // Real crews and patients do not stop, and the hour is the one in India.
+    if (realOnly && (settings.paused || (settings.speed ?? 1) !== 1 || settings.hour !== undefined || settings.dayType !== undefined)) throw new HttpError(409, 'REAL_ONLY', 'Time cannot be changed while real ambulances are used');
     const answer = runner.updateSettings(settings);
     describe(res, null, req.body); // only checked settings, nothing secret
     res.json(answer);

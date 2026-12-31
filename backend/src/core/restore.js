@@ -3,16 +3,16 @@
 // two are written at different moments, so they can disagree a little.
 
 import { asReal } from './duty.js';
-import { BED_STAY_SECONDS, startRoute } from './engine.js';
+import { atRealTime, BED_STAY_SECONDS, startRoute } from './engine.js';
 import { TICKS_PER_SECOND } from './time.js';
 import { travelTimesNow } from './traffic/travelTimes.js';
 
 const PROGRESS = ['WAITING', 'TO_PATIENT', 'ON_SCENE', 'TO_HOSPITAL']; // everything else is closed
 
 /** What is saved. The place of a real phone is personal, so it is left out, and so is its route. */
-export function takeSnapshot({ tick, simTime, clock, corridor, congestion, ambulances, hospitals, emergencies }) {
+export function takeSnapshot({ tick, simTime, realTime = false, clock, corridor, congestion, ambulances, hospitals, emergencies }) {
   return {
-    tick, simTime, clock, corridor, congestion,
+    tick, simTime, realTime, clock, corridor, congestion,
     ambulances: ambulances.map(({ id, status, emergencyId, mode, nodeId, position, route }) => (
       mode === 'GPS' ? { id, status, emergencyId } : { id, status, emergencyId, nodeId, position, route }
     )),
@@ -31,12 +31,14 @@ function newestOf(inSnapshot, stored) {
 }
 
 /**
- * @param {object} world     a new world with the fleet and hospitals of the database
+ * @param {object} world     a new world with the fleet and hospitals of the database. With real ambulances it is at
+ *   the time of now, so the time without a server counts for every open call.
  * @param {object} snapshot  from takeSnapshot()
  * @param {object[]} stored  the saved calls that are open or that the snapshot names
  * @returns {{ world: object, lostIds: string[] }}  lostIds: open calls that could not go on
  */
 export function restoreWorld(graph, world, snapshot, stored) {
+  if (world.realTime && !snapshot.realTime) return restoreWorld(graph, world, ...toRealTime(world.simTime, snapshot, stored));
   const storedById = new Map(stored.map((call) => [call.id, call]));
   const savedCalls = new Map(snapshot.emergencies.map((call) => [call.id, call]));
   const savedAmbulances = new Map(snapshot.ambulances.map((ambulance) => [ambulance.id, ambulance]));
@@ -46,9 +48,12 @@ export function restoreWorld(graph, world, snapshot, stored) {
 
   // A call can be newer than the snapshot. Time must never run backwards for it.
   const latest = Math.max(snapshot.simTime, ...calls.flatMap(({ times }) => Object.values(times).filter((time) => time !== null)));
-  const tick = Math.max(snapshot.tick, Math.ceil(latest * TICKS_PER_SECOND));
+  const tick = world.realTime ? snapshot.tick : Math.max(snapshot.tick, Math.ceil(latest * TICKS_PER_SECOND));
+  const time = world.realTime
+    ? atRealTime(world, Math.max(latest, world.simTime)).world
+    : { simTime: tick / TICKS_PER_SECOND, clock: snapshot.clock };
   const next = {
-    ...world, tick, simTime: tick / TICKS_PER_SECOND, clock: snapshot.clock, corridor: snapshot.corridor,
+    ...world, ...time, tick, corridor: snapshot.corridor,
     congestion: snapshot.congestion.map((area) => ({ ...area, edgeIds: area.edgeIds.filter((id) => graph.edges.has(id)) })),
     hospitals: world.hospitals.map((hospital) => {
       const saved = savedHospitals.get(hospital.id);
@@ -74,6 +79,25 @@ export function restoreWorld(graph, world, snapshot, stored) {
     }
   }
   return { world: next, lostIds };
+}
+
+/**
+ * A state from before real ambulances had real time. How long the server was down is unknown, so its last moment
+ * counts as now. The times stay useful for the order of the calls, but nothing is measured with them.
+ */
+function toRealTime(now, snapshot, stored) {
+  const all = [...snapshot.emergencies, ...stored].flatMap(({ times }) => Object.values(times));
+  const ahead = now - Math.max(snapshot.simTime, ...all.filter((time) => time !== null));
+  const moveCall = (call) => ({
+    ...call, realTime: true, timesEstimated: true,
+    times: Object.fromEntries(Object.entries(call.times).map(([step, time]) => [step, time === null ? null : time + ahead])),
+  });
+  return [{
+    ...snapshot, realTime: true, simTime: snapshot.simTime + ahead,
+    congestion: snapshot.congestion.map((area) => ({ ...area, startsAt: area.startsAt + ahead, endsAt: area.endsAt + ahead })),
+    hospitals: snapshot.hospitals.map((hospital) => ({ ...hospital, bedsFreeAt: hospital.bedsFreeAt.map((time) => time + ahead) })),
+    emergencies: snapshot.emergencies.map(moveCall),
+  }, stored.map(moveCall)];
 }
 
 const isRoute = (graph, route) => route?.edgeIds.length > 0 && route.edgeIds.every((id) => graph.edges.has(id));

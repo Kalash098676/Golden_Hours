@@ -22,7 +22,7 @@ export default function TrafficPanel({
           <li><span style={{ height: 5, opacity: 0.9 }} />More than twice as slow</li>
         </ul>
       )}
-      {canAdmin && <div className="fields">
+      {canAdmin && !sim?.realOnly && <div className="fields">
         <label>
           Change hour
           <select value={hour} disabled={disabled} onChange={(event) => onChangeClock({ hour: Number(event.target.value) })}>

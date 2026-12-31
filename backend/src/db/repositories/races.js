@@ -24,7 +24,7 @@ export function createRaceRepository(db) {
 // A patient whom a driver finds has no call to wait for, so these trips would make the averages look too good.
 // A trip that the simulator finished for a failed phone was not measured at all.
 const averageSinceCall = (time) => (
-  { $avg: { $cond: [{ $or: ['$foundByDriver', '$finishedBySimulator'] }, null, { $subtract: [time, '$times.created'] }] } } // null is not counted
+  { $avg: { $cond: [{ $or: ['$foundByDriver', '$finishedBySimulator', '$timesEstimated'] }, null, { $subtract: [time, '$times.created'] }] } } // null is not counted
 );
 
 export function createAnalyticsRepository(db) {
@@ -58,7 +58,7 @@ export function createAnalyticsRepository(db) {
     /** The trips saved from a time (null: from the beginning) until another one. Newest first. */
     listTrips: ({ from, to, limit }) => db.collection('emergencies')
       .find({ createdAt: { ...(from && { $gte: from }), $lt: to } }, {
-        projection: { _id: 0, type: 1, severity: 1, status: 1, nodeId: 1, position: 1, times: 1, foundByDriver: 1, finishedBySimulator: 1, ambulanceId: 1, hospitalName: 1, runId: 1, createdAt: 1 },
+        projection: { _id: 0, type: 1, severity: 1, status: 1, nodeId: 1, position: 1, times: 1, foundByDriver: 1, finishedBySimulator: 1, timesEstimated: 1, ambulanceId: 1, hospitalName: 1, runId: 1, createdAt: 1 },
       })
       .sort({ createdAt: -1 })
       .limit(limit)

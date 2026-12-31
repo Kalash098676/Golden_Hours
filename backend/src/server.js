@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { createSessions } from './auth/sessions.js';
 import { createTokens } from './auth/tokens.js';
 import { readConfig } from './config.js';
-import { createWorld } from './core/engine.js';
+import { atRealTime, createWorld } from './core/engine.js';
 import { restoreWorld, startingFleet, takeSnapshot } from './core/restore.js';
 import { createPlanner } from './core/redeploy.js';
 import { connectDb, ensureIndexes } from './db/connect.js';
@@ -23,6 +23,7 @@ import { loadGraph, readDataFile } from './loadGraph.js';
 import { createPhones } from './sim/phones.js';
 import { createRaceRunner } from './sim/raceRunner.js';
 import { createErrorCounter, createMonitor, createSender, findProblems } from './monitor.js';
+import { createRealClock } from './sim/realClock.js';
 import { createRecorder } from './sim/recorder.js';
 import { createSimRunner } from './sim/simRunner.js';
 import { createHub } from './ws/hub.js';
@@ -58,6 +59,7 @@ async function main() {
 
   const { realOnly } = config;
   let world = createWorld(graph, { ambulances: startingFleet(fleet, realOnly), hospitals: hospitalList, signals: signalList });
+  if (realOnly) ({ world } = atRealTime(world, Date.now() / 1000));
   // Calls go on after a restart, unless the server now runs another kind of fleet.
   const liveState = createLiveStateRepository(db, randomUUID());
   const saved = await liveState.claim();
@@ -91,7 +93,8 @@ async function main() {
   if (interrupted > 0) monitor.tell(`After a restart, ${interrupted} open calls could not go on. See "Ended without confirmation" on the live map.`);
 
   // Tells apart the emergencies of each server run. A continued run keeps its id, because its clock goes on too.
-  const runId = canGoOn ? saved.runId : randomUUID();
+  // The clock is another one if the saved state is from before real ambulances had real time.
+  const runId = canGoOn && (saved.state.realTime ?? false) === realOnly ? saved.runId : randomUUID();
   const decisions = createDecisionRepository(db, runId);
   const recorder = createRecorder({ save: (emergency) => emergencies.save(emergency, runId) });
   const decisionRecorder = createRecorder({ save: (decision) => decisions.save(decision) });
@@ -151,6 +154,7 @@ async function main() {
     planner: createPlanner(graph, demand, { saved: await readDataFile('waitingSpots.json') }),
     onState: (current) => hub.broadcast(stateMessage(graph, current, getSettings())),
     realOnly,
+    clock: realOnly ? createRealClock({ from: world.simTime }) : null,
     onEvents: (events) => {
       if (events.some(({ type }) => type === 'EMERGENCY_UPDATED')) saveState();
       for (const event of events) {

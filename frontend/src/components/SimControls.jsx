@@ -11,7 +11,7 @@ export default function SimControls({ sim, canAdmin, disabled, onChange }) {
         <h2>City time</h2>
         <p className="clock">{sim ? formatSimTime(sim.clockSeconds) : '--:--:--'}</p>
         <p className="muted">
-          {sim && `${sim.dayType === 'weekend' ? 'Weekend' : 'Weekday'}, ${sim.paused ? 'paused' : `${sim.speed}x speed`}`}
+          {sim && `${sim.dayType === 'weekend' ? 'Weekend' : 'Weekday'}, ${sim.realOnly ? 'real time in India' : sim.paused ? 'paused' : `${sim.speed}x speed`}`}
         </p>
         {sim && <p className="muted">{sim.realOnly ? 'Only real ambulances with a driver on duty get calls. Signals and traffic are simulated.' : 'Simulation: simulated ambulances get calls too.'}</p>}
       </div>

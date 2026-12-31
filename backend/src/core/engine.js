@@ -23,7 +23,7 @@ import { carefulSeconds } from './signals/careful.js';
 import { junctionOccupiedBy, junctionsAhead, resolveRequests } from './signals/corridor.js';
 import { FULL, NONE, priorityFor } from './signals/policy.js';
 import { isCleared, queueAt, stepQueues } from './signals/queues.js';
-import { TICK_SECONDS, TICKS_PER_SECOND } from './time.js';
+import { indiaClock, TICK_SECONDS, TICKS_PER_SECOND } from './time.js';
 import { DEFAULT_CLOCK, edgesInCircle, hourOfDay, moveClock, travelTimesNow } from './traffic/travelTimes.js';
 
 export const DEFAULT_CORRIDOR = { enabled: true, thresholdSeconds: 10 };
@@ -55,6 +55,17 @@ export function createWorld(graph, { ambulances, hospitals = [], signals = [], c
   };
 }
 
+/**
+ * With real ambulances the server says what time it is, before every tick and every command.
+ * A tick then does not move time itself.
+ * @param {number} now  UTC, in seconds since 1970
+ */
+export function atRealTime(world, now) {
+  const next = { ...world, realTime: true, simTime: now, clock: indiaClock(now) };
+  const changed = hourOfDay(next) !== hourOfDay(world) || next.clock.dayType !== world.clock.dayType;
+  return { world: next, events: changed ? [trafficEvent(next)] : [] };
+}
+
 function newEmergency(graph, world, { id, type, severity, nodeId }) {
   const node = getNode(graph, nodeId, `Emergency ${id}`);
   return {
@@ -70,6 +81,7 @@ function newEmergency(graph, world, { id, type, severity, nodeId }) {
     reroutes: [],
     severityLog: [], // what the driver confirmed or changed, see condition.js
     foundByDriver: false,
+    ...(world.realTime && { realTime: true }), // its times are UTC
   };
 }
 
@@ -196,7 +208,8 @@ export function tick(graph, world) {
   const next = {
     tick: world.tick + 1,
     // Multiplying avoids the tiny errors of adding 0.1 thousands of times.
-    simTime: (world.tick + 1) / TICKS_PER_SECOND,
+    simTime: world.realTime ? world.simTime : (world.tick + 1) / TICKS_PER_SECOND,
+    ...(world.realTime && { realTime: true }),
     corridor: world.corridor,
     clock: world.clock,
     congestion: world.congestion,
