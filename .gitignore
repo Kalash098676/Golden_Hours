@@ -19,3 +19,6 @@ backups/
 
 # Experiments that were interrupted
 backend/.unfinished/
+
+# Past call records of a hospital
+ml/real/
