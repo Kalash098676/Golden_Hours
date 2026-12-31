@@ -26,6 +26,10 @@ export function readConfig(env = process.env) {
   if (!['simulation', 'real'].includes(fleetMode)) problems.push('FLEET_MODE must be simulation or real');
   if (fleetMode === 'real' && simSpeed !== 1) problems.push('SIM_SPEED must be 1 when FLEET_MODE is real');
 
+  const alertUrl = env.ALERT_WEBHOOK_URL?.trim() || null;
+  // The address is a secret, so the message does not repeat it.
+  if (alertUrl && !(URL.canParse(alertUrl) && /^(https:|http:\/\/127\.0\.0\.1[:/])/.test(alertUrl))) problems.push('ALERT_WEBHOOK_URL must be a complete https address');
+
   const jwtSecret = env.JWT_SECRET?.trim() ?? '';
   if (jwtSecret.length < 32) {
     problems.push('JWT_SECRET must have at least 32 characters. Run "npm run setup:env" to create one');
@@ -47,6 +51,7 @@ export function readConfig(env = process.env) {
     port,
     simSpeed,
     realOnly: fleetMode === 'real',
+    alertUrl,
     jwtSecret,
     allowedOrigins: (env.ALLOWED_ORIGINS || 'http://localhost:5173,http://127.0.0.1:5173')
       .split(',')

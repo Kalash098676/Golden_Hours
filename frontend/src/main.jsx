@@ -8,9 +8,11 @@ import '@fontsource/barlow-condensed/latin-700.css';
 import 'leaflet/dist/leaflet.css';
 import './styles/app.css';
 import './styles/demo.css';
+import { watchErrors } from './api/reportError.js';
 import App from './App.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 
+watchErrors();
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <ErrorBoundary>

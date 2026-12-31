@@ -7,6 +7,7 @@ import { errorHandler, notFound } from './errors.js';
 import { limitRequests } from './rateLimit.js';
 import { roadShapes } from './roadShapes.js';
 import { analyticsRoutes } from './routes/analytics.js';
+import { clientErrorRoutes } from './routes/clientErrors.js';
 import { cityRoutes } from './routes/city.js';
 import { coverageRoutes } from './routes/coverage.js';
 import { driverRoutes } from './routes/driver.js';
@@ -35,7 +36,7 @@ const NO_AUDIT = { record() {}, list: async () => [] };
  * @param {object} [allDeps.requestLimit]  { max, windowMs } for each visitor
  */
 export function createApp(allDeps) {
-  const deps = { audit: NO_AUDIT, behindProxy: false, ...allDeps, sessions: allDeps.sessions ?? createSessions({ tokens: allDeps.tokens }) };
+  const deps = { audit: NO_AUDIT, behindProxy: false, isSavingLate: () => false, ...allDeps, sessions: allDeps.sessions ?? createSessions({ tokens: allDeps.tokens }) };
   const roads = roadShapes(deps.graph);
   const app = express();
   app.disable('x-powered-by');
@@ -47,8 +48,12 @@ export function createApp(allDeps) {
   // Public: nothing else works without a login. A phone needs the secret code of its link.
   app.get('/api/health', async (req, res) => {
     const dbOk = await deps.pingDb().then(() => true, () => false);
-    res.status(dbOk ? 200 : 503).json({ server: 'ok', database: dbOk ? 'ok' : 'unavailable' });
+    const saving = !deps.isSavingLate();
+    res.status(dbOk && saving ? 200 : 503).json({ server: 'ok', database: dbOk ? 'ok' : 'unavailable', calls: saving ? 'saved' : 'not saved' });
   });
+  // For the host, which restarts a server that fails this. A restart does not repair a database, and it would lose calls.
+  app.get('/api/alive', (req, res) => res.json({ server: 'ok' }));
+  app.use('/api/client-errors', clientErrorRoutes(deps));
   app.use('/api/auth', authRoutes(deps));
   app.use('/api/phone', phoneRoutes(deps));
 
@@ -76,6 +81,6 @@ export function createApp(allDeps) {
   app.use('/api', cityRoutes({ ...deps, roads }));
 
   app.use(notFound);
-  app.use(errorHandler);
+  app.use(errorHandler(deps.onServerError));
   return app;
 }

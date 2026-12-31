@@ -22,6 +22,7 @@ import { createApp } from './http/app.js';
 import { loadGraph, readDataFile } from './loadGraph.js';
 import { createPhones } from './sim/phones.js';
 import { createRaceRunner } from './sim/raceRunner.js';
+import { createErrorCounter, createMonitor, createSender, findProblems } from './monitor.js';
 import { createRecorder } from './sim/recorder.js';
 import { createSimRunner } from './sim/simRunner.js';
 import { createHub } from './ws/hub.js';
@@ -60,7 +61,11 @@ async function main() {
   // Calls go on after a restart, unless the server now runs another kind of fleet.
   const liveState = createLiveStateRepository(db, randomUUID());
   const saved = await liveState.claim();
-  let canGoOn = saved !== null && saved.realOnly === realOnly;
+  // A state that has stopped the server twice would do it again and again, so then the city starts new.
+  let crashes = saved?.crashes ?? 0;
+  const isBroken = crashes >= 2;
+  if (isBroken) console.error('The saved live state stopped the server twice. Starting without it.');
+  let canGoOn = saved !== null && saved.realOnly === realOnly && !isBroken;
   if (canGoOn) {
     const stored = await emergencies.listForRestore(saved.state.emergencies.map(({ id }) => id));
     try {
@@ -73,6 +78,17 @@ async function main() {
   if (world.emergencies.length > 0) console.log(`Continued ${world.emergencies.length} open emergencies.`);
   const interrupted = await emergencies.interruptUnfinished(world.emergencies.map(({ id }) => id));
   if (interrupted > 0) console.warn(`Marked ${interrupted} unfinished emergencies as INTERRUPTED.`);
+
+  const sendAlert = createSender(config.alertUrl);
+  const serverErrors = createErrorCounter();
+  const isDatabaseOk = () => db.command({ ping: 1 }, { timeoutMS: 2000 }).then(() => true, () => false);
+  const monitor = createMonitor({
+    send: sendAlert,
+    look: async () => findProblems({
+      world: runner.getWorld(), realOnly, databaseOk: await isDatabaseOk(), savingLate: recorder.isLate(10_000), errors: serverErrors.recent(),
+    }),
+  });
+  if (interrupted > 0) monitor.tell(`After a restart, ${interrupted} open calls could not go on. See "Ended without confirmation" on the live map.`);
 
   // Tells apart the emergencies of each server run. A continued run keeps its id, because its clock goes on too.
   const runId = canGoOn ? saved.runId : randomUUID();
@@ -89,7 +105,7 @@ async function main() {
       console.warn('Another server has taken over the live state. Stop this one.');
     },
   });
-  const saveState = () => stateRecorder.record({ id: 'live state', state: takeSnapshot(runner.getWorld()), runId, realOnly });
+  const saveState = () => stateRecorder.record({ id: 'live state', state: takeSnapshot(runner.getWorld()), runId, realOnly, crashes });
 
   const auditLog = createAuditRepository(db);
   const auditRecorder = createRecorder({ save: (entry) => auditLog.save(entry) });
@@ -149,7 +165,7 @@ async function main() {
     },
     onError: (error) => {
       console.error('The simulation stopped:', error);
-      shutdown(1);
+      crash('The simulation stopped because of an error. The server restarts.');
     },
   });
 
@@ -160,6 +176,8 @@ async function main() {
   });
   const app = createApp({
     waitUntilSaved: recorder.waitUntilSaved,
+    isSavingLate: () => recorder.isLate(10_000),
+    onServerError: serverErrors.add,
     realOnly,
     graph,
     demand,
@@ -192,12 +210,17 @@ async function main() {
     if (quietRounds % 15 === 0) saveState();
   }, 2000);
 
+  const monitorTimer = setInterval(() => monitor.check(), 30_000);
+  setTimeout(() => { crashes = 0; }, 60_000).unref(); // it runs well
+
   let listening = false;
   let stopping = false;
-  async function shutdown(exitCode) {
+  async function shutdown(exitCode, lastWords = null) {
     if (stopping) return;
     stopping = true;
     clearInterval(stateTimer);
+    clearInterval(monitorTimer);
+    const told = lastWords && sendAlert(lastWords).catch((error) => console.error(`Could not send an alert: ${error.message}`));
     runner.stop();
     if (listening) saveState();
     else await liveState.release().catch(() => {});
@@ -206,8 +229,20 @@ async function main() {
     hub?.close();
     server.close();
     await Promise.all([stateRecorder, recorder, decisionRecorder, congestionRecorder, raceRecorder, auditRecorder].map((each) => each.stop()));
+    await told;
     await client.close();
     process.exit(exitCode);
+  }
+  /** Something is broken that must not go on. The host starts the server again. */
+  function crash(text) {
+    crashes += 1;
+    shutdown(1, text);
+  }
+  for (const name of ['uncaughtException', 'unhandledRejection']) {
+    process.on(name, (error) => {
+      console.error(`Stopped by ${name}:`, error);
+      crash('The server stopped because of an unexpected error. It restarts.');
+    });
   }
   process.on('SIGINT', () => shutdown(0));
   process.on('SIGTERM', () => shutdown(0));

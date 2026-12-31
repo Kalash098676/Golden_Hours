@@ -142,7 +142,7 @@ test('every route that changes something is in the list of actions', () => {
   let found = 0;
   for (const file of readdirSync(folder)) {
     const name = file.replace('.js', '');
-    if (['driver', 'analytics', 'city', 'coverage', 'overview'].includes(name)) continue;
+    if (['driver', 'analytics', 'city', 'coverage', 'overview', 'clientErrors'].includes(name)) continue;
     assert.ok(name in prefix, `${file} is new: decide here if it needs the audit log`);
     let source = readFileSync(new URL(file, folder), 'utf8');
     // Visitors without a login use the first half of these two files.

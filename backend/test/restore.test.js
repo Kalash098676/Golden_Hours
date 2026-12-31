@@ -157,7 +157,7 @@ test('an older server cannot overwrite the state of the one that took over', asy
   const [first, second] = [createLiveStateRepository(db, 'one'), createLiveStateRepository(db, 'two')];
   assert.equal(await first.claim(), null);
   assert.equal(await first.save({ state: { tick: 1 }, runId: 'r', realOnly: false }), true);
-  assert.deepEqual(await second.claim(), { state: { tick: 1 }, runId: 'r', realOnly: false });
+  assert.deepEqual(await second.claim(), { state: { tick: 1 }, runId: 'r', realOnly: false, crashes: 0 });
   assert.equal(await first.save({ state: { tick: 2 }, runId: 'r', realOnly: false }), false);
   await second.release();
   assert.equal(await first.save({ state: { tick: 3 }, runId: 'r', realOnly: false }), true);

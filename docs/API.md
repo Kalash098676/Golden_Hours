@@ -35,7 +35,9 @@ A failed request answers with a code for programs and a message for people:
 
 | Request | What it does |
 |---|---|
-| `GET /api/health` | 200 if the server and the database answer, 503 if the database does not |
+| `GET /api/health` | For monitoring: 200 if the database answers and calls are being saved, otherwise 503 |
+| `GET /api/alive` | For the host: 200 as long as the server runs |
+| `POST /api/client-errors` | `message`, `page`, `source`. An error on a page, only written to the server log |
 | `POST /api/auth/login` | `username`, `password`, `keep` (drivers only). Gives `token` and `user` |
 | `GET /api/registrations/places` | Junctions to choose from in the registration form |
 | `POST /api/registrations` | A hospital asks to join: `name`, `position`, `specialties`, `totalBeds`, `ambulances` (1 to 5 places), `password`. Gives a private `code` |

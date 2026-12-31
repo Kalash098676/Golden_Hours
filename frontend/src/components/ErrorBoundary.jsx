@@ -1,4 +1,5 @@
 import { Component } from 'react';
+import { reportError } from '../api/reportError.js';
 
 /** Shows a way out instead of an empty page when something breaks while drawing. */
 export default class ErrorBoundary extends Component {
@@ -6,6 +7,10 @@ export default class ErrorBoundary extends Component {
 
   static getDerivedStateFromError() {
     return { failed: true };
+  }
+
+  componentDidCatch(error) {
+    reportError(error);
   }
 
   render() {

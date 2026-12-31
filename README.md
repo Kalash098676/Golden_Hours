@@ -515,6 +515,7 @@ npm run dev
 | `ALLOWED_ORIGINS` | When online | Websites that may use the server, separated by commas |
 | `SIM_SPEED` | No, `1` | Speed at the start: 1, 5 or 10 |
 | `FLEET_MODE` | No, `simulation` | `real`: only drivers on duty who share the location of their phone get calls, and nobody can pause or speed up time |
+| `ALERT_WEBHOOK_URL` | No | Where the server sends problems: a webhook of Slack, Discord or Google Chat, or an ntfy topic. Keep it secret. `npm run test:alert` tries it |
 | `SEED_ADMIN_PASSWORD`, `SEED_DISPATCHER_PASSWORD`, `SEED_DRIVER_PASSWORD` | For `npm run seed` | First passwords. `npm run setup:env` makes them |
 
 In a second terminal:
@@ -583,7 +584,20 @@ The frontend can run on Vercel and the backend on Render. The browser then talks
 | Vercel | `VITE_BACKEND_URL` | The Render address, such as `https://example.onrender.com` |
 | Vercel (optional) | `SITE_URL` | Your own domain, for link previews. Without it, the project's Vercel address is used |
 
-On Render, use `/api/health` as the health check. It answers 503 when the database is out of reach.
+On Render, use `/api/alive` as the health check. **Not** `/api/health`: that one answers 503 when the database is out of reach, and a
+restart would then lose the calls that are not saved yet.
+
+### Monitoring and alerts
+
+| Who notices | What | How you hear about it |
+|---|---|---|
+| The server, every 30 seconds | Database down, calls not saved, many failed requests, a crash, calls that a restart ended. With `FLEET_MODE=real` also a call waiting more than 5 minutes, a lost ambulance on a trip, and a patient without a hospital | In its log as `ALERT`, and in your chat if `ALERT_WEBHOOK_URL` is set |
+| GitHub, about every 15 minutes ([uptime.yml](.github/workflows/uptime.yml)) | The server or the website is gone, or `/api/health` reports a problem | An email from GitHub to whoever last changed the schedule |
+| The pages of users | Errors in the browser | In the server log as `PAGE ERROR` |
+
+Alerts contain no patients, places or names. A failed request shows an error code that you can search for in the server log.
+GitHub stops scheduled checks in a public repository after 60 days without a change. For real use this is not enough: use a paid
+monitoring service with checks every minute and someone on call.
 
 Vercel reads `VITE_BACKEND_URL` while building, so deploy again after changing it. MongoDB Atlas must
 allow connections from Render under **Network Access**.

@@ -104,7 +104,8 @@ test('without the database the health check says so, live calls go on, and error
   t.mock.method(console, 'error', () => {});
   const down = async () => { throw new Error('secret-host refused'); };
   const { send, seconds, world } = await start({ pingDb: down, emergencies: { newId: () => 'a'.repeat(24), listRecent: down } });
-  assert.deepEqual(await send('GET', '/health'), { status: 503, body: { server: 'ok', database: 'unavailable' } });
+  assert.deepEqual(await send('GET', '/health'), { status: 503, body: { server: 'ok', database: 'unavailable', calls: 'saved' } });
+  assert.equal((await send('GET', '/alive')).status, 200, 'the host must not restart the server for this');
   const failed = await send('GET', '/emergencies');
   assert.equal(failed.status, 500);
   assert.ok(!JSON.stringify(failed.body).includes('secret-host'));

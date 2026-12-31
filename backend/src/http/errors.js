@@ -14,7 +14,7 @@ export function notFound(req, res, next) {
 }
 
 // Express recognises error handlers by their four parameters.
-export function errorHandler(error, req, res, next) {
+export const errorHandler = (onServerError = () => {}) => (error, req, res, next) => {
   if (error instanceof HttpError) {
     return res.status(error.status).json({ error: { code: error.code, message: error.message } });
   }
@@ -27,6 +27,9 @@ export function errorHandler(error, req, res, next) {
   if (error.type === 'entity.too.large') {
     return res.status(413).json({ error: { code: 'BODY_TOO_LARGE', message: 'Body is too large' } });
   }
-  console.error(error); // full details stay in the server log
-  res.status(500).json({ error: { code: 'INTERNAL', message: 'Something went wrong' } });
-}
+  // Full details stay in the server log. The code leads from a complaint to the right lines there.
+  const reference = crypto.randomUUID().slice(0, 8);
+  console.error(`REQUEST FAILED ${reference} ${req.method} ${req.path}`, error);
+  onServerError();
+  res.status(500).json({ error: { code: 'INTERNAL', message: `Something went wrong. Error code: ${reference}` } });
+};
