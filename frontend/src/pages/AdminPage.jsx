@@ -88,7 +88,7 @@ export default function AdminPage({ onRequests }) {
         <PlaceField junctions={junctions} label="Starts at" />
         <button type="submit" className="primary">Add ambulance</button>
       </form>
-      <TrackerForm ambulances={ambulances} />
+      <TrackerForm ambulances={ambulances} onChange={load} />
     </section>
   );
 

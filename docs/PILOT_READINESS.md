@@ -196,13 +196,21 @@ tested with a stand-in for the database, never with a real MongoDB.
 - **Map pictures.** The provider is a setting now. None was ordered.
 - **Hosting, targets, prices, steps:** [OPERATIONS.md](OPERATIONS.md). They are proposals.
 
+### Result of stage E, so far
+
+You chose a tracker in the vehicle. **H11 stays open: only a fake tracker was ever connected.**
+
+- The receiving side is built and tested (`tracker` in `backend/test`): pairing, duty without a driver's phone, bad, old, doubled and swapped messages, silence, restart.
+- A whole trip with a fake tracker is played in that test. Pairing, a call and a lost signal were also tried once by hand in a browser, with storage in memory.
+- Open: which device, how often it reports, the format of its feed, and a test in a real vehicle with a written protocol. See [LOCATION_SOURCE.md](LOCATION_SOURCE.md).
+
 ### Decisions I will bring to you
 
 - **Saving before confirming.** Today an ambulance goes even if the database is down, on purpose. Your Phase 4 wants the opposite. For
   shadow use the difference is small. For real dispatch I suggest: save first, and if that fails, say so loudly and let the dispatcher
   use the paper process.
-- **App or tracker** (stage E). Trackers do not depend on a driver's phone, but need the vendor's data feed. I recommend a
-  tracker for the shadow pilot and an app for stage G, see [LOCATION_SOURCE.md](LOCATION_SOURCE.md). **Your choice is open.**
+- **App or tracker** (stage E). Trackers do not depend on a driver's phone, but need the vendor's data feed. Decided: a
+  tracker for the shadow pilot. An app follows in stage G, see [LOCATION_SOURCE.md](LOCATION_SOURCE.md).
 - **New services** cost money: hosting that never sleeps, map tiles, SMS, a monitoring service. Prices for the first three are in [OPERATIONS.md](OPERATIONS.md#7-what-it-would-cost). SMS comes with stage G.
 - **New packages**, if any, one by one with a reason.
 

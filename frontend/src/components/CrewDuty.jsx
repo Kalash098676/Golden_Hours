@@ -15,7 +15,7 @@ export default function CrewDuty({ disabled }) {
       <p className="muted">These ambulances have a GPS tracker. Only those with a crew on duty are suggested.</p>
       {error && <p className="error" role="alert">{error}</p>}
       {ambulances.map(({ id, code, duty }) => (
-        <label key={id} className="check">
+        <label key={id} className="crew">
           <input type="checkbox" checked={duty === 'ON'} disabled={disabled} onChange={({ target }) => attempt(async () => { await setAmbulanceDuty(id, target.checked); await load(); })} />
           {code}
         </label>

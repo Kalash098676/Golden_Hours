@@ -524,6 +524,7 @@ npm run dev
 | `AMBULANCE_SHARING` | No, `all` | Only with `FLEET_MODE=real`. `own`: an ambulance serves only the patients of its own hospital, unless a dispatcher decides otherwise |
 | `ALERT_WEBHOOK_URL` | No | Where the server sends problems: a webhook of Slack, Discord or Google Chat, or an ntfy topic. Keep it secret. `npm run test:alert` tries it |
 | `BACKUP_PASSWORD`, `BACKUP_FOLDER`, `BACKUP_KEEP_DAYS` | For `npm run backup` | Password of at least 12 characters, folder (`backups`) and days until own files are deleted (`30`) |
+| `TRACKER_SECRET` | No | Only with `FLEET_MODE=real`: lets GPS trackers in vehicles send places, see [docs/LOCATION_SOURCE.md](docs/LOCATION_SOURCE.md) |
 | `PATIENT_DATA_DAYS` | No, `30` | Only with `FLEET_MODE=real`: days until the exact place of a patient is deleted from a closed call |
 | `SEED_ADMIN_PASSWORD`, `SEED_DISPATCHER_PASSWORD`, `SEED_DRIVER_PASSWORD` | For `npm run seed` | First passwords. `npm run setup:env` makes them |
 
@@ -709,6 +710,7 @@ The page policy is made in `frontend/vite.config.js` and the headers in `fronten
 - A call can be at most 300 m away from a road on the map. The map covers only a small part of Bengaluru.
 - Two calls close together give a warning only for calls of the last half hour within 150 m, and only for pages that send a request key.
 - The time of the server is trusted. If its clock is set forward, waiting times look longer than they were.
+- GPS trackers in vehicles were tried only with a fake one. A step is noticed after three places, so with one every 10 seconds its time is about 20 to 30 seconds late.
 - No backup is made by itself, and backups still hold places of patients that were deleted since. The restore was tested on a real MongoDB only by the tests on GitHub.
 - Alerts reach a chat only if `ALERT_WEBHOOK_URL` is set, and nobody is on call. Errors in a visitor's browser are only written to the log of
   the server, see [Monitoring and alerts](#monitoring-and-alerts).

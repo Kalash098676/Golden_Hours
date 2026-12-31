@@ -16,7 +16,7 @@ who somebody is. So it is treated as patient data.
 | Nearest crossing and driven roads | Finding the route | The crossing: dispatchers and admins | `emergencies` | Deleted together with the place. A rough area of about 1 km stays |
 | Kind of emergency, urgency, times, hospital, ambulance | Dispatching, reports | Dispatchers, admins, the hospital the patient goes to | `emergencies` | No limit yet **[lawyer]** |
 | Open calls | Going on after a restart | Nobody, only the server | `liveState` | Until the call is closed and the state is saved again |
-| Place of an ambulance during duty | Choosing the ambulance, arrival times | Dispatchers, admins, the driver | Only in memory. Times and routes are saved with the call | Until sharing stops |
+| Place of an ambulance during duty. With a GPS tracker also off duty, inside the service area | Choosing the ambulance, arrival times | Dispatchers, admins, the driver | Only in memory. Times and routes are saved with the call | Until sharing stops |
 | Logins of staff: username, password hash, name if an admin wrote it | Knowing who did something | Admins. A hospital sees its drivers | `users` | Until somebody deletes them. A disabled login stays **[lawyer]** |
 | Who did or looked at what | Finding misuse | Admins | `auditLog` | 180 days |
 | Urgency that a driver chose, with the username | Finding mistakes | The hospital of the driver or patient | `emergencies` | No limit yet **[lawyer]** |

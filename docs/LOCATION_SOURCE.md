@@ -1,6 +1,7 @@
 # Where the place of an ambulance comes from
 
-A comparison for stage E of [PILOT_READINESS.md](PILOT_READINESS.md). **Nothing is built or ordered.** Facts were looked up on 2026-12-31. No phone app or tracker was tried.
+A comparison for stage E of [PILOT_READINESS.md](PILOT_READINESS.md). The tracker was chosen on 2026-12-31 and its receiving side is built, **but only a fake one was ever
+connected**. Nothing was ordered. Facts were looked up on the same day.
 
 **The problem (H11).** Today a driver shares the place from a web page. It stops when the phone locks, the page closes or another app opens.
 
@@ -20,27 +21,30 @@ A comparison for stage E of [PILOT_READINESS.md](PILOT_READINESS.md). **Nothing 
 Sources for prices and the standard are sellers' pages ([1](https://blog.fleetx.ai/blog-ais-140-gps-device-price-in-india-2026/), [2](https://watsoo.com/blog/commercial-vehicle-tracking-system-india/), [3](https://safartrak.com/blog/ais-140-gps-device-price-india),
 [4](https://rollr.io/blog/definitive-guide-ais-140-gps-device-manufacturers/)). They disagree with each other. The official text could not be opened.
 
-## If you choose the tracker
+## The tracker
 
-The server gets one new door for a feed, with its own secret, that turns each message into the reading the engine already checks. Two ways to fill it:
+The server has a door for a feed, `POST /api/tracker/positions`, with its own secret (`TRACKER_SECRET`). It turns each message into the reading the engine already checks. Two ways to fill it:
 
-1. **The seller's feed**, if the hospital has trackers. We need its documentation.
+1. **The seller's feed**, if the hospital has trackers. We need its documentation, and a small translation into our format.
 2. **[Traccar](https://www.traccar.org/devices/)**, a free server (Apache licence) that understands many devices, some of Indian makers too, and can
-   [send each place on](https://www.traccar.org/configuration-file/) as JSON. It is one more server to rent and look after.
+   [send each place on](https://www.traccar.org/configuration-file/) as JSON. The door expects this format:
+   `forward.type` is `json`, `forward.url` our address, and `forward.header` is `Authorization: Bearer ...`. It is one more server to rent and look after.
 
-What has to change in GoldenHour, from reading the code:
+How GoldenHour treats a tracker:
 
-- Today a place comes from a driver's login. A tracker belongs to a vehicle, so an admin has to connect the two.
-- A phone sends every 2 seconds, and after 30 seconds of silence its ambulance counts as lost. Three good readings in a row finish a step. A tracker that
-  reports every 10 seconds fits. One that reports every minute does not: arrivals would be noticed minutes late.
-- A reading older than 15 seconds is refused. Trackers send stored places after a gap, so those have to be left out.
-- Many trackers give no accuracy in metres. "Unknown" must not count as "exact".
-- Without a driver's login, somebody else has to say which ambulances are on duty.
+- An admin gives a tracker to an ambulance under **Manage, Ambulances**. New ones that already send are listed there. A phone cannot send the place of the same ambulance.
+- Three good readings in a row finish a step. **So with one place every 10 seconds, arrivals are recorded about 20 to 30 seconds late.** With one every minute it would be
+  minutes, and the ambulance would count as lost after 30 seconds. With the engine off it may be silent for 15 minutes. These numbers are guesses.
+- A reading older than 15 seconds is not used, so stored places that arrive after a gap move nothing.
+- Many trackers give no accuracy in metres. Then it is estimated from `hdop`. Without that too, the ambulance moves on the map but finishes no step by itself.
+- No driver is logged in, so a dispatcher says under **Crews on duty** which ambulances have a crew.
+
+Try it with `FLEET_MODE=real` and a `TRACKER_SECRET`: `npm run fake:tracker` in `backend` drives a made-up route and sends only to a server on this computer.
 
 **Ask the hospital or seller:** Which device is in each ambulance? How often does it report while driving, and can that be 10 seconds or less? Can the places be sent to our server too, live, and in which format?
 Who owns the data? What does it cost?
 
-## If you choose the app
+## The app, for stage G
 
 - Capacitor (MIT licence) can wrap the page we have. Two free plugins for the location were updated this month:
   [community](https://github.com/capacitor-community/background-geolocation) (MIT) and [Capgo](https://github.com/Cap-go/capacitor-background-geolocation) (MPL 2.0). Each would be a new dependency.

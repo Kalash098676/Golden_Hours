@@ -7,7 +7,7 @@ import RemoveButton from './RemoveButton.jsx';
 const EVERY_MS = 10_000;
 
 /** For an admin: which GPS tracker sits in which ambulance, and if places arrive. Only with real ambulances. */
-export default function TrackerForm({ ambulances }) {
+export default function TrackerForm({ ambulances, onChange }) {
   const [data, setData] = useState(null);
   const { error, attempt } = useAttempt();
   const load = useCallback(() => attempt(async () => setData(await getTrackers())), [attempt]);
@@ -18,10 +18,10 @@ export default function TrackerForm({ ambulances }) {
   }, [load]);
 
   if (!data?.enabled) return error ? <p className="error" role="alert">{error}</p> : null;
-  const pair = (id, trackerId) => attempt(async () => { await pairTracker(id, trackerId); setData(await getTrackers()); });
+  const pair = (id, trackerId) => attempt(async () => { await pairTracker(id, trackerId); setData(await getTrackers()); await onChange(); });
   const waiting = data.trackers.filter(({ ambulanceId }) => !ambulanceId);
   return (
-    <section>
+    <section className="trackers">
       <h2>GPS trackers in vehicles</h2>
       <p className="muted">
         {waiting.length === 0 ? 'No unknown tracker has sent a place.' : `Heard, but in no ambulance yet: ${waiting.map(({ trackerId }) => trackerId).join(', ')}`}
@@ -33,7 +33,7 @@ export default function TrackerForm({ ambulances }) {
           return (
             <li key={id}>
               <span className="row-name"><strong>{code}</strong>{tracker && <span className="muted">{tracker.trackerId}: {describeTracker(tracker)}</span>}</span>
-              {tracker ? <RemoveButton label="Take tracker away" onConfirm={() => pair(id, null)} /> : (
+              {tracker ? <span className="buttons"><RemoveButton label="Take tracker away" onConfirm={() => pair(id, null)} /></span> : (
                 <form onSubmit={(event) => { event.preventDefault(); pair(id, new FormData(event.currentTarget).get('tracker').trim()); }}>
                   <label>Number of the tracker (IMEI)<input name="tracker" list="heard-trackers" minLength="4" maxLength="40" pattern="[A-Za-z0-9\-]+" required /></label>
                   <button type="submit">Use for {code}</button>
