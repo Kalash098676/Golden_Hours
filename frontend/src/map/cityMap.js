@@ -61,7 +61,7 @@ const MANY_CALLS = 0.2; // per hour in one area; this and more has the strongest
 const METERS_PER_DEGREE = 111_320; // of latitude
 
 const ambulancePopup = (code, location) => popupText(code, [
-  location === 'GPS' || location === 'LOST' ? 'Moves with the phone of its driver' : 'Simulated ambulance',
+  location === 'GPS' || location === 'LOST' ? 'Moves with a phone or a GPS tracker' : 'Simulated ambulance',
 ]);
 
 /**

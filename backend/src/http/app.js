@@ -5,6 +5,8 @@ import { authenticate, authRoutes } from './auth.js';
 import { allowOrigins } from './cors.js';
 import { errorHandler, notFound } from './errors.js';
 import { limitRequests } from './rateLimit.js';
+import { trackerRoutes } from './routes/tracker.js';
+import { createTrackers } from '../sim/trackers.js';
 import { roadShapes } from './roadShapes.js';
 import { analyticsRoutes } from './routes/analytics.js';
 import { clientErrorRoutes } from './routes/clientErrors.js';
@@ -38,11 +40,13 @@ const NO_AUDIT = { record() {}, list: async () => [] };
  */
 export function createApp(allDeps) {
   const deps = { audit: NO_AUDIT, behindProxy: false, isSavingLate: () => false, ...allDeps, sessions: allDeps.sessions ?? createSessions({ tokens: allDeps.tokens }) };
+  deps.trackers ??= createTrackers(deps);
   const roads = roadShapes(deps.graph);
   const app = express();
   app.disable('x-powered-by');
   app.use(securityHeaders({ https: deps.behindProxy }));
   app.use(allowOrigins(deps.allowedOrigins));
+  app.use('/api/tracker', trackerRoutes(deps)); // it has its own secret and limits
   app.use(limitRequests({ ...deps.requestLimit, behindProxy: deps.behindProxy, verify: deps.sessions.verify }));
   app.use(express.json({ limit: '20kb' }));
 

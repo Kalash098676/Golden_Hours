@@ -23,7 +23,7 @@ export default function RouteCard({ ambulance, emergencies, junctions, onClose, 
         {emergency && <><dt>Drives to</dt><dd>{status === 'TO_HOSPITAL' ? emergency.hospitalName : 'The patient'}</dd></>}
         {emergency && HELP[priority] && <><dt>Signals</dt><dd>{HELP[priority]}</dd></>}
         {signal && <><dt>Next signal</dt><dd>{signal}, in {nextSignal[1]} s</dd></>}
-        <dt>Moved by</dt><dd>{location === 'GPS' || location === 'LOST' ? 'The phone of its driver' : 'The simulation'}</dd>
+        <dt>Moved by</dt><dd>{location === 'GPS' || location === 'LOST' ? 'A phone or a GPS tracker' : 'The simulation'}</dd>
       </dl>
       {jamAhead && <p className="route-jam">Traffic jam on the route</p>}
       {etaSeconds != null && <p className="muted">{realOnly ? 'An estimate. The real traffic is not known.' : 'Without red lights.'}</p>}

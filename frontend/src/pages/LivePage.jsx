@@ -7,6 +7,7 @@ import { openSocket } from '../api/socket.js';
 import CorridorPanel from '../components/CorridorPanel.jsx';
 import CoveragePanel from '../components/CoveragePanel.jsx';
 import EmergencyList from '../components/EmergencyList.jsx';
+import CrewDuty from '../components/CrewDuty.jsx';
 import FleetList from '../components/FleetList.jsx';
 import LiveNumbers from '../components/LiveNumbers.jsx';
 import MapForm from '../components/MapForm.jsx';
@@ -303,6 +304,7 @@ export default function LivePage({ user, onConnection }) {
                   {/* It follows made-up calls, so it is no advice for real ambulances. */}
                   {!realOnly && !ownHospital && <MoveSuggestion suggestion={coverage.data?.suggestion} disabled={offline} onMove={moveAmbulance} />}
                   <FleetList ambulances={live.ambulances} followed={followed} onFollow={follow} realOnly={realOnly} />
+                  {realOnly && <CrewDuty disabled={offline} />}
                   {!ownHospital && <PhonePanel phones={phones} disabled={offline} onShow={(position) => cityMap.current.showPlace(position)} />}
                 </>
               ),

@@ -44,6 +44,10 @@ export function readConfig(env = process.env) {
     if (!isArea) problems.push('SERVICE_AREA must be south,west,north,east in degrees, such as 12.80,77.40,13.10,77.80');
   }
 
+  const trackerSecret = env.TRACKER_SECRET?.trim() || null;
+  if (trackerSecret && trackerSecret.length < 32) problems.push('TRACKER_SECRET must have at least 32 characters');
+  if (trackerSecret && fleetMode !== 'real') problems.push('TRACKER_SECRET needs FLEET_MODE=real');
+
   const jwtSecret = env.JWT_SECRET?.trim() ?? '';
   if (jwtSecret.length < 32) {
     problems.push('JWT_SECRET must have at least 32 characters. Run "npm run setup:env" to create one');
@@ -69,6 +73,7 @@ export function readConfig(env = process.env) {
     ownOnly: sharing === 'own',
     alertUrl,
     serviceArea,
+    trackerSecret,
     jwtSecret,
     allowedOrigins: (env.ALLOWED_ORIGINS || 'http://localhost:5173,http://127.0.0.1:5173')
       .split(',')

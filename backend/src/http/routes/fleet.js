@@ -4,7 +4,9 @@
 import { Router } from 'express';
 import { hashPassword } from '../../auth/passwords.js';
 import { bedView } from '../../core/beds.js';
+import { isLost, setDuty } from '../../core/duty.js';
 import { repositionAmbulance } from '../../core/engine.js';
+import { isTrackerId } from '../../core/trackerReading.js';
 import {
   addAmbulance, addHospital, moveAmbulance, removeAmbulance, removeHospital, updateHospital,
 } from '../../core/fleet.js';
@@ -19,7 +21,7 @@ import {
 
 const notFound = (what) => new HttpError(404, 'NOT_FOUND', `No active ${what} has that id`);
 
-export function fleetRoutes({ graph, runner, ambulances, hospitals, users, sessions, realOnly = false }) {
+export function fleetRoutes({ graph, runner, ambulances, hospitals, users, sessions, trackers, trackerSecret = null, realOnly = false }) {
   const router = Router();
   const adminOnly = allow('admin');
 
@@ -70,7 +72,38 @@ export function fleetRoutes({ graph, runner, ambulances, hospitals, users, sessi
     const { id, code } = requireLive('ambulances', req.params.id, 'ambulance');
     describe(res, code);
     runner.change((world) => removeAmbulance(world, id));
-    await ambulances.update(id, { active: false }); // kept, because old trips refer to it
+    await ambulances.update(id, { active: false, trackerId: null }); // kept, because old trips refer to it
+    trackers.forget(id);
+    res.status(204).end();
+  });
+
+  // Also the ones that send places but belong to no ambulance yet, so that an admin can choose instead of type.
+  router.get('/trackers', adminOnly, (req, res) => {
+    res.json({ enabled: realOnly && trackerSecret !== null, trackers: trackers.list() });
+  });
+
+  router.post('/ambulances/:id/tracker', adminOnly, async (req, res) => {
+    const { trackerId } = requireObject(req.body, ['trackerId']);
+    if (trackerId !== null && !isTrackerId(trackerId)) throw invalidInput('trackerId must have 4 to 40 letters, digits or -, or be null');
+    if (!realOnly) throw new HttpError(409, 'REAL_ONLY', 'Trackers are only for real ambulances');
+    const { id, code } = requireLive('ambulances', req.params.id, 'ambulance');
+    describe(res, code, { tracker: trackerId ?? 'none' });
+    await trackers.pair(id, trackerId);
+    res.status(204).end();
+  });
+
+  // With a tracker no driver is logged in, so somebody else has to say if there is a crew.
+  router.post('/ambulances/:id/duty', allow('admin', 'dispatcher'), async (req, res) => {
+    const { onDuty } = requireObject(req.body, ['onDuty']);
+    if (typeof onDuty !== 'boolean') throw invalidInput('onDuty must be true or false');
+    const ambulance = requireLive('ambulances', req.params.id, 'ambulance');
+    const { id, code } = ambulance;
+    if (scopeOf(req.user) && ambulance.hospitalId !== scopeOf(req.user)) throw notFound('ambulance');
+    describe(res, code, { onDuty });
+    if (!trackers.has(id)) throw new HttpError(409, 'NO_TRACKER', 'Its driver goes on duty on the phone');
+    if (onDuty && isLost(ambulance)) throw new HttpError(409, 'NO_PLACE', 'The tracker of this ambulance sends no place');
+    runner.change((world) => setDuty(world, id, onDuty));
+    await ambulances.update(id, { duty: runner.getWorld().ambulances.find((item) => item.id === id).duty });
     res.status(204).end();
   });
 

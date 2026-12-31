@@ -33,7 +33,7 @@ function requireQuality({ accuracy, sequence, capturedAt, sentAt }, needed) {
   return { accuracy, sequence, capturedAt, ageSeconds: (sentAt - capturedAt) / 1000 };
 }
 
-export function driverRoutes({ graph, runner, emergencies, ambulances, hospitals, phoneStaleMs, serviceArea = serviceAreaOf(graph), realOnly = false, waitUntilSaved = async () => true }) {
+export function driverRoutes({ graph, runner, emergencies, ambulances, hospitals, phoneStaleMs, serviceArea = serviceAreaOf(graph), trackers, realOnly = false, waitUntilSaved = async () => true }) {
   const router = Router();
   router.use(allow('driver'));
   const signature = ({ user }) => ({ ambulanceId: user.ambulanceId, by: user.username, at: new Date().toISOString() });
@@ -57,6 +57,11 @@ export function driverRoutes({ graph, runner, emergencies, ambulances, hospitals
     if (duty !== before.duty || mode !== before.mode) await ambulances.update(id, { duty, mode });
   }
 
+  /** Two sources at once would make the ambulance jump. */
+  function requireNoTracker(id) {
+    if (trackers.has(id)) throw new HttpError(409, 'HAS_TRACKER', 'The tracker of the vehicle sends its place');
+  }
+
   router.get('/ambulance', async (req, res) => {
     const [fleet, list] = await Promise.all([ambulances.listActive(), hospitals.listActive()]);
     const own = fleet.find(({ id }) => id === req.user.ambulanceId);
@@ -74,6 +79,7 @@ export function driverRoutes({ graph, runner, emergencies, ambulances, hospitals
   router.post('/location', async (req, res) => {
     const { mode, position, ...quality } = requireObject(req.body, ['mode', 'position', 'accuracy', 'sequence', 'capturedAt', 'sentAt']);
     const { ambulanceId } = req.user;
+    requireNoTracker(ambulanceId);
     if (mode === 'DEMO') {
       if (realOnly) throw new HttpError(409, 'REAL_ONLY', 'Only the location of a phone is allowed here');
       const nodeId = position === undefined ? null : requireNodeNear(graph, position, 'position').id;
@@ -106,6 +112,7 @@ export function driverRoutes({ graph, runner, emergencies, ambulances, hospitals
 
   router.post('/location/stop', (req, res) => {
     requireObject(req.body, []);
+    requireNoTracker(req.user.ambulanceId);
     pausePhone(req.user.ambulanceId);
     res.status(204).end();
   });

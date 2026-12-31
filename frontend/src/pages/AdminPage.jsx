@@ -10,6 +10,7 @@ import EmptyState from '../components/EmptyState.jsx';
 import NewPassword from '../components/NewPassword.jsx';
 import PageHead from '../components/PageHead.jsx';
 import RemoveButton from '../components/RemoveButton.jsx';
+import TrackerForm from '../components/TrackerForm.jsx';
 import Tabs from '../components/Tabs.jsx';
 import UserList from '../components/UserList.jsx';
 import { describeBeds } from '../labels.js';
@@ -87,6 +88,7 @@ export default function AdminPage({ onRequests }) {
         <PlaceField junctions={junctions} label="Starts at" />
         <button type="submit" className="primary">Add ambulance</button>
       </form>
+      <TrackerForm ambulances={ambulances} />
     </section>
   );
 

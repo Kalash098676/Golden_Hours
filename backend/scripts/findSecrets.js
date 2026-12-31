@@ -14,7 +14,7 @@ const KINDS = {
   'Google key': /\bAIza[0-9A-Za-z_-]{35}\b/,
   'API key': /\bsk-[A-Za-z0-9_-]{32,}/,
   'signed login': /\beyJ[A-Za-z0-9_-]{15,}\.eyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{20,}/,
-  'filled-in setting': /^\s*(?:JWT_SECRET|BACKUP_PASSWORD|SEED_[A-Z]+_PASSWORD|MONGODB_URI|ALERT_WEBHOOK_URL)=(?!mongodb:\/\/(?:127|localhost)|<|\$)[^\s#'"`|]{8,}/,
+  'filled-in setting': /^\s*(?:JWT_SECRET|BACKUP_PASSWORD|TRACKER_SECRET|SEED_[A-Z]+_PASSWORD|MONGODB_URI|ALERT_WEBHOOK_URL)=(?!mongodb:\/\/(?:127|localhost)|<|\$)[^\s#'"`|]{8,}/,
 };
 
 /** The kinds of secret in a line. */

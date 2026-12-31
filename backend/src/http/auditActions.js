@@ -7,6 +7,8 @@ export const ACTIONS = [
   ['PATCH', '/ambulances/:id', 'ambulance.move'],
   ['POST', '/ambulances/:id/reposition', 'ambulance.reposition'],
   ['DELETE', '/ambulances/:id', 'ambulance.retire'],
+  ['POST', '/ambulances/:id/tracker', 'ambulance.tracker'],
+  ['POST', '/ambulances/:id/duty', 'ambulance.duty'],
   ['POST', '/hospitals', 'hospital.add'],
   ['PATCH', '/hospitals/:id', 'hospital.update'],
   ['POST', '/hospitals/:id/password', 'hospital.password'],

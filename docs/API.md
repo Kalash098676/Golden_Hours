@@ -47,6 +47,7 @@ A failed request answers with a code for programs and a message for people:
 | `POST /api/registrations/status` | `code`. Says if the request waits, was approved or was rejected |
 | `POST /api/phone/position` | `code` of an invitation, `position`. For a guest phone on the live map |
 | `POST /api/phone/pause` | `code`. Takes the guest phone off the map |
+| `POST /api/tracker/positions` | `position` and `device`, as [Traccar](https://www.traccar.org/configuration-file/) forwards them in JSON. Needs `Authorization: Bearer` with `TRACKER_SECRET`, not a login. Answers `ignored`: `null`, or why the place was not used |
 
 ## Every login
 
@@ -138,6 +139,9 @@ Each request is about the hospital's own data.
 | `POST /api/ambulances` | Admin | `code` like `AMB-7`, `position` |
 | `PATCH /api/ambulances/:id` | Admin | `position`. A new home |
 | `POST /api/ambulances/:id/reposition` | Staff | `nodeId`. It drives there to wait |
+| `GET /api/trackers` | Admin | `enabled`, and each GPS tracker that is paired or was heard: `trackerId`, `ambulanceId` or `null`, `seenAt`, `goodAt`, `parked`, `ignored` (why its last place was not used) |
+| `POST /api/ambulances/:id/tracker` | Admin | `trackerId`, or `null` to take it away. Only with real ambulances, not during a trip |
+| `POST /api/ambulances/:id/duty` | Staff | `onDuty`. Only for an ambulance with a tracker, because then no driver is logged in |
 | `DELETE /api/ambulances/:id` | Admin | Takes it out of service, not during a trip |
 | `GET /api/hospitals` | Staff | All hospitals with their free beds |
 | `POST /api/hospitals` | Admin | `name`, `position`, `specialties`, `totalBeds` |

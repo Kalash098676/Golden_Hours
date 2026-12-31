@@ -21,7 +21,7 @@ export default function CloseTrip({ status, lost, hospital, disabled, onClose, r
   }
   return (
     <div className={normal ? 'call-actions' : 'notice'} role={normal ? undefined : 'alert'}>
-      {!normal && <p>{lost ? 'The phone of this ambulance sends no location. Call the crew.' : 'No suitable hospital has a free bed. The ambulance is waiting with the patient.'}</p>}
+      {!normal && <p>{lost ? 'This ambulance sends no location. Call the crew.' : 'No suitable hospital has a free bed. The ambulance is waiting with the patient.'}</p>}
       <button type="button" disabled={disabled} aria-expanded={open} onClick={() => setOpen(!open)}>Close this trip</button>
       {open && normal && (
         <label>

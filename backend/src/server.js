@@ -23,6 +23,7 @@ import { createCongestionRepository, createPredictionRepository } from './db/rep
 import { createUserRepository } from './db/repositories/users.js';
 import { createApp } from './http/app.js';
 import { loadGraph, readDataFile } from './loadGraph.js';
+import { createTrackers } from './sim/trackers.js';
 import { createPhones } from './sim/phones.js';
 import { createRaceRunner } from './sim/raceRunner.js';
 import { createErrorCounter, createMonitor, createSender, findProblems } from './monitor.js';
@@ -198,7 +199,12 @@ async function main() {
     tokens: createTokens(config.jwtSecret), versions, ended,
     onEnd: (id) => hub?.endSession(id), onEndOne: (id) => hub?.endLogin(id), saveEnded: logoutRecorder.record,
   });
+  const trackers = createTrackers({ graph, runner, ambulances, serviceArea: config.serviceArea ?? undefined });
+  if (realOnly) trackers.load(fleet);
+  const trackerTimer = setInterval(trackers.checkSilent, 5000);
   const app = createApp({
+    trackers,
+    trackerSecret: config.trackerSecret,
     waitUntilSaved: recorder.waitUntilSaved,
     isSavingLate: () => recorder.isLate(10_000),
     onServerError: serverErrors.add,
@@ -260,6 +266,7 @@ async function main() {
     clearInterval(stateTimer);
     clearInterval(monitorTimer);
     clearInterval(eraseTimer);
+    clearInterval(trackerTimer);
     const told = lastWords && sendAlert(lastWords).catch((error) => console.error(`Could not send an alert: ${error.message}`));
     runner.stop();
     if (listening) saveState();
