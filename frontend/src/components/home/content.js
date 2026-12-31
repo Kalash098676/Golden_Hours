@@ -134,15 +134,9 @@ export const PILOT = [
 export const FAQ = [
   ['I need an ambulance now. Can I call one here?', 'No. Call 112 or 108. GoldenHour is a simulation and cannot send help to anyone.'],
   ['Are the ambulances on the map real?', 'No. The streets are real, but the patients, traffic, signals and nearly all ambulances are simulated. The only exception is a phone whose owner agreed to move an ambulance on the map by GPS.'],
-  ['What can I try without an account?', 'The live simulation, the comparison with your own emergency on this page, and the video guide. You need no login and enter no personal details.'],
-  ['Would help really arrive sooner?', 'In the simulation the average patient is reached sooner, mostly because ambulances wait in better places. That is no proof for real roads. It would first have to be tested with real calls and traffic data.'],
-  ['Does anyone have to wait longer?', 'Yes. When an ambulance moves closer to one area, it moves away from another, so some patients wait longer. Other drivers also wait a little when lights turn green for an ambulance. The Results page shows both.'],
-  ['How can my hospital take part?', 'Choose “Register a hospital” and enter your beds, specialties and up to five ambulances. An administrator checks the request. Save the private link you get, because it is the only way to see the answer. For now, hospitals and ambulances have to be in Indiranagar, Bengaluru.'],
-  ['Does it cost anything?', 'No. The plans for hospitals only show how plans could work. Nothing is sold, and no payment details are asked for.'],
-  ['I drive an ambulance. How do I get a login?', 'Your hospital creates it and gives you the username and password. You need only a phone with a browser. The driver page works in English, Hindi and Kannada.'],
+  ['Would help really arrive sooner?', 'In the simulation the average patient is reached sooner, mostly because ambulances wait in better places. Some patients and other drivers wait longer. That is no proof for real roads. It would first have to be tested with real calls and traffic data.'],
+  ['How can my hospital take part?', 'Choose “Register a hospital” and enter your beds, specialties and up to five ambulances. It costs nothing. An administrator checks the request. Save the private link you get, because it is the only way to see the answer. For now, hospitals and ambulances have to be in Indiranagar, Bengaluru.'],
   ['Does GoldenHour track my phone?', 'Only if you agree, and only while the page is open. Dispatchers then see where the ambulance is. Only the newest place is kept, and it is never saved. You can also use the driver page without GPS.'],
-  ['I forgot my password. What now?', 'Drivers ask their hospital. Hospitals and dispatchers ask the administrator. You get a new password, and your old logins end.'],
-  ['Can I use it in my city?', 'Not yet. It works only for Indiranagar, Bengaluru. Another area would need its own streets, new waiting places and the agreement of the local authorities.'],
 ];
 
 export const PHOTOS = [

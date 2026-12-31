@@ -307,9 +307,10 @@
 
 /* The ambulance under the menu drives along as the page is scrolled. */
 .mini-ambulance { display: block; width: 26px; height: 18px; border: 2px solid var(--navy); border-radius: 5px; background: linear-gradient(var(--red), var(--red)) center / 10px 3px no-repeat, linear-gradient(var(--red), var(--red)) center / 3px 10px no-repeat, #fff; }
-.scroll-road { display: none; position: absolute; right: var(--side); bottom: -2px; left: var(--side); height: 3px; pointer-events: none; }
+.scroll-road { display: none; position: absolute; right: var(--side); bottom: 0; left: var(--side); z-index: -1; height: 3px; pointer-events: none; } /* inside the bar and behind its buttons, so it never covers the page */
 .scroll-road i { position: absolute; inset: 0; background: var(--key); transform-origin: left; }
-.scroll-road span { position: absolute; top: -8px; left: 0; width: calc(100% - 26px); }
+.scroll-road span { position: absolute; bottom: 2px; left: 0; width: calc(100% - 20px); }
+.scroll-road svg { display: block; width: 20px; height: 12px; }
 @supports (animation-timeline: scroll()) {
   .scroll-road { display: block; }
   .scroll-road i { animation: road linear both; animation-timeline: scroll(root); }
@@ -584,7 +585,7 @@
 .journey-line path { fill: none; stroke-width: 5; stroke-linecap: round; }
 .journey-track { stroke: #c3cede; }
 .journey-done { stroke: var(--key); }
-.journey-ambulance { position: absolute; z-index: 2; top: 0; left: 0; width: 38px; height: 26px; border-radius: 7px; background-size: 15px 5px, 5px 15px, auto; pointer-events: none; }
+.journey-ambulance { position: absolute; z-index: 2; top: 0; left: 0; width: 38px; height: 24px; border-radius: 6px 9px 9px 6px; background: linear-gradient(var(--red), var(--red)) 9px 50% / 13px 4px no-repeat, linear-gradient(var(--red), var(--red)) 13.5px 50% / 4px 13px no-repeat, linear-gradient(#2f6fe0, #2f6fe0) 26px 50% / 5px 14px no-repeat, #fff; pointer-events: none; } /* from above, with the windscreen in front */
 .journey-step { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 190px minmax(0, 1fr); align-items: center; }
 .journey-step + .journey-step { margin-top: -26px; }
 .journey-dot { z-index: 1; grid-row: 1; grid-column: 2; justify-self: start; display: grid; place-items: center; width: 40px; height: 40px; margin: 0 26px; border-radius: 50%; background: var(--key); color: var(--on-accent); font-weight: 600; transition: background 0.3s, color 0.3s; }
@@ -644,7 +645,7 @@
   .journey-step + .journey-step { margin-top: 10px; }
   .journey-dot { grid-column: 1; width: 32px; height: 32px; margin: 0; font-size: 0.9375rem; }
   .journey-step:nth-child(even) .journey-dot { margin-right: 10px; }
-  .journey-ambulance { width: 30px; height: 21px; background-size: 11px 4px, 4px 11px, auto; }
+  .journey-ambulance { width: 32px; height: 20px; background-size: 11px 3px, 3px 11px, 4px 11px, auto; background-position: 6px 50%, 10px 50%, 21px 50%, 0 0; }
   .journey-card, .journey-step:nth-child(even) .journey-card { grid-column: 2; grid-template-columns: 64px minmax(0, 1fr); padding: 10px 14px 10px 10px; }
   .journey-card p { font-size: 0.9375rem; }
   .branch { gap: 6px; }

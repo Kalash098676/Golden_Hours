@@ -59,3 +59,19 @@ test('the theme follows the device until a visitor chooses, and the choice stays
   await expect(page.getByRole('button', { name: 'Dark theme' })).toBeVisible();
   await expect(html).toHaveAttribute('data-theme', 'light');
 });
+
+test('while scrolling, the small ambulances stay off the text and turn with their road', async ({ page }) => {
+  await page.goto('/#/solution');
+  const journey = page.locator('.journey');
+  await journey.waitFor();
+  const angles = new Set();
+  for (const part of [0.15, 0.35, 0.55]) {
+    await journey.evaluate((box, at) => window.scrollTo({ top: box.getBoundingClientRect().top + window.scrollY + box.offsetHeight * at - window.innerHeight * 0.6, behavior: 'instant' }), part);
+    await page.waitForTimeout(700); // it drives there
+    const [bar, small] = await Promise.all(['.home-bar', '.scroll-road svg'].map((name) => page.locator(name).boundingBox()));
+    expect(small.y).toBeGreaterThanOrEqual(bar.y);
+    expect(small.y + small.height).toBeLessThanOrEqual(bar.y + bar.height + 0.5);
+    angles.add(await page.locator('.journey-ambulance').evaluate((car) => { const m = new DOMMatrix(getComputedStyle(car).transform); return Math.round((Math.atan2(m.b, m.a) * 180) / Math.PI); }));
+  }
+  expect(angles.size).toBeGreaterThan(1);
+});

@@ -6,6 +6,7 @@ import { wantsLessMotion } from './hooks.js';
 import Scene from './Scenes.jsx';
 
 const EYE_LEVEL = 0.6; // of the screen height: the line is drawn down to here
+const CATCH_UP = 0.2; // part of the remaining way per frame, so the ambulance drives instead of jumping
 
 /** The whole way of a patient as a zigzag. The texts never depend on the animation. */
 export default function Journey() {
@@ -19,16 +20,24 @@ export default function Journey() {
     let heights = [];
     let total = 0;
     let frame = 0;
+    let driven = null; // how far the ambulance is; null: it starts where the page is
 
     function draw() {
       frame = 0;
       if (total === 0) return; // a link to a lower part scrolls before the line is measured
       const height = still ? Infinity : window.innerHeight * EYE_LEVEL - root.getBoundingClientRect().top;
-      const length = lengthAtHeight(total, (at) => done.getPointAtLength(at), height);
-      done.style.strokeDashoffset = total - length;
-      const { x, y } = done.getPointAtLength(length);
-      ambulance.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
-      steps.forEach((step, i) => step.classList.toggle('ahead', heights[i] > height + 1));
+      const goal = lengthAtHeight(total, (at) => done.getPointAtLength(at), height);
+      if (still || driven === null || Math.abs(goal - driven) < 0.5) driven = goal;
+      else {
+        driven += (goal - driven) * CATCH_UP;
+        frame = requestAnimationFrame(draw);
+      }
+      done.style.strokeDashoffset = total - driven;
+      const { x, y } = done.getPointAtLength(driven);
+      const [back, front] = [driven - 4, driven + 4].map((at) => done.getPointAtLength(Math.min(total, Math.max(0, at))));
+      const angle = Math.atan2(front.y - back.y, front.x - back.x); // it turns with the line
+      ambulance.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) rotate(${angle}rad)`;
+      steps.forEach((step, i) => step.classList.toggle('ahead', heights[i] > Math.min(height, y) + 1));
     }
     function measure() {
       const { left, top } = root.getBoundingClientRect();
@@ -42,6 +51,7 @@ export default function Journey() {
       done.setAttribute('d', path);
       total = done.getTotalLength();
       done.style.strokeDasharray = total;
+      driven = null;
       draw();
     }
     const onScroll = () => { frame ||= requestAnimationFrame(draw); };
