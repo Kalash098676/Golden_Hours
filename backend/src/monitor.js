@@ -20,7 +20,7 @@ export function createErrorCounter(now = Date.now) {
 export function findProblems({ world, realOnly, databaseOk, savingLate, errors }) {
   const problems = new Map();
   if (!databaseOk) problems.set('database', 'The database does not answer.');
-  if (savingLate) problems.set('saving', 'Calls are not being saved. A restart could lose them.');
+  if (savingLate) problems.set('saving', `Calls are not being saved. A restart could lose them.${realOnly ? ' Use the paper process until this is solved.' : ''}`);
   if (errors >= MANY_ERRORS) problems.set('errors', 'Many requests fail because of an error in the server. See its log.');
   if (realOnly) { // simulated patients wait without anybody being in danger
     const waiting = world.emergencies.filter(({ status, times }) => status === 'WAITING' && world.simTime - times.created > WAITING_TOO_LONG);
@@ -44,11 +44,12 @@ export function findProblems({ world, realOnly, databaseOk, savingLate, errors }
 /**
  * Tells once when a problem begins and once when it ends. A problem has to be there in two checks in a row, so a
  * short hiccup stays quiet. What could not be sent is tried again at the next check.
+ * With remindMs, a problem that stays is told again after that time, because one message is easily missed.
  * @param {() => Promise<Map<string, string>>} look
  * @param {(text: string) => Promise<void>} send
  */
-export function createMonitor({ look, send, onError = console.error }) {
-  const seen = new Map(); // key -> { text, told }
+export function createMonitor({ look, send, remindMs = Infinity, now = Date.now, onError = console.error }) {
+  const seen = new Map(); // key -> { text, told: when it was told, or null }
   const unsent = [];
   let checking = false;
 
@@ -66,16 +67,16 @@ export function createMonitor({ look, send, onError = console.error }) {
         const problems = await look();
         for (const [key, text] of problems) {
           const known = seen.get(key);
-          if (!known) seen.set(key, { text, told: false });
-          else if (!known.told) {
-            known.told = true;
-            tell(`Problem: ${text}`);
+          if (!known) seen.set(key, { text, told: null });
+          else if (known.told === null || now() - known.told >= remindMs) {
+            tell(`${known.told === null ? 'Problem' : 'Still a problem'}: ${text}`);
+            known.told = now();
           }
         }
         for (const [key, { text, told }] of seen) {
           if (problems.has(key)) continue;
           seen.delete(key);
-          if (told) tell(`Solved: ${text}`);
+          if (told !== null) tell(`Solved: ${text}`);
         }
         while (unsent.length > 0) {
           await send(unsent[0]);

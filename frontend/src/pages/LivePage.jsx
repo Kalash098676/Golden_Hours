@@ -252,7 +252,7 @@ export default function LivePage({ user, onConnection }) {
         {live.sim?.savingLate && !offline && (
           <p className="map-warning" role="alert">
             <strong>Calls are not being saved.</strong> The database does not answer. Ambulances still get their calls, but a restart
-            could lose them. Write down the open calls.
+            could lose them. {realOnly ? 'Use the paper process until this message is gone.' : 'Write down the open calls.'}
           </p>
         )}
         <Notices notices={live.notices} onExpire={removeNotice} />
