@@ -9,6 +9,7 @@ nobody on call. **GoldenHour is not ready for real ambulances**, see [PILOT_READ
 |---|---|---|---|
 | For | Visitors | Trying a new version | The hospital |
 | `FLEET_MODE` | `simulation` | `real`, with made-up patients only | `real` |
+| `SHADOW_MODE` | Not used | `on` (happens by itself) | `on` (happens by itself) |
 | Database, `JWT_SECRET`, `BACKUP_PASSWORD`, logins, alert address | Own | Own | Own |
 | Website | Vercel project of today | Own project | Own project |
 
@@ -58,7 +59,8 @@ There is only one migration today, and it changes nothing. It gives the database
 
 | What you see | What to do |
 |---|---|
-| "Calls are not being saved" | Ambulances still get their calls. **Use the paper process** until the message is gone. Do not restart the server: that loses what is not saved |
+| "Calls are not being saved" | **Use the paper process** until the message is gone. Do not restart the server: that loses what is not saved |
+| Everything else in the pilot | [RUNBOOKS.md](RUNBOOKS.md), also for the people at the hospital |
 | Alert "The database does not answer" | Look at the status of the database provider. Do not restart the server |
 | The server is gone | Paper process. Render starts it again. If it does not come back, go back to the last version |
 | "The database belongs to ..." at the start | `MONGODB_URI` or `MONGODB_DB` points to the wrong place. Do not change the mark |

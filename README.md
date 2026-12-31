@@ -283,7 +283,9 @@ waiting spots and green lights, with the same patients, on one city's roads.
 
 ## Path to a real pilot
 
-None of this exists yet. [docs/PILOT_READINESS.md](docs/PILOT_READINESS.md) lists what is missing before a hospital could even watch along, and
+No pilot has started, and no hospital, tracker or signal is connected. The software for step 1 is built: in shadow mode GoldenHour watches,
+and its suggestion stays hidden until the real decision is recorded ([docs/SHADOW_PILOT.md](docs/SHADOW_PILOT.md), with [runbooks](docs/RUNBOOKS.md) and [training](docs/TRAINING.md)).
+It was tried only with fake trackers and made-up patients. [docs/PILOT_READINESS.md](docs/PILOT_READINESS.md) lists what is missing before a hospital could even watch along, and
 what is done. Steps 4 and 5 must work before the first real signal changes.
 
 1. **Watch first:** read a live GPS feed and only make suggestions. Compare them with what really happened.
@@ -519,7 +521,8 @@ npm run dev
 | `HOST`, `PORT` | No, `127.0.0.1` and `4000` | Where the server listens. On Render it accepts visitors from outside by itself |
 | `ALLOWED_ORIGINS` | When online | Websites that may use the server, separated by commas |
 | `SIM_SPEED` | No, `1` | Speed at the start: 1, 5 or 10 |
-| `FLEET_MODE` | No, `simulation` | `real`: only drivers on duty who share the location of their phone get calls. Real time, no signals, every arrival time is an estimate, and nobody can pause or speed up time |
+| `FLEET_MODE` | No, `simulation` | `real`: no simulated ambulances. Only those on duty with a real location count. Real time, no signals, every arrival time is an estimate, and nobody can pause or speed up time |
+| `SHADOW_MODE` | No, `on` with `FLEET_MODE=real` | `on`: GoldenHour only watches real ambulances. People dispatch as usual and record what they decided, see [docs/SHADOW_PILOT.md](docs/SHADOW_PILOT.md). `off`: it sends them itself, which was never proven safe |
 | `SERVICE_AREA` | No, the whole road map | `south,west,north,east`: where drivers can share their place while they are free. On a trip they are followed everywhere |
 | `AMBULANCE_SHARING` | No, `all` | Only with `FLEET_MODE=real`. `own`: an ambulance serves only the patients of its own hospital, unless a dispatcher decides otherwise |
 | `ALERT_WEBHOOK_URL` | No | Where the server sends problems: a webhook of Slack, Discord or Google Chat, or an ntfy topic. Keep it secret. `npm run test:alert` tries it |
@@ -653,6 +656,7 @@ python -m venv .venv
 .venv\Scripts\python train.py
 .venv\Scripts\python train_demand.py
 .venv\Scripts\python -m unittest discover tests
+.venv\Scripts\python evaluate_calls.py real/calls.csv   # past calls of a hospital, see docs/SHADOW_PILOT.md
 ```
 
 `train_demand.py` learns where calls are expected. Then run `npm run load:predictions` and `npm run plan:spots` in `backend` and restart the server.
@@ -703,6 +707,7 @@ The page policy is made in `frontend/vite.config.js` and the headers in `fronten
   reading, shows no signals and calls every time an estimate. But traffic is still made up, so an estimate can be far off,
   and bed numbers are only as good as what each hospital reports. A driver who does not react is not replaced by another one. Changing this setting ends the open calls, which are
   then listed under "Ended without confirmation".
+- Shadow mode does not show how much time could be saved, because no ambulance follows its suggestions. It depends on dispatchers who record every call.
 - **No real patients yet.** The exact place of a real patient is deleted after `PATIENT_DATA_DAYS`, but no lawyer has read [docs/PRIVACY.md](docs/PRIVACY.md),
   and the kind of emergency, its times and a rough area are kept without a limit. Drivers and hospital staff log in with a password alone.
 - In the demo, all seeded drivers share one password.

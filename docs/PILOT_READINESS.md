@@ -73,8 +73,8 @@ a wrong record or a misleading suggestion. The names of tests are plans. Those t
 | H19 | Real calls and demo data mix | Wrong reports, leaked data | Reports skip trips finished by the simulator | Separate server, database and address for the pilot | A pilot server refuses to start with simulated ambulances |
 | H20 | A wrong claim about time saved | Bad decision by the partner | `docs.test.js` checks numbers in the pitch | Sample sizes in every report, no savings claims | `shadowReport`: no result without a sample size |
 
-H1 to H3, H5 to H10, H13 and H14 now have passing tests, see the results of [stage A](#result-of-stage-a), [stage B](#result-of-stage-b) and
-[stage C](#result-of-stage-c). H14 stays open until a lawyer has read the notice. Every other hazard stays **open**. Open hazards get a named owner before the pilot. Until you name others, that is you.
+H1 to H3, H5 to H10, H13 to H15 and H18 to H20 now have passing tests, see the results of [stage A](#result-of-stage-a), [B](#result-of-stage-b),
+[C](#result-of-stage-c), [D](#result-of-stage-d) and [F](#result-of-stage-f). H14 stays open until a lawyer has read the notice. Every other hazard stays **open**. Open hazards get a named owner before the pilot. Until you name others, that is you.
 
 ## 3. Plan
 
@@ -203,6 +203,21 @@ You chose a tracker in the vehicle. **H11 stays open: only a fake tracker was ev
 - The receiving side is built and tested (`tracker` in `backend/test`): pairing, duty without a driver's phone, bad, old, doubled and swapped messages, silence, restart.
 - A whole trip with a fake tracker is played in that test. Pairing, a call and a lost signal were also tried once by hand in a browser, with storage in memory.
 - Open: which device, how often it reports, the format of its feed, and a test in a real vehicle with a written protocol. See [LOCATION_SOURCE.md](LOCATION_SOURCE.md).
+
+### Result of stage F
+
+| Hazard | Test in `backend/test` | What is still open |
+|---|---|---|
+| H18 trusting a suggestion too much | `shadowMode` | After the decision the suggestion is visible, so a dispatcher could still change the ambulance. Training says not to |
+| H20 wrong claim about time saved | `shadowReport`, also `shadow` in `frontend/test` | Someone can still misread a number. A person has to compare with the hospital's register |
+
+- **Shadow mode** is on by itself with real ambulances. The program sends nobody, drivers cannot log in, and hospitals see no patients.
+- **The suggestion** is saved when a call is entered and hidden until the real decision is recorded, also in the lists to choose from.
+- **The report** has the error of the estimates (median and 9 of 10 trips), agreement, reasons, gaps and missed calls, each with its sample size. Trips that cannot be measured are counted with the reason.
+- **Past calls** are read from a CSV file and tested against simple averages (`ml/evaluate_calls.py`). No real file was ever read.
+- **Documents:** [SHADOW_PILOT.md](SHADOW_PILOT.md) with go / no-go, [RUNBOOKS.md](RUNBOOKS.md), [TRAINING.md](TRAINING.md). The numbers in them are proposals.
+- One call was also played by hand in a browser, with fake trackers and storage in memory: entered, recorded, explained, seen in the report.
+- **The software for a shadow pilot is there. The pilot cannot start**: see the list "Before the first day" in [SHADOW_PILOT.md](SHADOW_PILOT.md#before-the-first-day).
 
 ### Decisions I will bring to you
 
