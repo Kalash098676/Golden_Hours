@@ -193,7 +193,10 @@ export default function LivePage({ user, onConnection }) {
     const done = await attempt(() => send({
       ...details, position: place, ...(isRealCall && { requestKey: request.current, evenIfNearby: nearby.length > 0 }),
     }).catch((failure) => {
-      if (failure.nearby) setNearby(failure.nearby);
+      if (failure.nearby) {
+        setNearby(failure.nearby); // the form shows it, next to the question what to do
+        return false;
+      }
       if (failure.code === 'KEY_USED') request.current = null; // the first try did arrive
       throw failure;
     }));

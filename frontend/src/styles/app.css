@@ -552,7 +552,7 @@ button.link:hover { text-decoration: underline; }
 .map-legend .hospital-marker, .map-legend .emergency-marker { width: 26px; height: 26px; }
 .signal-pair { display: flex; gap: 3px; }
 .emergency-marker.still::after { content: none; }
-.marker-eta { position: absolute; top: calc(100% + 4px); left: 50%; padding: 0 4px; transform: translateX(-50%); border-radius: 3px; background: var(--vehicle); color: #fff; font-size: 0.75rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.marker-eta { position: absolute; top: calc(100% + 4px); left: 50%; padding: 0 4px; transform: translateX(-50%); border-radius: 3px; background: var(--vehicle); color: #fff; font-size: 0.75rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .marker-eta:empty { display: none; }
 .ambulance-marker { position: relative; }
 .ambulance-marker.busy { border: 2px solid var(--vehicle); background: #fff; color: var(--vehicle); }
