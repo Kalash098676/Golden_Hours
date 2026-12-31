@@ -295,7 +295,7 @@ None of this exists yet. Steps 4 and 5 must work before the first real signal ch
 
 | Live map | Race |
 |---|---|
-| ![Live map with ambulances, routes and signals](docs/images/live-map.webp) | ![Two maps side by side, the left ambulance waits at a red light](docs/images/race.webp) |
+| ![Live map with ambulances, routes and signals](docs/images/live-map.webp) | ![Two maps side by side, the left ambulance has waited at a red light, the right one has not](docs/images/race.webp) |
 
 ![Analytics page with response times, a trend by day and tables, filled with generated example trips](docs/images/analytics.jpg)
 

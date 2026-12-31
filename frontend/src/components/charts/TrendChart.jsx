@@ -6,7 +6,7 @@ const PLOT = 200;
 const AXIS = 30;
 const LEFT = 44;
 const RIGHT = 16;
-const LABEL_WIDTH = 84;
+const LABEL_WIDTH = 104; // the first label starts at the axis, so it needs more room to the next one
 
 /**
  * Lines over time, starting at zero. A point without a value leaves the line out there.
