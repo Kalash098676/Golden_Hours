@@ -5,6 +5,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { Router } from 'express';
 import { hashPassword } from '../../auth/passwords.js';
 import { boxAround, isInArea } from '../../areas/geometry.js';
+import { waitsForAdmin } from '../../areas/manager.js';
 import { distanceMeters } from '../../core/geo.js';
 import { addAmbulance, addHospital } from '../../core/fleet.js';
 import { startPlan } from '../../core/plans.js';
@@ -92,7 +93,7 @@ export function registrationRoutes({ graph, runner, registrations, areaRecords, 
     const area = areaId && await areaRecords.findById(areaId);
     res.json({
       status: status === 'APPROVING' ? 'PENDING' : status, name: hospital.name, ambulanceCount: ambulances.length, username,
-      ...(area && { map: { status: area.status, error: area.error, roadCount: area.roadCount, signalCount: area.signalCount } }),
+      ...(area && { map: { status: area.status, error: area.error, roadCount: area.roadCount, signalCount: area.signalCount, waitsForAdmin: waitsForAdmin(area) } }),
     });
   });
   return router;

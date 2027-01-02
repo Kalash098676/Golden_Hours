@@ -32,7 +32,7 @@ export async function until(check, what = 'it') {
 }
 
 /** @param {object} [kept]  { repos, users, registrations, secret } of a server that was stopped: the new one goes on with them */
-export async function startServer({ osm = fakeOsm(), config = {}, kept = {}, manager: managerOptions, app = {}, build, renewAgainMs } = {}) {
+export async function startServer({ osm = fakeOsm(), config = {}, kept = {}, manager: managerOptions, app = {}, build, renewAgainMs, waitMs = [30] } = {}) {
   const repos = kept.repos ?? memoryRepos({
     ambulances: [{ id: 'home-ambulance', code: 'AMB-1', homeNodeId: 'a', duty: 'SIMULATED', mode: 'DEMO' }],
     hospitals: [{ id: 'home-hospital', name: 'Home', nodeId: 'c', position: [0.001, 0.001], specialties: ['general', 'trauma', 'cardiac'], totalBeds: 5, freeBeds: 5 }],
@@ -47,12 +47,12 @@ export async function startServer({ osm = fakeOsm(), config = {}, kept = {}, man
   const problems = [];
   const system = createAreaSystem({
     repos, config: { simSpeed: 1, maxLiveAreas: 6, ...config }, getHub: () => hub, tell: (text) => problems.push(text), onError: (text) => problems.push(text),
-    build: build ?? ((input) => buildArea(input, osm)), builtIn: { graph: squareGraph() }, waitMs: [30], renewAgainMs, manager: { onError: (text) => problems.push(text), tryAgainMs: 50, ...managerOptions },
+    build: build ?? ((input) => buildArea(input, osm)), builtIn: { graph: squareGraph() }, waitMs, renewAgainMs, manager: { onError: (text) => problems.push(text), tryAgainMs: 50, ...managerOptions },
   });
   const { manager } = system;
   const sessions = createSessions({ tokens: createTokens(secret), onEnd: (id) => hub?.endSession(id) });
   const server = createServer(createApp({
-    requestLog: { write() {} }, requestLimit: { max: 10_000, windowMs: 60_000 }, areas: manager, areaRecords: repos.areas, onRetry: system.queue.wake, sessions, users, registrations,
+    requestLog: { write() {} }, requestLimit: { max: 10_000, windowMs: 60_000 }, areas: manager, areaRecords: repos.areas, onRetry: system.queue.wake, mapHelp: { ...system.queue, roadBoxOf: system.roadBoxOf }, sessions, users, registrations,
     allowedOrigins: [ORIGIN], pingDb: async () => {}, onNewArea: system.queue.wake, reposOf: repos.of, ownAreas: { maxRadiusKm: 5 }, bookings: { find: repos.findBookingLink, secret }, bookingLimit: { max: 100, windowMs: 60_000 }, ...app,
   }));
   const busy = [];

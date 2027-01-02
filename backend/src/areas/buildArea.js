@@ -5,7 +5,8 @@ import { promisify } from 'node:util';
 import { gunzip, gzip } from 'node:zlib';
 import { createGraph, findNearestNode } from '../core/routing/graph.js';
 import { widen } from './geometry.js';
-import { importRoads } from './osm.js';
+import { graphFrom, importRoads } from './osm.js';
+import { readRoads } from './uploadedRoads.js';
 
 const MOST_MB = 60; // unpacked. Far more than 5 km around the middle of Delhi or Mumbai
 
@@ -34,11 +35,13 @@ async function placesNow(places, { file, nodeIds }) {
  * @param {number} [input.marginKm]  roads are also needed just outside, because the fastest way can lead there
  * @param {(number[] | null)[]} input.places  where the hospital and its ambulances are
  * @param {{ file: Buffer, nodeIds: string[] }} [input.before]  the old map, and the crossing of each place on it
+ * @param {Uint8Array} [input.roads]  what a browser has downloaded, see uploadedRoads.js. Without it, they are downloaded here
  * @returns {Promise<{ file: Buffer, nodeCount: number, roadCount: number, turnRules: object, signals: object[], nearest: { nodeId: string, meters: number }[] }>}
  */
-export async function buildArea({ bbox, marginKm = 0, places, before }, options) {
+export async function buildArea({ bbox, marginKm = 0, places, before, roads }, options) {
   const wanted = before ? await placesNow(places, before) : places;
-  const data = await importRoads(widen(bbox, marginKm), options);
+  const box = widen(bbox, marginKm);
+  const data = roads ? graphFrom(await readRoads(roads, box), box) : await importRoads(box, options);
   const text = JSON.stringify(data);
   if (text.length > MOST_MB * 1e6) throw new Error('This map is too large');
   const graph = createGraph(data);

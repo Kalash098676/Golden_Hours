@@ -41,7 +41,7 @@ backup from step 2 into a new database. What happened after it is lost there, so
 There are two migrations today. The first one gives the database a number. The second one writes the default area into every record without one and makes the unique indexes
 per area. Both delete no record, and can run twice.
 
-If the map of a new hospital does not get ready because "All OpenStreetMap servers failed", run `npm run build:areas` on your computer, see
+If OpenStreetMap refuses the server, log in as an admin and open **Manage**. Your browser then builds the waiting maps. Or run `npm run build:areas` on your computer, see
 [MULTI_AREA.md](MULTI_AREA.md#if-the-server-cannot-download).
 
 Maps of hospitals from an older version need no command. The server builds them again in the background after the start, see [MULTI_AREA.md](MULTI_AREA.md#maps-from-an-older-version).
@@ -137,6 +137,7 @@ A server with a wrong setting stops at once and says which one.
 | `AREA_MARGIN_KM` | No, `1` | How far outside the service area the road map goes, from 0 to 3 km, because the fastest way can lead just outside. Nobody is fetched there. A map that is built already keeps its margin |
 | `MAX_LIVE_ROADS` | No, `65000` | How many roads the areas of hospitals that run at the same time may have together, about 100 MB. That is two areas of 5 km in a dense city, or four of 3 km. More needs a larger server |
 | `AREA_IDLE_MINUTES` | No, `10` | An area without visitors and without an open call stops after this time, and starts again when somebody needs it |
+| `OVERPASS_URL` | No | An own or paid Overpass server for the maps of hospitals, as a complete `https` address. Asked before the public ones. Treat it as a secret if it contains a key: it never gets to the website or the log |
 | `SERVICE_AREA` | No, the whole road map | `south,west,north,east`: where drivers can share their place while they are free. On a trip they are followed everywhere |
 | `AMBULANCE_SHARING` | No, `all` | Only with `FLEET_MODE=real`. `own`: an ambulance serves only the patients of its own hospital, unless a dispatcher decides otherwise |
 | `ALERT_WEBHOOK_URL` | No | Where the server sends problems: a webhook of Slack, Discord or Google Chat, or an ntfy topic. Keep it secret. `npm run test:alert` tries it |

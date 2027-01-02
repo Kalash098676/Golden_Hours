@@ -21,6 +21,7 @@ const TEXT = {
   'registration.approve': (what) => `Approved ${what}`,
   'booking.link': (what) => `Made a new booking link${what ? ` for ${what}` : ''}`,
   'area.retry': (what) => `Started the map of ${what} again`,
+  'area.upload': (what) => `Built the map of ${what} with a browser`,
   'registration.reject': (what) => `Rejected ${what}`,
   'signal.priority': (what) => `Asked a simulated signal for priority: ${what}`,
   'signal.withdraw': (what) => `Cancelled a simulated signal request: ${what}`,

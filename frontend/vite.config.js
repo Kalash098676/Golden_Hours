@@ -1,5 +1,6 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
+import { SERVERS } from '../backend/src/areas/overpassServers.js';
 import { SEARCH_ORIGIN } from './src/map/search.js';
 import { tilesFrom } from './src/map/tiles.js';
 
@@ -17,9 +18,10 @@ const siteAddress = { name: 'site-address', transformIndexHtml: (html) => html.r
 function contentPolicy(env) {
   const urls = [env.VITE_BACKEND_URL, env.VITE_STANDBY_URL].filter((address) => address?.trim()).map((address) => new URL(address.trim()).origin);
   const connect = urls.map((origin) => ` ${origin} ${origin.replace(/^http/, 'ws')}`).join('');
+  const roads = SERVERS.map((address) => new URL(address).origin).join(' '); // admins download the roads of new maps
   const policy = [
     "default-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'self'",
-    `img-src 'self' data: ${tilesFrom(env).origin}`, `connect-src 'self' ${SEARCH_ORIGIN}${connect}`,
+    `img-src 'self' data: ${tilesFrom(env).origin}`, `connect-src 'self' ${SEARCH_ORIGIN} ${roads}${connect}`,
   ].join('; ');
   return {
     name: 'content-policy',

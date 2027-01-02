@@ -5,6 +5,7 @@ import { ObjectId } from 'mongodb';
 const toPublic = ({ _id, ...rest }) => ({ id: _id, ...rest });
 
 const outdated = (format) => ({ status: 'READY', builtIn: { $ne: true }, mapFormat: { $not: { $gte: format } } }); // also those without a version
+const WAITS = { status: { $in: ['PENDING', 'FAILED'] }, builtIn: { $ne: true } };
 
 export function createAreaRepository(db) {
   const collection = db.collection('areas');
@@ -40,10 +41,10 @@ export function createAreaRepository(db) {
     move: (id, from, changes) => change({ _id: id, status: from }, { $set: changes }),
 
     /** The next map to build. It is BUILDING from now on. */
-    takeNext: (now) => change({ status: 'PENDING', nextTryAt: { $lte: now } }, { $set: { status: 'BUILDING' } }, { sort: { nextTryAt: 1 } }),
+    takeNext: (now) => change({ status: 'PENDING', nextTryAt: { $lte: now } }, { $set: { status: 'BUILDING', takenBy: null } }, { sort: { nextTryAt: 1 } }),
 
     /** Like takeNext(), but also before its time and after it failed. @param {string[]} except  ids */
-    takeWaiting: (except) => change({ _id: { $nin: except }, status: { $in: ['PENDING', 'FAILED'] } }, { $set: { status: 'BUILDING' } }, { sort: { createdAt: 1 } }),
+    takeWaiting: (except) => change({ _id: { $nin: except }, status: { $in: ['PENDING', 'FAILED'] } }, { $set: { status: 'BUILDING', takenBy: null } }, { sort: { createdAt: 1 } }),
 
     /** When the next one may be tried again. Null: nothing is waiting. */
     async nextTryAt() {
@@ -55,7 +56,23 @@ export function createAreaRepository(db) {
      * The next map of an older version. The area stays READY with it. Nobody else takes it for a while.
      * @param {number} format  the version of today, see areas/mapFormat.js
      */
-    takeOutdated: (format, now, untilTaken) => change({ ...outdated(format), $or: [{ renewAt: null }, { renewAt: { $lte: now } }] }, { $set: { renewAt: untilTaken } }, { sort: { renewAt: 1 } }),
+    takeOutdated: (format, now, untilTaken) => change({ ...outdated(format), $or: [{ renewAt: null }, { renewAt: { $lte: now } }] }, { $set: { renewAt: untilTaken, takenUntil: untilTaken, takenBy: null } }, { sort: { renewAt: 1 } }),
+
+    /**
+     * Lends a map that waits, has failed or is outdated to the browser of an admin. Null: somebody else has it.
+     * @param {string} code  who brings the same one back may build the map
+     */
+    lend: (id, code, format, now, until) => change(
+      { _id: id, $and: [{ $or: [WAITS, outdated(format)] }, { $or: [{ takenUntil: null }, { takenUntil: { $lte: now } }] }] },
+      { $set: { takenBy: code, takenUntil: until }, $max: { nextTryAt: until, renewAt: until } }, // the queue of the server leaves it alone too
+    ),
+    /** The roads are here. A new map is BUILDING from now on, an outdated one stays READY. */
+    async takeLent(id, code, format, until) {
+      const taken = { takenBy: null, takenUntil: until };
+      return await change({ _id: id, takenBy: code, ...WAITS }, { $set: { ...taken, status: 'BUILDING' } })
+        ?? change({ _id: id, takenBy: code, ...outdated(format) }, { $set: { ...taken, renewAt: until } });
+    },
+    giveBack: (id, code) => change({ _id: id, takenBy: code }, { $set: { takenBy: null, takenUntil: null } }),
 
     /** When the next one may be tried. Null: every map is new. */
     async nextOutdatedAt(format) {
@@ -64,7 +81,7 @@ export function createAreaRepository(db) {
     },
 
     async releaseUnfinished() {
-      await collection.updateMany({ status: 'BUILDING' }, { $set: { status: 'PENDING', nextTryAt: new Date() } });
+      await collection.updateMany({ status: 'BUILDING' }, { $set: { status: 'PENDING', nextTryAt: new Date(), takenUntil: null } });
     },
   };
 }

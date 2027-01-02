@@ -65,6 +65,9 @@ export function readConfig(env = process.env) {
   const maxLiveRoads = wholeNumber('MAX_LIVE_ROADS', 65_000, 10_000_000); // about 100 MB, see docs/MULTI_AREA.md
   const areaMarginKm = Number(env.AREA_MARGIN_KM?.trim() || 1);
   if (!(areaMarginKm >= 0 && areaMarginKm <= 3)) problems.push('AREA_MARGIN_KM must be a number from 0 to 3');
+  const overpassUrl = env.OVERPASS_URL?.trim() || null;
+  // It can contain a key, so the message does not repeat it.
+  if (overpassUrl && !(URL.canParse(overpassUrl) && /^(https:|http:\/\/(127\.0\.0\.1|localhost)[:/])/.test(overpassUrl))) problems.push('OVERPASS_URL must be a complete https address, such as https://example.org/api/interpreter');
   const areaIdleMinutes = wholeNumber('AREA_IDLE_MINUTES', 10, 1440);
 
   const trackerSecret = env.TRACKER_SECRET?.trim() || null;
@@ -116,6 +119,7 @@ export function readConfig(env = process.env) {
     maxLiveAreas,
     maxLiveRoads,
     areaIdleMinutes,
+    overpassUrl,
     areaMarginKm,
     trackerSecret,
     standby: standby === 'on',

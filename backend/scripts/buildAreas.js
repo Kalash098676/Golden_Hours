@@ -4,6 +4,7 @@
 //   npm run build:areas
 
 import { buildInWorker } from '../src/areas/buildInWorker.js';
+import { serversWith } from '../src/areas/osm.js';
 import { createAreaSystem } from '../src/areas/system.js';
 import { readConfig } from '../src/config.js';
 import { connectDb } from '../src/db/connect.js';
@@ -23,7 +24,7 @@ try {
   await claimDatabase(db, config); // not with an older or newer database
   const areas = createAreaRepository(db);
   const { queue } = createAreaSystem({
-    config, build: buildInWorker, builtIn: null, getHub: () => null, onBuild: ({ name, status }) => { if (status === 'BUILDING') console.log(`Building the map of ${name}…`); },
+    config, build: (input) => buildInWorker(input, { servers: serversWith(config.overpassUrl) }), builtIn: null, getHub: () => null, onBuild: ({ name, status }) => { if (status === 'BUILDING') console.log(`Building the map of ${name}…`); },
     repos: {
       areas, graphs: createAreaGraphRepository(db),
       of: (id) => ({ hospitals: createHospitalRepository(db, id), ambulances: createAmbulanceRepository(db, id), signals: createSignalRepository(db, id) }),

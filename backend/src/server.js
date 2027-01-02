@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { countRoads } from './areas/buildArea.js';
 import { buildInWorker } from './areas/buildInWorker.js';
 import { DEFAULT_AREA } from './areas/geometry.js';
+import { serversWith } from './areas/osm.js';
 import { createAreaSystem } from './areas/system.js';
 import { createSessions } from './auth/sessions.js';
 import { createVault } from './auth/twoFactor.js';
@@ -143,7 +144,7 @@ async function main() {
     centre: [(bbox.south + bbox.north) / 2, (bbox.west + bbox.east) / 2], roadCount: countRoads(graph), signalCount: graph.junctions.list.length,
   });
   const system = createAreaSystem({
-    repos, config, build: buildInWorker, getHub: () => hub, tell: monitor.tell, onOpen: prepareCrews,
+    repos, config, build: (input) => buildInWorker(input, { servers: serversWith(config.overpassUrl) }), getHub: () => hub, tell: monitor.tell, onOpen: prepareCrews,
     builtIn: { graph, demand: await readDataFile('demand.json'), waitingSpots: await readDataFile('waitingSpots.json') },
     runtimeOptions: { mayDecide, takeOver: leadership !== null, onReplaced: () => onReplaced() },
     ...(realOnly && { onFatal: () => shutdown(1, { crashed: true, lastWords: 'The simulation stopped because of an error. The server restarts.' }) }),
@@ -167,6 +168,7 @@ async function main() {
     areas: manager,
     areaRecords: repos.areas,
     onRetry: system.queue.wake,
+    mapHelp: realOnly ? null : { ...system.queue, roadBoxOf: system.roadBoxOf },
     onNewArea: system.queue.wake,
     reposOf: repos.of,
     bookings: realOnly ? null : { find: createBookingLinkRepository(db).find, secret: config.jwtSecret },

@@ -31,21 +31,38 @@ ambulances, patients, routes and **simulated** signals. Nobody edits code for a 
 1. An admin approves the hospital. Its area is `PENDING`.
 2. The queue takes one area at a time: `BUILDING`. A thread of its own downloads the roads and builds the graph, so that calls elsewhere go on.
 3. The hospital and its ambulances must be within 300 m of a road. Then the map is saved in GridFS (`areaGraphs`), and the area is `READY`.
-4. If OpenStreetMap does not answer, it is tried up to 5 times, after 30 seconds, 2, 10 and 30 minutes. Then the area is `FAILED`, with the reason. An admin can start it again.
+4. If OpenStreetMap does not answer, it is tried up to 5 times, after 30 seconds, 2, 10 and 30 minutes. Then the area is `FAILED`, with the reason. An admin can start it again. If OpenStreetMap refused the server, a browser can help, see below.
 5. After a restart an unfinished map starts again.
 
 ### If the server cannot download
 
 The public servers of OpenStreetMap refuse many addresses of cloud providers. On 2 January 2027 a free server at Render got no answer from the first one and "too many requests" from the second, while both
-answered a normal computer within seconds. Then build the map on a computer with `backend/.env`, after each approval:
+answered a normal computer within seconds. There are three ways around it.
 
-```
-cd backend
-npm run build:areas
-```
+**1. The browser of an admin (nothing to install).** The server always tries first. If it is refused and an admin has the page **Manage** open, that browser does the work by itself:
 
-It builds every map that waits or has failed, and saves it in the same database. The server can run meanwhile and uses the map at once. The same problem can stop the renewal of older maps (see below). Then the
-old map stays in use.
+1. It borrows the map. The server answers with the question for OpenStreetMap (the same `roadQuery()`) and the box. For 5 minutes nobody else builds this map.
+2. It asks each public server once, leaves out the points outside the box, compresses the rest and uploads it.
+3. The server checks everything and builds the map in its usual thread. Then the area is `READY`.
+
+The page shows each step. It builds one map at a time and starts each only once by itself. After a failure it waits at least a minute, and then **Build map now** under **Manage > Areas** tries again. The button also works for a map
+that has failed and for one from an older version. Meanwhile the hospital reads "Your map is waiting for an administrator". Server and browser share one queue, so a map is never built twice. A map is never replaced during an open
+call, also not if the call comes during the upload. The old map works until the new one is ready.
+
+**2. An own or paid server.** Set `OVERPASS_URL`. It is asked before the public ones. Browsers never learn this address.
+
+**3. A command.** On a computer with `backend/.env`: `npm run build:areas` in `backend`. It builds every new map that waits or has failed and saves it in the same database, also while the server runs.
+
+Measured on 2 January 2027 with real roads, a server that could not reach OpenStreetMap and 256 MB for JavaScript:
+
+| Area of 3 km in Delhi, through the browser | |
+|---|---|
+| From the approval to the ready map | 13 s |
+| Upload | 0.6 MB, unpacked 4.5 MB |
+| Most memory of the server | 234 MB, 129 MB before |
+| Map | 12,033 roads, signals at 86 junctions: the same as when the server downloads them |
+
+The largest area that can be chosen, 5 km in Mumbai, is an upload of about 1.4 MB, 8 MB unpacked. The limits are 8 and 50 MB.
 
 ## Which roads a map has
 

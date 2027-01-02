@@ -1,7 +1,15 @@
 // How far the map of a new hospital is.
 
-/** @param {object} map  status, error, roadCount and signalCount from the server */
-export function MapState({ map: { status, error, roadCount, signalCount } }) {
+/** @param {object} map  status, error, roadCount, signalCount and waitsForAdmin from the server */
+export function MapState({ map: { status, error, roadCount, signalCount, waitsForAdmin } }) {
+  if (waitsForAdmin) {
+    return (
+      <div role="status">
+        <h2>Your map is waiting for an administrator</h2>
+        <p>OpenStreetMap did not give the roads to our server. An administrator has to start the download. You do not have to do anything, and this page checks by itself.</p>
+      </div>
+    );
+  }
   if (status === 'FAILED') {
     return (
       <div role="alert">
