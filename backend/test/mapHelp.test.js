@@ -112,21 +112,15 @@ test('a browser that gives up, or is closed, blocks the map only for a while', a
   assert.equal((await upload(area.id, second.code, gzipSync('{}'))).status, 409);
 
   // It leaves in the middle of the upload. The next one is not locked out.
-  const startUpload = async () => {
-    const socket = connect(server.port, '127.0.0.1');
-    await once(socket, 'connect');
-    const state = { socket, isRefused: false };
-    socket.once('data', () => { state.isRefused = true; }); // an unfinished upload gets no answer, unless it is refused
-    socket.write(`POST /api/areas/${area.id}/roads/${third.code} HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer ${admin}\r\nContent-Type: application/gzip\r\nContent-Length: 5000\r\n\r\nabc`);
-    return state;
-  };
-  let unfinished = await startUpload();
-  await until(async () => {
-    // Our look below is an upload too. If it came first, the unfinished one was refused and has to start again.
-    if (unfinished.isRefused) { unfinished.socket.destroy(); unfinished = await startUpload(); }
-    return (await upload(area.id, third.code, '')).body.error.code === 'UPLOAD_BUSY';
-  }, 'the upload');
-  unfinished.socket.destroy();
+  const socket = connect(server.port, '127.0.0.1');
+  await once(socket, 'connect');
+  socket.write(`POST /api/areas/${area.id}/roads/${third.code} HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer ${admin}\r\nContent-Type: application/gzip\r\nContent-Length: 5000\r\nExpect: 100-continue\r\n\r\n`);
+  const [answer] = await once(socket, 'data'); // the server has the request. Without this, the next one could overtake it
+  assert.match(String(answer), /^HTTP\/1\.1 100 Continue\r\n\r\n$/);
+  socket.write('abc');
+  const other = await upload(area.id, third.code, '');
+  assert.deepEqual([other.status, other.body.error.code], [409, 'UPLOAD_BUSY']);
+  socket.destroy();
   const roads = gzipSync(JSON.stringify(await answerTo(third.query)));
   await until(async () => (await upload(area.id, third.code, roads)).status === 200, 'the second upload');
 });
