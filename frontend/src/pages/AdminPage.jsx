@@ -4,6 +4,7 @@ import {
   moveAmbulance, rejectRegistration, removeAmbulance, removeHospital, resetHospitalPassword, updateHospital, updateSignal,
 } from '../api/rest.js';
 import AdminOverview from '../components/AdminOverview.jsx';
+import AreaList from '../components/AreaList.jsx';
 import AuditLog from '../components/AuditLog.jsx';
 import { NumberField, PlaceField, SpecialtyFields } from '../components/HospitalFields.jsx';
 import EmptyState from '../components/EmptyState.jsx';
@@ -143,12 +144,12 @@ export default function AdminPage({ onRequests }) {
       <p className="muted">Hospitals that filled in the public registration page. Approving adds the hospital, its ambulances and a login for the hospital, which then adds its own drivers.</p>
       {requests.length === 0 ? <EmptyState icon="check" title="No requests are waiting">Share the address of the <a href="#/register">registration page</a> with a hospital.</EmptyState> : (
         <ul className="rows">
-          {requests.map(({ id, hospital: { name, specialties, totalBeds }, ambulances: asked }) => (
+          {requests.map(({ id, hospital: { name, specialties, totalBeds }, ambulances: asked, radiusKm }) => (
             <li key={id}>
               <strong>{name}</strong>
-              <span className="muted">{specialties.join(', ')} · beds: {totalBeds} · ambulances: {asked.length}</span>
+              <span className="muted">{specialties.join(', ')} · beds: {totalBeds} · ambulances: {asked.length}{radiusKm && ` · own area of ${radiusKm} km`}</span>
               <span className="buttons">
-                <button type="button" className="primary" onClick={() => change(`${name} approved. It is on the live map now.`, () => approveRegistration(id))}>Approve</button>
+                <button type="button" className="primary" onClick={() => change(radiusKm ? `${name} approved. Its map is being built now, see Areas.` : `${name} approved. It is on the live map now.`, () => approveRegistration(id))}>Approve</button>
                 <RemoveButton label="Reject" onConfirm={() => change(`${name} rejected.`, () => rejectRegistration(id))} />
               </span>
             </li>
@@ -198,6 +199,7 @@ export default function AdminPage({ onRequests }) {
           { key: 'ambulances', label: 'Ambulances', count: ambulances.length, content: ambulanceForms },
           { key: 'hospitals', label: 'Hospitals', count: hospitals.length, content: hospitalForms },
           { key: 'requests', label: 'Requests', count: requests.length, content: requestList },
+          { key: 'areas', label: 'Areas', content: <AreaList /> },
           { key: 'signals', label: 'Signals', count: signals.length, content: signalForms },
           { key: 'users', label: 'Users', content: <UserList /> },
           { key: 'activity', label: 'Activity', content: <AuditLog /> },

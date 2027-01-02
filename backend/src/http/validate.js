@@ -35,14 +35,15 @@ export function requireSpecialties(value) {
   return [...new Set(value)];
 }
 
-/** Checks a new hospital and returns it ready to save. All its beds start free. */
+/** Checks a new hospital and returns it ready to save. All its beds start free. @param {object | null} graph  null: its map is built later */
 export function requireHospitalDetails(graph, body) {
   const name = typeof body.name === 'string' ? body.name.trim() : '';
   if (name.length < 3 || name.length > 60) throw invalidInput('name must have 3 to 60 characters');
   const specialties = requireSpecialties(body.specialties);
   const totalBeds = requireWholeNumber(body.totalBeds, 'totalBeds', { ...BEDS, min: 1 });
-  const node = requireNodeNear(graph, body.position, 'position');
-  return { name, position: body.position, nodeId: node.id, specialties, totalBeds, freeBeds: totalBeds };
+  const nodeId = graph ? requireNodeNear(graph, body.position, 'position').id : null;
+  requirePosition(body.position, 'position');
+  return { name, position: body.position, ...(nodeId && { nodeId }), specialties, totalBeds, freeBeds: totalBeds };
 }
 
 /** Checks the type and severity of a new emergency or race. */

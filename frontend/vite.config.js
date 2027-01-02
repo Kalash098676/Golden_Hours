@@ -1,5 +1,6 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
+import { SEARCH_ORIGIN } from './src/map/search.js';
 import { tilesFrom } from './src/map/tiles.js';
 
 const backend = process.env.BACKEND_URL ?? 'http://127.0.0.1:4000';
@@ -18,7 +19,7 @@ function contentPolicy(env) {
   const connect = urls.map((origin) => ` ${origin} ${origin.replace(/^http/, 'ws')}`).join('');
   const policy = [
     "default-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'self'",
-    `img-src 'self' data: ${tilesFrom(env).origin}`, `connect-src 'self'${connect}`,
+    `img-src 'self' data: ${tilesFrom(env).origin}`, `connect-src 'self' ${SEARCH_ORIGIN}${connect}`,
   ].join('; ');
   return {
     name: 'content-policy',

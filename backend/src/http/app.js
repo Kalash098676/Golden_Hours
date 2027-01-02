@@ -48,7 +48,7 @@ function onlyArea(deps) {
 /** New logins belong to the area of whoever makes them, and an admin sees the logins of the area on the screen. */
 const usersIn = (users, areaId) => ({
   ...users,
-  insert: (user) => users.insert(user.role === 'admin' ? user : { ...user, areaId }),
+  insert: (user) => users.insert(user.role === 'admin' ? user : { areaId, ...user }),
   listAll: async () => (await users.listAll()).filter((user) => user.role === 'admin' || (user.areaId ?? DEFAULT_AREA) === areaId),
 });
 

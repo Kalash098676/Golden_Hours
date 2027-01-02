@@ -2,6 +2,8 @@
 // survives a page refresh but is cleared when the tab closes. A driver can
 // choose to stay logged in on the phone, and only then localStorage is used.
 
+import { chooseArea } from './area.js';
+
 const KEY = 'goldenhour.session';
 let onEnd = () => {};
 let kept = false; // this tab uses the login that stays on the phone
@@ -44,6 +46,7 @@ export function saveSession({ kept: keep = false, ...next }) {
 /** Logs out and tells the app, for example after the token has expired. */
 export function endSession(message = '') {
   use(kept ? 'localStorage' : 'sessionStorage', (storage) => storage.removeItem(KEY));
+  chooseArea(null);
   session = null;
   kept = false;
   onEnd(message);

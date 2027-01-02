@@ -33,6 +33,7 @@ export function visibleTo(user, message, ownerOf = () => null) {
         payload: {
           ...ownState(user, payload),
           emergencies: payload.emergencies.filter((emergency) => emergency.ambulanceId === user.ambulanceId).map(ownJob),
+          ...(payload.trips && { trips: payload.trips.filter(({ ambulanceId }) => ambulanceId === user.ambulanceId) }),
           hospitals: [],
           congestion: [],
         },
@@ -42,6 +43,7 @@ export function visibleTo(user, message, ownerOf = () => null) {
     case 'emergency.updated':
       return payload.ambulanceId === user.ambulanceId ? { type, payload: ownJob(payload) } : null;
     case 'route.updated':
+    case 'trip.updated':
       return payload.ambulanceId === user.ambulanceId ? message : null;
     default:
       return null;
@@ -62,6 +64,7 @@ function visibleToHospital(hospitalId, message, ownerOf) {
           emergencies: payload.emergencies.filter((emergency) => isCallOf(hospitalId, emergency, ownerOf)),
           hospitals: hideBeds({ role: 'dispatcher', hospitalId }, payload.hospitals, ({ id }) => id),
           signals: [],
+          ...(payload.trips && { trips: payload.trips.filter(({ ambulanceId }) => isOwn(ambulanceId)) }),
         },
       };
     case 'state':
@@ -71,6 +74,7 @@ function visibleToHospital(hospitalId, message, ownerOf) {
       // It went to an ambulance of another hospital, so the page has to forget it.
       return isOwn(payload.reassigned?.at(-1)?.from) ? { type: 'emergency.hidden', payload: { id: payload.id } } : null;
     case 'route.updated':
+    case 'trip.updated':
       return isOwn(payload.ambulanceId) ? message : null;
     case 'hospital.updated':
       return payload.id === hospitalId ? message : null;
@@ -82,7 +86,9 @@ function visibleToHospital(hospitalId, message, ownerOf) {
 }
 
 /** Which other ambulances had the job, what a dispatcher decided, who took the call, what hospitals answered and what failed is not for drivers. */
-const ownJob = ({ reassigned, cancelled, closed, problems, requestKey, createdBy, forHospital, noOwnAmbulance, hospitalAnswer, refusals, hospitalChanges, suggestion, decision, silences, declined, askPerson, ...job }) => job;
+const ownJob = ({ reassigned, cancelled, closed, problems, requestKey, createdBy, forHospital, noOwnAmbulance, hospitalAnswer, refusals, hospitalChanges, suggestion, decision, silences, declined, askPerson, booking, ...job }) => (
+  booking ? { ...job, booking: { phone: booking.phone, answers: booking.answers } } : job // without the link of the patient
+);
 
 function ownState(user, { tick, simTime, paused, realOnly, ambulances }) {
   return {

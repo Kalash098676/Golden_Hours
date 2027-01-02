@@ -348,6 +348,23 @@ tbody th { color: var(--text); }
 .register label:not(.check) { display: grid; gap: 4px; min-width: 0; color: var(--muted); font-size: 0.875rem; }
 .register .pair { display: grid; grid-template-columns: minmax(0, 1fr) 110px; gap: 12px; }
 .register select, .register input:not([type='checkbox']) { width: 100%; min-width: 0; min-height: 44px; }
+.pick-map { height: 320px; border: 1px solid var(--line); border-radius: 8px; z-index: 0; }
+.pick-hint { margin: 0; }
+.pick-pin { display: grid; place-items: center; width: 100%; height: 100%; border: 2px solid #fff; border-radius: 50%; color: #fff; font-size: 0.85rem; font-weight: 700; box-shadow: 0 1px 5px rgb(23 36 58 / 0.5); }
+.pick-pin.hospital { border-radius: 7px; background: #6b3fc4; }
+.pick-pin.ambulance { border-radius: 6px; background: var(--green-fill); }
+.pick-pin.patient { background: #b3202c; }
+.service-circle { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 8 6; fill: var(--accent); fill-opacity: 0.08; }
+.place-search { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: end; gap: 8px; }
+.place-search > p, .place-search > ul { grid-column: 1 / -1; margin: 0; }
+.place-search button { min-height: 44px; }
+.found-list, .start-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.found-list button { width: 100%; text-align: left; }
+.start-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.register input[type='range'] { padding: 0; accent-color: var(--accent); }
+.area-choice { display: grid; gap: 4px; padding: 0 11px; color: var(--navy-muted); font-size: 0.8125rem; }
+.area-choice select { width: 100%; min-width: 0; min-height: 40px; }
+@media (max-width: 560px) { .place-search { grid-template-columns: 1fr 1fr; } .place-search > label { grid-column: 1 / -1; } }
 .register fieldset { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; border: 0; }
 .register legend { padding: 0; color: var(--muted); font-size: 0.875rem; }
 .register .check { display: flex; align-items: center; gap: 6px; min-height: 36px; }

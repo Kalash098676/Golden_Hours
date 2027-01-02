@@ -1,3 +1,4 @@
+import { getChosenArea } from './area.js';
 import { apiUrl, servers } from './server.js';
 import { endSession, getSession } from './session.js';
 
@@ -11,6 +12,7 @@ async function request(method, path, body, token = getSession()?.token, isRetry 
       headers: {
         ...(body !== undefined && { 'Content-Type': 'application/json' }),
         ...(token && { Authorization: `Bearer ${token}` }),
+        ...(token && getChosenArea() && { 'X-Area': getChosenArea() }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
@@ -40,6 +42,10 @@ export const logOutOnServer = () => fetch(apiUrl('/auth/logout'), { method: 'POS
 export const startTwoFactor = (password, token) => request('POST', '/auth/two-factor/start', { password }, token);
 export const confirmTwoFactor = (code, token) => request('POST', '/auth/two-factor/confirm', { code }, token);
 
+/** The service area of this login: where its map is, and if the map is ready. */
+export const getArea = () => get('/area');
+export const getAreas = () => get('/areas');
+export const retryArea = (id) => request('POST', `/areas/${id}/retry`, {});
 export const getNetwork = () => get('/network');
 export const getFinishedEmergencies = () => get('/emergencies?status=COMPLETED&limit=5');
 export const getSignalPriority = () => get('/signal-priority');
@@ -93,6 +99,8 @@ export const updateSimulation = (changes) => request('PATCH', '/simulation', cha
 export const addCongestion = (area) => request('POST', '/traffic/congestion', area);
 export const removeCongestion = (id) => request('DELETE', `/traffic/congestion/${id}`);
 
+/** Which map the phone of an invitation appears on. */
+export const getPhoneArea = (code) => request('POST', '/phone/area', { code });
 export const getPhones = () => get('/phones');
 export const invitePhone = () => request('POST', '/phones', {});
 export const stopPhones = () => request('DELETE', '/phones');
@@ -136,6 +144,7 @@ export const addDriver = (ambulanceId) => request('POST', '/hospital/drivers', {
 export const setDriverDisabled = (id, disabled) => request('PATCH', `/hospital/drivers/${id}`, { disabled });
 export const resetDriverPassword = (id) => request('POST', `/hospital/drivers/${id}/password`, {});
 /** Junctions to choose from, for visitors without a login. */
+export const getRegistrationOptions = () => get('/registrations/options');
 export const getPlaces = () => get('/registrations/places');
 export const registerHospital = (registration) => request('POST', '/registrations', registration);
 export const getRegistrationStatus = (code) => request('POST', '/registrations/status', { code });

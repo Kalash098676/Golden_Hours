@@ -24,9 +24,11 @@ import SimControls from '../components/SimControls.jsx';
 import Tabs from '../components/Tabs.jsx';
 import TrafficPanel from '../components/TrafficPanel.jsx';
 import { useAttempt } from '../hooks/useAttempt.js';
+import { useArea } from '../state/area.jsx';
 import { useCoverage } from '../hooks/useCoverage.js';
 import { useExpectedCalls } from '../hooks/useExpectedCalls.js';
 import { useMapLayers } from '../hooks/useMapLayers.js';
+import { SignalNote } from '../components/MapState.jsx';
 import { SEVERITIES, TYPES } from '../labels.js';
 import { updateMap } from '../map/applyMessage.js';
 import { fixedPlaces } from '../map/places.js';
@@ -37,10 +39,12 @@ import { initialState, liveReducer } from '../state/liveState.js';
 const CALLS = { getOptions: getAssignmentOptions, assign: assignAmbulance, accepted: enterAccepted, getRoutes: getRouteOptions, chooseRoute, cancel: cancelEmergency, close: closeTrip, explain: explainDecision, getHospitals: getHospitalOptions, changeHospital, getPatientPlace };
 const ADMIN_CALLS = { ...CALLS, erasePatientPlace };
 const DAY_MS = 86_400_000;
+const AREA_ZOOM = 11; // far enough out for the largest area
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 export default function LivePage({ user, onConnection }) {
   const canAdmin = user.role === 'admin';
+  const area = useArea();
   const mapElement = useRef(null);
   const cityMap = useRef(null);
   const handleMapClick = useRef(null);
@@ -67,13 +71,15 @@ export default function LivePage({ user, onConnection }) {
   const realOnly = live.sim?.realOnly === true;
   const shadow = live.sim?.shadow === true; // people dispatch elsewhere, and this page only records it
   const offline = connection !== 'live' || !live.sim;
-  const coverage = useCoverage({ live, cityMap, load: getCoverage, active: !offline && !ownHospital, setError });
-  const expected = useExpectedCalls({ live, cityMap, load: getExpectedCalls, active: !offline && !ownHospital, setError });
+  const coverage = useCoverage({ live, cityMap, load: getCoverage, active: !offline && !ownHospital && area.hasPredictions, setError });
+  const expected = useExpectedCalls({ live, cityMap, load: getExpectedCalls, active: !offline && !ownHospital && area.hasPredictions, setError });
   const layers = useMapLayers(cityMap);
 
   useEffect(() => {
     // The map is created once, so its click handler looks up the latest function.
     const map = createCityMap(mapElement.current, {
+      centre: area.centre,
+      minZoom: AREA_ZOOM,
       onClick: (position) => handleMapClick.current(position),
       onFollowEnd: () => setFollowed(null),
       onAmbulance: (id) => handleAmbulance.current(id),
@@ -143,7 +149,7 @@ export default function LivePage({ user, onConnection }) {
       map.destroy();
       onConnection(null);
     };
-  }, [onConnection, setError]);
+  }, [area.centre, onConnection, setError]);
 
   useEffect(() => { cityMap.current.setPin(place); }, [place]);
   useEffect(() => { cityMap.current.setPhones(phones); }, [phones]);
@@ -229,7 +235,7 @@ export default function LivePage({ user, onConnection }) {
   /** Handy for a quick look: a random patient at a random junction. */
   function addRandomEmergency() {
     attempt(() => createEmergency({
-      type: pick(Object.keys(TYPES)), severity: Number(pick(Object.keys(SEVERITIES))), position: pick(city.junctions).position,
+      type: pick(Object.keys(TYPES)), severity: Number(pick(Object.keys(SEVERITIES))), position: city.junctions.length > 0 ? pick(city.junctions).position : pick(city.roads)[0],
     }));
   }
 
@@ -280,7 +286,7 @@ export default function LivePage({ user, onConnection }) {
           </p>
         )}
         <Notices notices={live.notices} onExpire={removeNotice} />
-        <MapLegend layers={layers} expected={ownHospital ? null : expected} realOnly={realOnly} hasBackground />
+        <MapLegend layers={layers} expected={ownHospital || !area.hasPredictions ? null : expected} realOnly={realOnly} hasBackground />
         {followedAmbulance && !place && (
           <RouteCard ambulance={followedAmbulance} emergencies={live.emergencies} junctions={city?.junctions ?? []} onClose={() => follow(null)} realOnly={realOnly} city={city} requests={live.priority.requests} />
         )}
@@ -329,7 +335,7 @@ export default function LivePage({ user, onConnection }) {
                   />
                   {shadow && <MissedCall disabled={offline} />}
                   {/* It follows made-up calls, so it is no advice for real ambulances. */}
-                  {!realOnly && !ownHospital && <MoveSuggestion suggestion={coverage.data?.suggestion} disabled={offline} onMove={moveAmbulance} />}
+                  {!realOnly && !ownHospital && area.hasPredictions && <MoveSuggestion suggestion={coverage.data?.suggestion} disabled={offline} onMove={moveAmbulance} />}
                   <FleetList ambulances={live.ambulances} followed={followed} onFollow={follow} realOnly={realOnly} />
                   {realOnly && <CrewDuty disabled={offline} />}
                   {!ownHospital && <PhonePanel phones={phones} disabled={offline} onShow={(position) => cityMap.current.showPlace(position)} />}
@@ -388,6 +394,8 @@ export default function LivePage({ user, onConnection }) {
                     ) : (
                       <p className="muted">Loading…</p>
                     )}
+                    {area.signalCount !== null && !realOnly && <p className="muted"><SignalNote count={area.signalCount} /></p>}
+                    {!area.hasPredictions && <p className="muted">This area has no traffic predictions yet. Times are estimated from the speed limits, without live traffic.</p>}
                     <label className="toggle">
                       <input type="checkbox" checked={showRoads} onChange={toggleRoads} /> Show road graph
                     </label>
@@ -395,7 +403,7 @@ export default function LivePage({ user, onConnection }) {
                 </>
               ),
             },
-          ].filter(({ key }) => !ownHospital || key === 'dispatch')}
+          ].filter(({ key }) => (!ownHospital || key === 'dispatch') && (key !== 'coverage' || area.hasPredictions))}
         />
       </aside>
     </div>

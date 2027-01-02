@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import AreaChoice from './AreaChoice.jsx';
 import Icon from './Icon.jsx';
 import Logo from './Logo.jsx';
 import StatusBadge from './StatusBadge.jsx';
@@ -18,7 +19,7 @@ function saveNarrow(narrow) {
 }
 
 /** The menu after the login: on the left, or along the bottom edge of a phone. */
-export default function Sidebar({ pages, current, user, requests, connection, onNarrow, onLogOut }) {
+export default function Sidebar({ pages, current, user, requests, connection, onNarrow, onArea, onLogOut }) {
   const [narrow, setNarrow] = useState(readNarrow);
 
   function fold() {
@@ -30,6 +31,7 @@ export default function Sidebar({ pages, current, user, requests, connection, on
   return (
     <header className="sidebar">
       <Logo />
+      {user.role === 'admin' && <AreaChoice onChange={onArea} />}
       <nav aria-label="Pages">
         {pages.map(({ path, label, icon }) => (
           <a key={path} href={`#/${path}`} title={narrow ? label : undefined} aria-current={path === current ? 'page' : undefined}>

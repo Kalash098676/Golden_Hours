@@ -12,8 +12,14 @@ function requireCode({ code }) {
 }
 
 /** For the phone itself. The code comes in the body, because addresses end up in logs. */
-export function phoneRoutes({ graph, phones }) {
+export function phoneRoutes({ graph, phones, area = null }) {
   const router = Router();
+  // So that the phone can move its place to the right map before it sends anything.
+  router.post('/area', (req, res) => {
+    const code = requireCode(requireObject(req.body, ['code']));
+    if (area && !phones.has(code)) throw new HttpError(410, 'LINK_ENDED', 'This link has ended. Ask for a new one.');
+    res.json({ name: area?.name ?? null, centre: area?.centre ?? null, bbox: area?.bbox ?? null });
+  });
   router.post('/position', (req, res) => {
     const body = requireObject(req.body, ['code', 'position']);
     const code = requireCode(body);

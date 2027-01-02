@@ -103,7 +103,7 @@ export const USES = [
   ['station', 'Ambulance station placement', 'Compare possible parking places before a city pays for them.', 'Waiting spots are planned for each part of the day and any number of ambulances.'],
   ['traffic', 'Urban traffic management', 'See what green lights for ambulances cost all other drivers.', 'Measured in a separate experiment with assumed traffic.'],
   ['hospital', 'Hospital access', 'Find streets from which a hospital is too far away.', 'Not built yet. The map shows the drive from ambulances, not to hospitals.'],
-  ['city', 'Smart-city planning', 'Test ideas on a digital copy of the streets first.', 'Works for one area: Indiranagar, Bengaluru.'],
+  ['city', 'Smart-city planning', 'Test ideas on a digital copy of the streets first.', 'Each hospital gets its own area. Predictions exist only for Indiranagar, Bengaluru.'],
 ];
 
 export const FUTURE = [
@@ -135,7 +135,7 @@ export const FAQ = [
   ['I need an ambulance now. Can I call one here?', 'No. Call 112 or 108. GoldenHour is a simulation and cannot send help to anyone.'],
   ['Are the ambulances on the map real?', 'No. The streets are real, but the patients, traffic, signals and nearly all ambulances are simulated. The only exception is a phone whose owner agreed to move an ambulance on the map by GPS.'],
   ['Would help really arrive sooner?', 'In the simulation the average patient is reached sooner, mostly because ambulances wait in better places. Some patients and other drivers wait longer. That is no proof for real roads. It would first have to be tested with real calls and traffic data.'],
-  ['How can my hospital take part?', 'Choose “Register a hospital” and enter your beds, specialties and up to five ambulances. It costs nothing. An administrator checks the request. Save the private link you get, because it is the only way to see the answer. For now, hospitals and ambulances have to be in Indiranagar, Bengaluru.'],
+  ['How can my hospital take part?', 'Choose “Register a hospital” and enter its place, your service area, beds, specialties and up to five ambulances. It costs nothing. An administrator checks the request. Save the private link you get, because it is the only way to see the answer. Then a map of the roads around your hospital is built by itself, in any place that OpenStreetMap knows.'],
   ['Does GoldenHour track my phone?', 'Only if you agree, and only while the page is open. Dispatchers then see where the ambulance is. Only the newest place is kept, and it is never saved. You can also use the driver page without GPS.'],
 ];
 

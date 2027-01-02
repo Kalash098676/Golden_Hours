@@ -49,7 +49,7 @@ export async function startServer({ osm = fakeOsm(), config = {}, kept = {}, man
   const sessions = createSessions({ tokens: createTokens(secret), onEnd: (id) => hub?.endSession(id) });
   const server = createServer(createApp({
     requestLog: { write() {} }, requestLimit: { max: 10_000, windowMs: 60_000 }, areas: manager, areaRecords: repos.areas, onRetry: system.queue.wake, sessions, users, registrations,
-    allowedOrigins: [ORIGIN], pingDb: async () => {}, onBuild: system.queue.wake, secret, repos, config, ...app,
+    allowedOrigins: [ORIGIN], pingDb: async () => {}, onNewArea: system.queue.wake, reposOf: repos.of, ownAreas: { maxRadiusKm: 5 }, ...app,
   }));
   const busy = [];
   for (const area of await repos.areas.listAll()) {

@@ -3,6 +3,8 @@
 import { randomBytes } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 
+/** Somewhere that nobody has prepared. The server builds its map from made-up streets, see fakeOsm.js, or from OpenStreetMap. */
+const PLACE = { display_name: 'Test Road, Delhi', lat: '28.6139', lon: '77.2090' };
 const PHONE = { width: 390, height: 844 };
 const { E2E_ADMIN_PASSWORD, E2E_DRIVER_PASSWORD } = process.env;
 
@@ -52,9 +54,15 @@ test('a hospital joins, and its driver changes how urgent a patient is', async (
   await test.step('register a hospital', async () => {
     await visitor.goto('/#/register');
     await visitor.getByRole('textbox', { name: 'Name' }).fill(name);
-    // The ambulance waits next to the hospital, so its patients come here and not to another one.
-    await visitor.getByLabel('Nearest junction').selectOption({ index: 1 });
-    await visitor.getByLabel('Ambulance 1 waits at').selectOption({ index: 1 });
+    // The test never asks the real search.
+    await visitor.route('https://nominatim.openstreetmap.org/**', (route) => route.fulfill({ json: [PLACE], headers: { 'Access-Control-Allow-Origin': '*' } }));
+    await visitor.getByLabel('Find your hospital').fill('Test Road, Delhi');
+    await visitor.getByRole('button', { name: 'Search' }).click();
+    await visitor.getByRole('button', { name: PLACE.display_name }).click();
+    await visitor.getByLabel('Service radius').fill('1');
+    await visitor.getByRole('button', { name: 'Choose on the map' }).click();
+    await visitor.locator('.pick-map').click({ position: { x: 200, y: 110 } });
+    await expect(visitor.getByText('Ambulance 1 waits at the place you chose')).toBeVisible();
     await visitor.getByLabel('trauma').check();
     await visitor.getByLabel('Choose a password').fill(chosenPassword);
     await visitor.getByRole('button', { name: 'Send for approval' }).click();
@@ -71,6 +79,8 @@ test('a hospital joins, and its driver changes how urgent a patient is', async (
     await expect(admin.getByRole('listitem').filter({ hasText: `Approved ${name}` })).toContainText('admin');
     await visitor.getByRole('button', { name: 'Check now' }).click();
     await expect(visitor.getByRole('heading', { name: `${name} is approved` })).toBeVisible();
+    await expect(visitor.getByRole('heading', { name: 'Ready' })).toBeVisible({ timeout: 90_000 });
+    await expect(visitor.getByText(/traffic signals at \d+ junctions/)).toBeVisible();
     account = await visitor.locator('.big-name').innerText();
   });
 
@@ -128,6 +138,8 @@ test('a hospital joins, and its driver changes how urgent a patient is', async (
   });
 
   await test.step('the patient arrives, and the hospital sees it', async () => {
+    await admin.reload(); // the list of areas has the new one now
+    await admin.getByLabel('Area').selectOption(name);
     await admin.getByRole('link', { name: 'Live map' }).click();
     await admin.getByRole('button', { name: '10x' }).click();
     await expect(phone.getByText('No job right now.')).toBeVisible({ timeout: 60_000 });

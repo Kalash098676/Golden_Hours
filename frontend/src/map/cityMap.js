@@ -4,6 +4,7 @@
 import { tilesFrom } from './tiles.js';
 import L from 'leaflet';
 import { describeBeds, formatDuration, minutesOf } from '../labels.js';
+import { DEFAULT_CENTRE } from './defaultArea.js';
 import { arrowsAlong } from './arrows.js';
 import { mayMoveMap } from './autoView.js';
 import { groupNear } from './groups.js';
@@ -11,7 +12,6 @@ import { createMapTools } from './mapTools.js';
 import { addSample, positionAt, RENDER_DELAY_MS } from './interpolation.js';
 import { streetLabels } from './streets.js';
 
-const CENTER = [12.9784, 77.6408];
 
 /** Builds an icon from text safely: names are never treated as HTML. */
 function labelIcon(className, text, size) {
@@ -83,9 +83,9 @@ const ambulancePopup = (code, location) => popupText(code, [
  * @param {boolean} [options.calm]  true: zoomed out, a junction is one small symbol unless it is held for an ambulance
  * @param {boolean} [options.drawn]  true: draw only our own roads, without tiles from a map service
  */
-export function createCityMap(container, { onClick, onAmbulance, overview = false, onFollowEnd = () => {}, onTilesMissing = () => {}, zoom = 15, wheelZoom = true, calm = false, drawn = false }) {
+export function createCityMap(container, { centre = DEFAULT_CENTRE, minZoom = 13, onClick, onAmbulance, overview = false, onFollowEnd = () => {}, onTilesMissing = () => {}, zoom = 15, wheelZoom = true, calm = false, drawn = false }) {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const map = L.map(container, { center: CENTER, zoom, minZoom: 13, maxZoom: 19, scrollWheelZoom: wheelZoom });
+  const map = L.map(container, { center: centre, zoom, minZoom, maxZoom: 19, scrollWheelZoom: wheelZoom });
   if (drawn) map.attributionControl.addAttribution(tilesFrom().attribution); // the roads come from OpenStreetMap too
   else {
     const { url, attribution } = tilesFrom(import.meta.env);

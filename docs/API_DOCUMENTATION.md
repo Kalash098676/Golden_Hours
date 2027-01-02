@@ -55,8 +55,10 @@ else both are ignored. `409 AREA_NOT_READY` means that the map is still being bu
 | `POST /api/auth/two-factor/confirm` | `code` from the app. Ends the older logins and gives a new `token` and `user` |
 | `POST /api/auth/logout` | Ends this login on the server |
 | `GET /api/registrations/places` | Junctions to choose from in the registration form |
-| `POST /api/registrations` | A hospital asks to join: `name`, `position`, `specialties`, `totalBeds`, `ambulances` (1 to 5 places), `password`. Gives a private `code` |
-| `POST /api/registrations/status` | `code`. Says if the request waits, was approved or was rejected |
+| `GET /api/registrations/options` | `ownArea`: each hospital gets its own area and map. `maxRadiusKm`, `maxAmbulances` |
+| `POST /api/registrations` | A hospital asks to join: `name`, `position`, `radiusKm` (only with `ownArea`), `specialties`, `totalBeds`, `ambulances` (1 to 5 places), `password`. Gives a private `code` |
+| `POST /api/registrations/status` | `code`. Says if the request waits, was approved or was rejected, and in `map` if the map of its area is ready |
+| `POST /api/phone/area` | `code`. The name, middle and sides of the map that this phone appears on |
 | `POST /api/phone/position` | `code` of an invitation, `position`. For a guest phone on the live map |
 | `POST /api/phone/pause` | `code`. Takes the guest phone off the map |
 | `POST /api/tracker/positions` | `position` and `device`, as [Traccar](https://www.traccar.org/configuration-file/) forwards them in JSON. Needs `Authorization: Bearer` with `TRACKER_SECRET`, not a login. Answers `ignored`: `null`, or why the place was not used |
@@ -202,7 +204,7 @@ Each request is about the hospital's own data.
 | `GET /api/areas` | Admin | All service areas and the state of their maps |
 | `POST /api/areas/:id/retry` | Admin | Builds a map again that has failed |
 | `GET /api/registrations` | Admin | Hospitals that wait for an answer |
-| `POST /api/registrations/:id/approve` | Admin | The hospital and its ambulances join |
+| `POST /api/registrations/:id/approve` | Admin | The hospital and its ambulances join. With an own area its map is built now, in the background |
 | `POST /api/registrations/:id/reject` | Admin | Forgets the request's password |
 | `GET /api/phones` | Staff | Guest phones on the map |
 | `POST /api/phones` | Staff | A new invitation link, valid for 2 hours |

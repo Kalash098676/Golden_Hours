@@ -12,6 +12,7 @@ import { useAttempt } from '../hooks/useAttempt.js';
 import { useDriverLocation } from '../hooks/useDriverLocation.js';
 import { createSiren } from '../siren.js';
 import { createStepQueue } from '../stepQueue.js';
+import { useArea } from '../state/area.jsx';
 import { createCityMap } from '../map/cityMap.js';
 
 const sendStep = ({ emergencyId, step, severity, reason }, agoSeconds) => (step ? finishStep({ status: step, emergencyId, agoSeconds }) : setCondition({ emergencyId, severity, reason, agoSeconds }));
@@ -61,6 +62,7 @@ function LocationWarning({ text, location, onTrip, realOnly, hasTracker }) {
 
 /** The server sends drivers only their own data, so this page shows whatever arrives. */
 export default function DriverPage({ user, onConnection }) {
+  const area = useArea();
   const mapElement = useRef(null);
   const firstPanel = useRef(null);
   const cityMap = useRef(null);
@@ -111,7 +113,7 @@ export default function DriverPage({ user, onConnection }) {
   useEffect(() => { followingNow.current = following; }, [following]);
 
   useEffect(() => {
-    const map = createCityMap(mapElement.current, { onClick: (position) => tap.current?.(position), onFollowEnd: () => setFollowing(false) });
+    const map = createCityMap(mapElement.current, { centre: area.centre, minZoom: 11, onClick: (position) => tap.current?.(position), onFollowEnd: () => setFollowing(false) });
     cityMap.current = map;
     let lastMessage = null;
     let current = null; // the job on the page

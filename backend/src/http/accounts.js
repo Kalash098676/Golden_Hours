@@ -7,10 +7,10 @@ const MAX_CODE_NUMBER = 999; // AMB-999
 const LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789'; // without letters and digits that look alike
 
 /** Saves an ambulance under the next free code. It gets no calls until its driver has set it up. */
-export async function createNextAmbulance(ambulances, { homeNodeId, hospitalId }) {
+export async function createNextAmbulance(ambulances, { homeNodeId, position, hospitalId }) {
   const numbers = (await ambulances.listActive()).map(({ code }) => Number(code.replace('AMB-', '')));
   for (let number = Math.max(0, ...numbers) + 1; number <= MAX_CODE_NUMBER; number++) {
-    const ambulance = await ambulances.create({ code: `AMB-${number}`, homeNodeId, hospitalId, duty: 'NEW', mode: null });
+    const ambulance = await ambulances.create({ code: `AMB-${number}`, ...(homeNodeId && { homeNodeId }), ...(position && { position }), hospitalId, duty: 'NEW', mode: null });
     if (ambulance) return ambulance;
   }
   throw new HttpError(409, 'NO_CODES', 'No ambulance codes are free');

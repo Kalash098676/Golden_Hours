@@ -1,3 +1,4 @@
+import { getChosenArea } from './area.js';
 import { servers, socketUrl } from './server.js';
 import { endSession, getSession } from './session.js';
 
@@ -33,7 +34,7 @@ export function openSocket({ onMessage, onStatus }) {
     let lastMessage = 0;
     current.onopen = () => {
       if (closed) current.close();
-      else send('auth', { token: getSession()?.token });
+      else send('auth', { token: getSession()?.token, ...(getChosenArea() && { area: getChosenArea() }) });
     };
     current.onmessage = (event) => {
       if (closed || lost) return;

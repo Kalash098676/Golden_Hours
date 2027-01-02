@@ -3,6 +3,7 @@ import { getRegistrations, logOutOnServer } from './api/rest.js';
 import { endSession, getSession, onStorageChange, saveSession, whenSessionEnds } from './api/session.js';
 import Sidebar, { readNarrow } from './components/Sidebar.jsx';
 import ThemeButton from './components/ThemeButton.jsx';
+import { AreaGate } from './state/area.jsx';
 import { APP_PATHS, isKnown, PUBLIC_PAGES, readPath } from './publicPages.js';
 
 // Each page is a separate download, so the home page does not load the map library.
@@ -44,6 +45,7 @@ export default function App() {
   const [path, setPath] = useState(readPath);
   const [connection, setConnection] = useState(null); // null: this page has no live data
   const [narrow, setNarrow] = useState(readNarrow); // the menu shows only icons
+  const [areaKey, setAreaKey] = useState(''); // an admin has chosen another area, so the page starts again
   const [requests, setRequests] = useState(0); // hospitals that wait for an admin
 
   useEffect(() => {
@@ -123,9 +125,9 @@ export default function App() {
 
   return (
     <div className={`shell${narrow ? ' narrow' : ''}${pages.length === 1 ? ' single' : ''}`}>
-      <Sidebar pages={pages} current={refused ? null : page.path} user={user} requests={requests} connection={connection} onNarrow={setNarrow} onLogOut={logOut} />
+      <Sidebar pages={pages} current={refused ? null : page.path} user={user} requests={requests} connection={connection} onNarrow={setNarrow} onArea={setAreaKey} onLogOut={logOut} />
       <Suspense fallback={<Loading />}>
-        {refused ? <NoAccessPage own={page} /> : <page.Page user={user} onConnection={setConnection} onRequests={setRequests} />}
+        {refused ? <NoAccessPage own={page} /> : <AreaGate key={areaKey}><page.Page user={user} onConnection={setConnection} onRequests={setRequests} /></AreaGate>}
       </Suspense>
     </div>
   );

@@ -30,7 +30,7 @@ export default function HospitalsPage({ user, section }) {
         <div className="join">
           <div>
             <h2>Try it with your hospital</h2>
-            <p>This is a simulation. Patients, beds and traffic are made up, no real ambulance is sent, and nobody is charged. For now it covers only Indiranagar, Bengaluru, with up to five ambulances at the start.</p>
+            <p>This is a simulation. Patients, beds and traffic are made up, no real ambulance is sent, and nobody is charged. You choose your own area of up to 5 km around your hospital, with up to five ambulances at the start.</p>
           </div>
           <a className="cta" href="#/register">Register your hospital</a>
         </div>

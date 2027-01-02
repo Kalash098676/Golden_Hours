@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { pausePhone, sendPhonePosition } from '../api/rest.js';
+import { getPhoneArea, pausePhone, sendPhonePosition } from '../api/rest.js';
 import Logo from '../components/Logo.jsx';
-import { isInArea, shiftToMap } from '../map/shift.js';
+import { isInArea, shiftToMap, sidesOf } from '../map/shift.js';
 import { shareLocation } from '../shareLocation.js';
 
 const LINK_ENDED = 410;
@@ -17,16 +17,20 @@ export default function PhonePage({ code }) {
   const [hidePlace, setHidePlace] = useState(true);
   const [status, setStatus] = useState('');
   const [problem, setProblem] = useState('');
+  const [area, setArea] = useState(null); // the map that the phone appears on
   const hide = useRef(true); // the choice at the moment of pressing the button
+
+  useEffect(() => { getPhoneArea(code).then(setArea, () => {}); }, [code]); // asked again with the button
 
   useEffect(() => {
     if (!sharing) return undefined;
+    const sides = area.bbox ? sidesOf(area.bbox) : undefined;
     let start = null;
     const end = shareLocation({
       toSend(real) {
         // Outside the simulated area the real place is never sent, whatever was chosen.
-        if (!start && (hide.current || !isInArea(real))) start = real;
-        return start ? shiftToMap(real, start) : real;
+        if (!start && (hide.current || !isInArea(real, sides))) start = real;
+        return start ? shiftToMap(real, start, area.centre ?? undefined) : real;
       },
       send: (position) => sendPhonePosition(code, position),
       stop: () => pausePhone(code),
@@ -48,11 +52,17 @@ export default function PhonePage({ code }) {
       setStatus('');
       end();
     };
-  }, [sharing, code]);
+  }, [sharing, code, area]);
 
-  function startSharing() {
+  async function startSharing() {
     if (!navigator.geolocation) {
       setProblem('This browser cannot share a location.');
+      return;
+    }
+    try {
+      if (!area) setArea(await getPhoneArea(code));
+    } catch (error) {
+      setProblem(error.message);
       return;
     }
     hide.current = hidePlace;
@@ -75,7 +85,7 @@ export default function PhonePage({ code }) {
           </>
         ) : (
           <>
-            <p>Someone invited you to appear as an ambulance in a simulation of Indiranagar, Bengaluru.</p>
+            <p>Someone invited you to appear as an ambulance in a simulation{area && ` of ${area.name}`}.</p>
             <ul>
               <li>Logged-in staff of this simulator see your phone move on their map.</li>
               <li>Only your newest position is kept, and it is not saved.</li>
