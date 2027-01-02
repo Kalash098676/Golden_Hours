@@ -19,8 +19,11 @@ import { memoryRegistrations, memoryRepos } from './memoryRepos.js';
 
 const ORIGIN = 'http://test.local';
 
+const WAIT_MS = 120_000; // by the clock: an arrival takes 22 to 40 s on Linux
+
 export async function until(check, what = 'it') {
-  for (let i = 0; i < 1500; i++) {
+  const end = performance.now() + WAIT_MS;
+  while (performance.now() < end) {
     const result = await check();
     if (result) return result;
     await new Promise((resolve) => { setTimeout(resolve, 10); });
