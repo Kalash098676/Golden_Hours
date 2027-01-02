@@ -1,6 +1,9 @@
 import { MongoClient } from 'mongodb';
 import { KEEP_DAYS } from './repositories/audit.js';
 
+/** [collection, field]. Before there were areas, each field was unique alone, see MIGRATIONS in databaseKind.js. */
+export const UNIQUE_IN_AREA = [['ambulances', 'code'], ['hospitals', 'name'], ['signals', 'junctionId']];
+
 /** Connects and checks that the database answers, or throws within 8 seconds. */
 export async function connectDb({ mongoUri, mongoDb }) {
   const client = new MongoClient(mongoUri, { serverSelectionTimeoutMS: 8000 });
@@ -29,19 +32,20 @@ export async function ensureIndexes(db) {
     db.collection('endedLogins').createIndex({ until: 1 }, { expireAfterSeconds: 0 }),
     db.collection('registrations').createIndex({ codeHash: 1 }, { unique: true }),
     db.collection('registrations').createIndex({ status: 1, createdAt: 1 }),
-    db.collection('races').createIndex({ createdAt: -1 }),
-    db.collection('ambulances').createIndex({ code: 1 }, { unique: true }),
-    db.collection('hospitals').createIndex({ name: 1 }, { unique: true }),
-    db.collection('signals').createIndex({ junctionId: 1 }, { unique: true }),
+    db.collection('races').createIndex({ areaId: 1, createdAt: -1 }),
+    // Names and codes are unique in their area. Two areas that overlap hold the same junction of OpenStreetMap.
+    ...UNIQUE_IN_AREA.map(([name, field]) => db.collection(name).createIndex({ areaId: 1, [field]: 1 }, { unique: true })),
+    db.collection('areas').createIndex({ status: 1, nextTryAt: 1 }),
+    db.collection('auditLog').createIndex({ areaId: 1, _id: -1 }),
     db.collection('signalDecisions').createIndex({ junctionId: 1, createdAt: -1 }),
     db.collection('signalDecisions').createIndex({ runId: 1, simTime: -1 }),
     db.collection('congestionEvents').createIndex({ runId: 1, startsAt: 1 }),
     db.collection('segmentPredictions').createIndex({ modelVersion: 1, edgeId: 1 }, { unique: true }),
     db.collection('modelMetrics').createIndex({ modelVersion: 1 }, { unique: true }),
-    db.collection('emergencies').createIndex({ status: 1, severity: 1, createdAt: 1 }),
+    db.collection('emergencies').createIndex({ areaId: 1, status: 1, severity: 1, createdAt: 1 }),
     db.collection('emergencies').createIndex({ ambulanceId: 1, createdAt: -1 }),
     db.collection('emergencies').createIndex({ hospitalId: 1, status: 1 }),
-    db.collection('emergencies').createIndex({ createdAt: -1 }),
+    db.collection('emergencies').createIndex({ areaId: 1, createdAt: -1 }),
     db.collection('emergencies').createIndex({ requestKey: 1 }, { sparse: true }),
     db.collection('emergencies').createIndex({ 'severityLog.by': 1 }),
   ]);

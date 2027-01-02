@@ -5,7 +5,7 @@
 import { isCallOf } from '../core/ownership.js';
 import { HttpError } from './errors.js';
 
-const OPEN = [/^GET \/(network|ambulances|hospitals)$/, /^(GET|POST) \/emergencies(\/|$)/, /^POST \/ambulances\/[^/]+\/duty$/, /^GET \/auth\//];
+const OPEN = [/^GET \/(network|ambulances|hospitals|area)$/, /^(GET|POST) \/emergencies(\/|$)/, /^POST \/ambulances\/[^/]+\/duty$/, /^GET \/auth\//];
 
 /** The hospital that limits this login, or null for an admin or a dispatcher of the whole service. */
 export const scopeOf = ({ role, hospitalId }) => (role === 'dispatcher' && hospitalId ? hospitalId : null);

@@ -1,4 +1,4 @@
-export const TEST_DB = 'goldenhour_e2e';
+export const TEST_DB = `goldenhour_e2e${process.env.E2E_SLOT ? `_${process.env.E2E_SLOT}` : ''}`;
 
 const LOCAL = /^mongodb:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/?$/;
 

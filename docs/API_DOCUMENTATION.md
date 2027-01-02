@@ -35,6 +35,13 @@ took more than a second.
 
 **Staff** below means admin and dispatcher.
 
+## Areas
+
+Each login belongs to one service area, which is part of the signed token. Every answer and every live message comes from this area only, and ids
+of another one answer 404. An admin can choose an area with the header `X-Area: <id>`, and with `area` in the first WebSocket message. From everybody
+else both are ignored. `409 AREA_NOT_READY` means that the map is still being built, `503 AREAS_FULL` that too many areas run at the moment, and
+`409 NO_PREDICTIONS` that the area has no predictions, so nothing can be planned there.
+
 ## Without a login
 
 | Request | What it does |
@@ -59,6 +66,7 @@ took more than a second.
 | Request | What it does |
 |---|---|
 | `GET /api/auth/me` | Who is logged in |
+| `GET /api/area` | The own service area: `centre`, `bbox`, `status` of its map, number of roads and signals. Works also while the map is being built |
 | `GET /api/network` | The roads to draw, with their names in `streets` |
 
 ## Emergencies
@@ -191,6 +199,8 @@ Each request is about the hospital's own data.
 | `PATCH /api/users/:id` | Admin | `disabled` true or false. Not for drivers, the main login of a hospital, or yourself |
 | `POST /api/users/:id/password` | Admin | A new password, shown once |
 | `DELETE /api/users/:id/two-factor` | Admin | Turns off the second login step of someone who lost the phone, also of the main login of a hospital |
+| `GET /api/areas` | Admin | All service areas and the state of their maps |
+| `POST /api/areas/:id/retry` | Admin | Builds a map again that has failed |
 | `GET /api/registrations` | Admin | Hospitals that wait for an answer |
 | `POST /api/registrations/:id/approve` | Admin | The hospital and its ambulances join |
 | `POST /api/registrations/:id/reject` | Admin | Forgets the request's password |
@@ -228,6 +238,6 @@ estimate from made-up traffic. An ambulance has `offMap: true` outside the road 
 `problems` in a call names steps that the server cannot do by itself, so a person has to act.
 
 A dispatcher who belongs to one hospital receives only the calls and ambulances of that hospital, and only its bed numbers. Over HTTP such a login
-reaches only `/network`, `/ambulances`, `/hospitals` and `/emergencies`, and calls of other hospitals answer 404.
+reaches only `/area`, `/network`, `/ambulances`, `/hospitals` and `/emergencies`, and calls of other hospitals answer 404.
 
 Drivers receive only their own ambulance, route and job. Hospitals receive nothing here and use `GET /api/hospital` instead.

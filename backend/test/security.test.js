@@ -149,7 +149,7 @@ test('only an admin reads the log, with checked limits', async () => {
 });
 
 test('every route that changes something is in the list of actions', () => {
-  const prefix = { fleet: '', simulation: '/simulation', signals: '', traffic: '/traffic', phones: '/phones', hospital: '/hospital', emergencies: '/emergencies', races: '/races', registrations: '/registrations', routing: '/routes', users: '/users' };
+  const prefix = { fleet: '', simulation: '/simulation', signals: '', traffic: '/traffic', phones: '/phones', hospital: '/hospital', emergencies: '/emergencies', races: '/races', registrations: '/registrations', routing: '/routes', users: '/users', areas: '/areas' };
   const folder = new URL('../src/http/routes/', import.meta.url);
   let found = 0;
   for (const file of readdirSync(folder)) {

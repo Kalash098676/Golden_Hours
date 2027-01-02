@@ -17,6 +17,7 @@ export const ACTIONS = [
   ['DELETE', '/hospitals/:id', 'hospital.close'],
   ['POST', '/registrations/:id/approve', 'registration.approve'],
   ['POST', '/registrations/:id/reject', 'registration.reject'],
+  ['POST', '/areas/:id/retry', 'area.retry'],
   ['POST', '/users', 'dispatcher.add'],
   ['PATCH', '/users/:id', 'dispatcher.update'],
   ['POST', '/users/:id/password', 'dispatcher.password'],

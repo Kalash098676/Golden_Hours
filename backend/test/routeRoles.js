@@ -5,6 +5,7 @@ export const STAFF = ['admin', 'dispatcher'];
 export const ROUTES = [
   ['GET', '/auth/me', ['admin', 'dispatcher', 'driver', 'hospital']],
   ['GET', '/network', ['admin', 'dispatcher', 'driver', 'hospital']],
+  ['GET', '/area', ['admin', 'dispatcher', 'driver', 'hospital']], ['GET', '/areas', ['admin']], ['POST', `/areas/${ID}/retry`, ['admin']],
   ['GET', '/ambulances', STAFF], ['POST', '/ambulances', ['admin']],
   ['PATCH', `/ambulances/${ID}`, ['admin']], ['DELETE', `/ambulances/${ID}`, ['admin']],
   ['POST', `/ambulances/${ID}/reposition`, STAFF], ['POST', `/ambulances/${ID}/tracker`, ['admin']], ['POST', `/ambulances/${ID}/duty`, STAFF], ['GET', '/trackers', ['admin']],

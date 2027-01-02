@@ -1,5 +1,7 @@
 // Database access for traffic predictions and injected congestion.
 
+import { DEFAULT_AREA } from '../../areas/geometry.js';
+
 const BATCH_SIZE = 1000;
 
 export function createPredictionRepository(db) {
@@ -36,13 +38,13 @@ export function createPredictionRepository(db) {
   };
 }
 
-export function createCongestionRepository(db, runId) {
+export function createCongestionRepository(db, runId, areaId = DEFAULT_AREA) {
   const collection = db.collection('congestionEvents');
   return {
     async save({ id, ...congestion }) {
       await collection.updateOne(
         { _id: id },
-        { $set: { ...congestion, runId }, $setOnInsert: { createdAt: new Date() } },
+        { $set: { ...congestion, runId, areaId }, $setOnInsert: { createdAt: new Date() } },
         { upsert: true },
       );
     },

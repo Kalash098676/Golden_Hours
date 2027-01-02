@@ -8,6 +8,12 @@ import { importRoads } from './osm.js';
 
 const MOST_MB = 60; // unpacked. Far more than 5 km around the middle of Delhi or Mumbai
 
+/** A two-way road is saved once for each direction, but it is one road. */
+export function countRoads(graph) {
+  const oneWay = [...graph.edges.values()].filter((edge) => edge.oneWay).length;
+  return oneWay + Math.round((graph.edges.size - oneWay) / 2);
+}
+
 /**
  * @param {number[][]} input.places  where the hospital and its ambulances are
  * @returns {Promise<{ file: Buffer, nodeCount: number, roadCount: number, signals: object[], nearest: { nodeId: string, meters: number }[] }>}
@@ -17,11 +23,10 @@ export async function buildArea({ bbox, places }, options) {
   const text = JSON.stringify(data);
   if (text.length > MOST_MB * 1e6) throw new Error('This map is too large');
   const graph = createGraph(data);
-  const oneWay = data.edges.filter((edge) => edge.oneWay).length;
   return {
     file: await promisify(gzip)(text),
     nodeCount: graph.nodes.size,
-    roadCount: oneWay + Math.round((graph.edges.size - oneWay) / 2), // a two-way road is saved once for each direction
+    roadCount: countRoads(graph),
     signals: graph.junctions.list.map(({ id, name }) => ({ id, name })),
     nearest: places.map((place) => {
       const found = findNearestNode(graph, place);

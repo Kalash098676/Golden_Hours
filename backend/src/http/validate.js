@@ -6,7 +6,7 @@ import { HttpError } from './errors.js';
 
 export const invalidInput = (message) => new HttpError(400, 'INVALID_INPUT', message);
 
-const MAX_DISTANCE_FROM_ROAD_M = 300;
+export const MAX_DISTANCE_FROM_ROAD_M = 300;
 
 /** Returns the body if it is an object containing only the allowed fields. */
 export function requireObject(body, allowedFields) {

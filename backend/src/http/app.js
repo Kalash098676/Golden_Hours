@@ -1,15 +1,18 @@
-import express from 'express';
+import express, { Router } from 'express';
+import { DEFAULT_AREA } from '../areas/geometry.js';
+import { areaOf } from '../areas/manager.js';
 import { createSessions } from '../auth/sessions.js';
 import { auditRoutes, recordChanges } from './audit.js';
 import { authenticate, authRoutes } from './auth.js';
 import { allowOrigins } from './cors.js';
-import { errorHandler, notFound } from './errors.js';
+import { errorHandler, HttpError, notFound } from './errors.js';
 import { limitRequests } from './rateLimit.js';
 import { followRequests } from './requestLog.js';
 import { trackerRoutes } from './routes/tracker.js';
 import { createTrackers } from '../sim/trackers.js';
 import { refuseInstructions } from './shadow.js';
 import { roadShapes } from './roadShapes.js';
+import { areaAdminRoutes, areaRoutes } from './routes/areas.js';
 import { analyticsRoutes } from './routes/analytics.js';
 import { clientErrorRoutes } from './routes/clientErrors.js';
 import { cityRoutes } from './routes/city.js';
@@ -33,25 +36,108 @@ import { securityHeaders } from './securityHeaders.js';
 
 const NO_AUDIT = { record() {}, list: async () => [] };
 
+/** Without other areas: everything that was passed in belongs to the one that is part of the program. */
+function onlyArea(deps) {
+  const area = { id: DEFAULT_AREA, name: 'Indiranagar', centre: null, bbox: null, status: 'READY', builtIn: true };
+  return {
+    areaRecords: { findById: async (id) => (id === DEFAULT_AREA ? area : null), listAll: async () => [area], move: async () => null },
+    areas: { enter: async () => ({ runtime: deps, release() {} }), get: () => deps, list: () => [deps] },
+  };
+}
+
+/** New logins belong to the area of whoever makes them, and an admin sees the logins of the area on the screen. */
+const usersIn = (users, areaId) => ({
+  ...users,
+  insert: (user) => users.insert(user.role === 'admin' ? user : { ...user, areaId }),
+  listAll: async () => (await users.listAll()).filter((user) => user.role === 'admin' || (user.areaId ?? DEFAULT_AREA) === areaId),
+});
+
+// The routers of one running area. Each of them gets only what belongs to this area, so no route can reach another one.
+const ROUTERS = {
+  tracker(deps) {
+    const app = Router();
+    app.use('/api/tracker', trackerRoutes(deps)); // it has its own secret and limits
+    return app;
+  },
+  phone(deps) {
+    const app = Router();
+    app.use('/api/phone', phoneRoutes(deps));
+    return app;
+  },
+  register(deps) {
+    const app = Router();
+    app.use('/api/registrations', registrationRoutes(deps));
+    return app;
+  },
+  decide(deps) {
+    const app = Router();
+    app.use('/api/registrations', recordChanges(deps.audit));
+    app.use('/api/registrations', registrationAdminRoutes(deps));
+    app.use('/api/areas', recordChanges(deps.audit));
+    app.use('/api/areas', areaAdminRoutes(deps));
+    return app;
+  },
+  work(deps) {
+    const app = Router();
+    const roads = roadShapes(deps.graph);
+    app.use('/api', recordChanges(deps.audit));
+    app.use('/api/audit', auditRoutes(deps));
+    app.use('/api/simulation', simulationRoutes(deps));
+    app.use('/api/emergencies', emergencyRoutes(deps));
+    app.use('/api/driver', driverRoutes(deps));
+    app.use('/api/hospital', hospitalRoutes(deps));
+    app.use('/api/routes', routingRoutes(deps));
+    app.use('/api/traffic', trafficRoutes({ ...deps, roads }));
+    app.use('/api/coverage', coverageRoutes({ ...deps, roads }));
+    app.use('/api/races', raceRoutes(deps));
+    app.use('/api/analytics', analyticsRoutes(deps));
+    app.use('/api/overview', overviewRoutes(deps));
+    app.use('/api/users', userRoutes(deps));
+    app.use('/api/phones', phoneAdminRoutes(deps));
+    app.use('/api', signalRoutes(deps));
+    app.use('/api', fleetRoutes(deps));
+    app.use('/api', cityRoutes({ ...deps, roads }));
+    return app;
+  },
+};
+
 /**
  * Builds the Express app. Everything it needs is passed in, so it is easy to test.
- * @param {object} allDeps  graph, runner, raceRunner, phones, tokens or sessions, recordCongestion, pingDb, allowedOrigins
- *   and the repositories: users, registrations, ambulances, hospitals, signals, decisions,
- *   emergencies, races, analytics
- * @param {object} [allDeps.audit]  { record(entry), list({ limit, before }) }
+ * @param {object} allDeps  tokens or sessions, users, registrations, pingDb, allowedOrigins, and what belongs to an area:
+ *   graph, runner, raceRunner, phones, recordCongestion and the repositories ambulances, hospitals, signals, decisions,
+ *   emergencies, races, analytics, audit
+ * @param {object} [allDeps.areas]  the manager of many areas, see areas/manager.js. What belongs to an area then comes from there
+ * @param {object} [allDeps.areaRecords]  the repository of areas, together with areas
  * @param {object} [allDeps.requestLimit]  { max, windowMs } for each visitor
  */
 export function createApp(allDeps) {
   const deps = { audit: NO_AUDIT, behindProxy: false, isSavingLate: () => false, ...allDeps, sessions: allDeps.sessions ?? createSessions({ tokens: allDeps.tokens }) };
-  deps.trackers ??= createTrackers(deps);
-  const roads = roadShapes(deps.graph);
+  if (!deps.areas) {
+    deps.trackers ??= createTrackers(deps);
+    Object.assign(deps, onlyArea(deps));
+  }
+  const { areas } = deps;
+
+  const made = new WeakMap(); // running area -> its routers
+  function routerOf(runtime, kind) {
+    if (!made.has(runtime)) made.set(runtime, { deps: runtime === deps ? deps : { ...deps, ...runtime, users: usersIn(deps.users, runtime.id) } });
+    const entry = made.get(runtime);
+    return (entry[kind] ??= ROUTERS[kind](entry.deps));
+  }
+  /** What belongs to no area is done by the built-in one. */
+  const byMainArea = (kind) => (req, res, next) => {
+    const main = areas.get(DEFAULT_AREA);
+    if (main) routerOf(main, kind)(req, res, next);
+    else next(new HttpError(503, 'AREA_DOWN', 'The server is just starting again. Try again in a moment.'));
+  };
+
   const app = express();
   app.disable('x-powered-by');
   app.use(followRequests(deps.requestLog));
   app.use(securityHeaders({ https: deps.behindProxy }));
   app.use(allowOrigins(deps.allowedOrigins));
   if (deps.mayDecide) app.use('/api/tracker', requireLeading(deps.mayDecide));
-  app.use('/api/tracker', trackerRoutes(deps)); // it has its own secret and limits
+  app.use('/api/tracker', fromRoot(byMainArea('tracker')));
   app.use(limitRequests({ ...deps.requestLimit, behindProxy: deps.behindProxy, verify: deps.sessions.verify }));
   app.use(express.json({ limit: '20kb' }));
 
@@ -68,34 +154,37 @@ export function createApp(allDeps) {
   app.get('/api/ready', (req, res) => res.json({ server: 'ok' }));
   app.use('/api/client-errors', clientErrorRoutes(deps));
   app.use('/api/auth', authRoutes(deps));
-  app.use('/api/phone', phoneRoutes(deps));
-
-  app.use('/api/registrations', registrationRoutes(deps));
+  // The secret code of a phone belongs to one area. An unknown code is refused by the built-in one.
+  app.use('/api/phone', fromRoot((req, res, next) => {
+    const code = req.body?.code;
+    const runtime = typeof code === 'string' && areas.list().find(({ phones }) => phones?.has?.(code));
+    if (runtime) routerOf(runtime, 'phone')(req, res, next);
+    else byMainArea('phone')(req, res, next);
+  }));
+  app.use('/api/registrations', fromRoot(byMainArea('register')));
 
   // Every route below needs a valid token. Each one then checks the role.
   app.use('/api', authenticate(deps.sessions));
   if (deps.shadow) app.use('/api', refuseInstructions);
   app.use('/api', limitToHospital);
-  app.use('/api', recordChanges(deps.audit));
-  app.use('/api/audit', auditRoutes(deps));
-  app.use('/api/simulation', simulationRoutes(deps));
-  app.use('/api/emergencies', emergencyRoutes(deps));
-  app.use('/api/driver', driverRoutes(deps));
-  app.use('/api/hospital', hospitalRoutes(deps));
-  app.use('/api/routes', routingRoutes(deps));
-  app.use('/api/traffic', trafficRoutes({ ...deps, roads }));
-  app.use('/api/coverage', coverageRoutes({ ...deps, roads }));
-  app.use('/api/races', raceRoutes(deps));
-  app.use('/api/analytics', analyticsRoutes(deps));
-  app.use('/api/overview', overviewRoutes(deps));
-  app.use('/api/users', userRoutes(deps));
-  app.use('/api/phones', phoneAdminRoutes(deps));
-  app.use('/api/registrations', registrationAdminRoutes(deps));
-  app.use('/api', signalRoutes(deps));
-  app.use('/api', fleetRoutes(deps));
-  app.use('/api', cityRoutes({ ...deps, roads }));
+  app.use('/api/area', areaRoutes(deps));
+  app.use(['/api/registrations', '/api/areas'], fromRoot(byMainArea('decide')));
+  // The area comes from the signed login. Only an admin may ask for another one, see areaOf().
+  app.use('/api', fromRoot(async (req, res, next) => {
+    const { runtime, release } = await areas.enter(areaOf(req.user, req.get('x-area')));
+    res.once('close', release);
+    routerOf(runtime, 'work')(req, res, next);
+  }));
 
   app.use(notFound);
   app.use(errorHandler(deps.onServerError));
   return app;
 }
+
+/** Express takes the prefix away from the address. The routers of an area want the whole one. */
+const fromRoot = (handler) => (req, res, next) => {
+  const { url, baseUrl } = req;
+  req.url = req.originalUrl;
+  req.baseUrl = '';
+  return handler(req, res, (error) => { Object.assign(req, { url, baseUrl }); next(error); });
+};

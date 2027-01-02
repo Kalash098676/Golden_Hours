@@ -8,13 +8,17 @@ import { gzipSync } from 'node:zlib';
 import { MongoClient } from 'mongodb';
 import { requireTestDatabase } from '../../e2e/testDatabase.js';
 import { makeBackup, restoreBackup } from '../src/db/backup.js';
-import { ensureIndexes } from '../src/db/connect.js';
-import { claimDatabase, lastBackupAt, noteBackup } from '../src/db/databaseKind.js';
+import { DEFAULT_AREA } from '../src/areas/geometry.js';
+import { ensureIndexes, UNIQUE_IN_AREA } from '../src/db/connect.js';
+import { claimDatabase, lastBackupAt, noteBackup, pendingMigrations } from '../src/db/databaseKind.js';
 import { createAreaGraphRepository } from '../src/db/repositories/areaGraphs.js';
 import { createAreaRepository } from '../src/db/repositories/areas.js';
-import { createEmergencyRepository } from '../src/db/repositories/emergencies.js';
+import { createEmergencyRepository, listBusyAreas } from '../src/db/repositories/emergencies.js';
 import { shadowReport } from '../src/core/shadowReport.js';
 import { createAnalyticsRepository } from '../src/db/repositories/races.js';
+import { createLiveStateRepository } from '../src/db/repositories/liveState.js';
+import { createAmbulanceRepository } from '../src/db/repositories/named.js';
+import { createSignalRepository } from '../src/db/repositories/signals.js';
 import { createEndedLoginRepository } from '../src/db/repositories/endedLogins.js';
 import { createUserRepository } from '../src/db/repositories/users.js';
 
@@ -51,6 +55,58 @@ test('areas: one map is taken at a time, and its file comes back the same', { sk
   const graphs = createAreaGraphRepository(db);
   const large = { text: randomBytes(600_000).toString('hex') }; // more than one piece of GridFS
   assert.deepEqual(await graphs.load(await graphs.save(first, gzipSync(JSON.stringify(large)))), large);
+});
+
+test('the migration gives old records the built-in area, deletes nothing and can run twice', { skip }, async () => {
+  const old = client.db(`${name}_old`);
+  await old.dropDatabase();
+  try {
+    const hour = { code: 'AMB-1', name: 'H', junctionId: 'J1', username: 'dispatcher', role: 'dispatcher', status: 'COMPLETED' };
+    const names = ['ambulances', 'hospitals', 'signals', 'emergencies', 'races', 'auditLog', 'liveState', 'users'];
+    for (const each of names) await old.collection(each).insertOne({ ...hour });
+    await old.collection('users').insertOne({ username: 'admin', role: 'admin' });
+    for (const [each, field] of UNIQUE_IN_AREA) await old.collection(each).createIndex({ [field]: 1 }, { unique: true });
+    await assert.rejects(claimDatabase(old, { realOnly: false }), /migrat/i, 'the new server waits for it');
+    for (let i = 0; i < 2; i++) {
+      for (const { up } of pendingMigrations(1)) await up(old);
+      await ensureIndexes(old);
+    }
+    for (const each of names) {
+      const { _id, areaId, ...rest } = await old.collection(each).findOne({ role: 'dispatcher' });
+      assert.deepEqual([areaId, rest], [DEFAULT_AREA, hour], each);
+      assert.equal(await old.collection(each).countDocuments(), each === 'users' ? 2 : 1);
+    }
+    assert.equal((await old.collection('users').findOne({ role: 'admin' })).areaId, undefined);
+    // The same names in another area are allowed now, and twice in one are still not.
+    for (const [each, field] of UNIQUE_IN_AREA) {
+      await old.collection(each).insertOne({ areaId: 'b', [field]: hour[field] });
+      await assert.rejects(old.collection(each).insertOne({ areaId: 'b', [field]: hour[field] }), { code: 11000 });
+    }
+  } finally {
+    await old.dropDatabase();
+  }
+});
+
+test('repositories of one area do not see or change the records of another one', { skip }, async () => {
+  const [a, b] = ['area-a', 'area-b'].map((id) => ({
+    ambulances: createAmbulanceRepository(db, id), signals: createSignalRepository(db, id), calls: createEmergencyRepository(db, null, id), live: createLiveStateRepository(db, 'me', id),
+  }));
+  const ambulance = await a.ambulances.create({ code: 'AMB-1' });
+  assert.ok(await b.ambulances.create({ code: 'AMB-1' }));
+  assert.deepEqual((await a.ambulances.listActive()).map(({ id }) => id), [ambulance.id]);
+  await b.ambulances.update(ambulance.id, { code: 'STOLEN' });
+  assert.equal((await a.ambulances.listActive())[0].code, 'AMB-1');
+  await Promise.all([a, b].map(({ signals }, i) => signals.upsertMany([{ junctionId: 'same', name: `N${i}`, timings: {} }])));
+  await b.signals.setTimings('same', { green: [1] });
+  assert.deepEqual([(await a.signals.list())[0].timings, (await b.signals.list())[0].timings], [{}, { green: [1] }]);
+  const id = 'e'.repeat(24);
+  await a.calls.save({ id, status: 'WAITING', times: {} }, 'run');
+  assert.equal(await b.calls.findById(id), null);
+  assert.deepEqual(await b.calls.listRecent({ limit: 10 }), []);
+  assert.equal(await b.calls.interruptUnfinished([]), 0);
+  assert.ok((await listBusyAreas(db)).includes('area-a'));
+  for (const [{ live }, text] of [[a, 'A'], [b, 'B']]) { await live.claim(); await live.save({ state: text }); }
+  assert.equal((await a.live.claim()).state, 'A');
 });
 
 const call = (id, more) => ({

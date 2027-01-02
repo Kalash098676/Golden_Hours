@@ -13,9 +13,9 @@ const ALGORITHM = 'HS256';
 
 export function createTokens(secret) {
   return {
-    sign({ id, username, role, ambulanceId = null, hospitalId, version }, { keep = false, mustSetUp = false } = {}) {
-      // hospitalId and version are left out of the token when a user has none.
-      return jwt.sign({ username, role, ambulanceId, hospitalId, version, ...(mustSetUp && { mustSetUp }) }, secret, {
+    sign({ id, username, role, ambulanceId = null, hospitalId, areaId, version }, { keep = false, mustSetUp = false } = {}) {
+      // hospitalId, areaId and version are left out of the token when a user has none.
+      return jwt.sign({ username, role, ambulanceId, hospitalId, areaId, version, ...(mustSetUp && { mustSetUp }) }, secret, {
         subject: id, jwtid: randomUUID(), expiresIn: mustSetUp ? SETUP_LIFETIME : keep ? KEPT_LIFETIME : LIFETIME, algorithm: ALGORITHM,
       });
     },
@@ -23,9 +23,9 @@ export function createTokens(secret) {
     verify(token) {
       try {
         // Naming the algorithm stops a token from choosing a weaker one itself.
-        const { sub, username, role, ambulanceId, hospitalId, version, mustSetUp, jti, exp } = jwt.verify(token, secret, { algorithms: [ALGORITHM] });
+        const { sub, username, role, ambulanceId, hospitalId, areaId, version, mustSetUp, jti, exp } = jwt.verify(token, secret, { algorithms: [ALGORITHM] });
         return {
-          id: sub, username, role, ambulanceId, ...(hospitalId && { hospitalId }), ...(version && { version }), ...(mustSetUp && { mustSetUp }), ...(jti && { loginId: jti }), expiresAt: exp * 1000,
+          id: sub, username, role, ambulanceId, ...(hospitalId && { hospitalId }), ...(areaId && { areaId }), ...(version && { version }), ...(mustSetUp && { mustSetUp }), ...(jti && { loginId: jti }), expiresAt: exp * 1000,
         };
       } catch {
         return null;

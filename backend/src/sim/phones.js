@@ -37,6 +37,10 @@ export function createPhones({ onChange, now = Date.now, staleMs }) {
 
   return {
     list,
+    /** If this link belongs to this area. */
+    has: (code) => find(code) !== null,
+    /** Whether any link still works. */
+    isOpen: () => { find(null); return invites.size > 0; },
     /** The code is the only key, so it must be impossible to guess. Null when there are too many. */
     invite() {
       find(null); // drops expired ones

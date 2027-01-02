@@ -1,6 +1,7 @@
 // Puts the starting users, ambulances, hospitals and signals in MongoDB. Run: npm run seed
 // Safe to run again: it resets the seeded records and deletes nothing.
 
+import { DEFAULT_AREA } from '../src/areas/geometry.js';
 import { hashPassword } from '../src/auth/passwords.js';
 import { readConfig } from '../src/config.js';
 import { accountsToSeed, buildSeedData } from '../src/core/seedData.js';
@@ -44,7 +45,7 @@ try {
   const fleet = (await ambulances.listActive()).filter(({ code }) => seeded.has(code));
   const users = accountsToSeed(fleet, config.realOnly);
   await createUserRepository(connection.db).upsertMany(
-    await Promise.all(users.map(async (user) => ({ ...user, disabled: false, passwordHash: await hashPassword(passwords[user.role]) }))),
+    await Promise.all(users.map(async (user) => ({ ...user, ...(user.role !== 'admin' && { areaId: DEFAULT_AREA }), disabled: false, passwordHash: await hashPassword(passwords[user.role]) }))),
   );
   await createSignalRepository(connection.db).upsertMany(data.signals);
   console.log(

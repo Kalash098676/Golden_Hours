@@ -48,6 +48,7 @@ export function createRaceRunner({ graph, onUpdate, onFinish, onError }) {
       races.set(id, entry);
       return entry;
     },
+    isRunning: () => [...races.values()].some(({ timer }) => timer),
     get: (id) => races.get(id),
     stopAll: () => { for (const entry of races.values()) stop(entry); },
   };

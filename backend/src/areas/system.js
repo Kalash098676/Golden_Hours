@@ -1,0 +1,83 @@
+// Puts the areas together: the queue that builds maps, the manager that runs them, and what a new area needs in the
+// database. The server and the tests use the same one.
+
+import { createRng } from '../core/rng.js';
+import { createGraph } from '../core/routing/graph.js';
+import { cycleSeconds, DEFAULT_TIMINGS } from '../core/signals/controller.js';
+import { MAX_DISTANCE_FROM_ROAD_M } from '../http/validate.js';
+import { createBuildQueue } from './buildQueue.js';
+import { DEFAULT_AREA } from './geometry.js';
+import { createAreaManager } from './manager.js';
+import { AreaError } from './osm.js';
+import { createRuntime } from './runtime.js';
+
+/**
+ * @param {object} deps.repos   { areas, graphs, of(areaId) }, `of` gives the repositories of one area
+ * @param {object} deps.builtIn  { graph, demand, waitingSpots } of the default area
+ * @param {(input) => Promise<object>} deps.build  buildInWorker(), or buildArea() in tests
+ * @param {object} [deps.runtimeOptions]  more for createRuntime(), such as with a standby server
+ * @param {(error) => void} [deps.onFatal]  instead of starting one area again: with real ambulances the whole server restarts
+ * @param {(runtime) => void} [deps.onOpen]
+ */
+export function createAreaSystem({ repos, builtIn, build, config, getHub, tell, runtimeOptions = {}, onFatal, onOpen = () => {}, ...options }) {
+  const { areas, graphs } = repos;
+
+  async function openRuntime(area, onCrash) {
+    const isBuiltIn = area.id === DEFAULT_AREA;
+    const map = isBuiltIn ? builtIn : { graph: createGraph(await graphs.load(area.graphFileId)) }; // no predictions: roads at their normal speed
+    const runtime = await createRuntime({ area, ...map, repos: repos.of(area.id), config: { ...config, ...(!isBuiltIn && { serviceArea: null }) }, getHub, tell, onCrash: onFatal ?? onCrash, ...runtimeOptions });
+    onOpen(runtime);
+    runtime.start();
+    return runtime;
+  }
+
+  const manager = createAreaManager({
+    findArea: areas.findById, openRuntime, tell, maxLive: config.maxLiveAreas, idleMs: (config.areaIdleMinutes ?? 10) * 60_000,
+    countVisitors: (id) => getHub()?.count(id) ?? 0,
+    onReopened: (runtime) => getHub()?.broadcast(runtime.getSnapshot(), runtime.id),
+    ...options.manager,
+  });
+
+  const startsOf = async ({ id }) => {
+    const own = repos.of(id);
+    const [hospitals, ambulances] = await Promise.all([own.hospitals.listActive(), own.ambulances.listActive()]);
+    return { own, list: [...hospitals.map((item) => ({ item, kind: 'hospital' })), ...ambulances.map((item) => ({ item, kind: 'ambulance' }))] };
+  };
+
+  const queue = createBuildQueue({
+    areas, build, waitMs: options.waitMs, onChange: options.onBuild, onError: options.onError,
+    placesOf: async (area) => (await startsOf(area)).list.map(({ item }) => item.position),
+
+    /** The places of the hospital and its ambulances become crossings of the new map, and its signals get timings. */
+    async settle(area, { nearest, signals, file }) {
+      const { own, list } = await startsOf(area);
+      list.forEach(({ item, kind }, i) => {
+        if (!(nearest[i].meters <= MAX_DISTANCE_FROM_ROAD_M)) throw new AreaError(`${kind === 'hospital' ? 'The hospital' : `The starting place of ${item.code}`} is more than ${MAX_DISTANCE_FROM_ROAD_M} m away from the next road.`);
+      });
+      for (const [i, { item, kind }] of list.entries()) {
+        const { nodeId } = nearest[i];
+        if (kind === 'hospital') await own.hospitals.update(item.id, { nodeId });
+        else await own.ambulances.update(item.id, { homeNodeId: nodeId });
+      }
+      const rng = createRng(signals.length + 1); // different starting points, so that the lights do not all change together
+      if (signals.length > 0) await own.signals.upsertMany(signals.map(({ id, name }) => ({ junctionId: id, name, timings: DEFAULT_TIMINGS, offset: rng.int(0, cycleSeconds(DEFAULT_TIMINGS) - 1) })));
+      return { graphFileId: await graphs.save(area.id, file) };
+    },
+  });
+
+  return {
+    manager, queue, areas,
+    /** The built-in area, and every other one with a call that is still open. */
+    async start(busyIds = []) {
+      await manager.open(DEFAULT_AREA, true);
+      for (const id of busyIds) {
+        if (id === DEFAULT_AREA || !id) continue;
+        await manager.open(id, true).catch((error) => { console.error(`Area ${id} could not start: ${error.message}`); tell?.('An area with an open call could not start.'); });
+      }
+    },
+    async stop(options) {
+      queue.stop();
+      await manager.stopAll(options);
+    },
+  };
+}

@@ -1,16 +1,17 @@
-// The newest snapshot of the live city, so that a restart loses no call. There
-// is one record. It belongs to the server that started last, and an older one
+// The newest snapshot of each running area, so that a restart loses no call. There
+// is one record for each. It belongs to the server that started last, and an older one
 // that is still running can no longer overwrite it.
 
-const ID = 'current';
+import { DEFAULT_AREA } from '../../areas/geometry.js';
 
-export function createLiveStateRepository(db, owner) {
+export function createLiveStateRepository(db, owner, areaId = DEFAULT_AREA) {
+  const ID = areaId === DEFAULT_AREA ? 'current' : areaId; // the name from before there were areas
   const collection = db.collection('liveState');
   let previous = null;
   return {
     /** Takes the record over. @returns {Promise<{ state: object, runId: string, realOnly: boolean, crashes: number } | null>} */
     async claim() {
-      const document = await collection.findOneAndUpdate({ _id: ID }, { $set: { owner } }, { upsert: true, returnDocument: 'before' });
+      const document = await collection.findOneAndUpdate({ _id: ID }, { $set: { owner, areaId } }, { upsert: true, returnDocument: 'before' });
       previous = document?.owner ?? null;
       return document?.state ? { state: document.state, runId: document.runId, realOnly: document.realOnly === true, crashes: document.crashes ?? 0 } : null;
     },
