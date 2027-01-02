@@ -1,0 +1,53 @@
+// The service areas of the hospitals. Status: PENDING, then BUILDING, then READY or FAILED.
+
+import { ObjectId } from 'mongodb';
+
+const toPublic = ({ _id, ...rest }) => ({ id: _id, ...rest });
+
+export function createAreaRepository(db) {
+  const collection = db.collection('areas');
+  const change = async (filter, update, options) => {
+    const document = await collection.findOneAndUpdate(filter, update, { returnDocument: 'after', ...options });
+    return document && toPublic(document);
+  };
+  return {
+    newId: () => String(new ObjectId()),
+
+    async listAll() {
+      return (await collection.find().sort({ createdAt: 1 }).toArray()).map(toPublic);
+    },
+    async findById(id) {
+      const document = await collection.findOne({ _id: id });
+      return document && toPublic(document);
+    },
+
+    async create({ id, ...fields }) {
+      const area = { ...fields, status: 'PENDING', error: null, roadCount: null, signalCount: null, tries: 0, nextTryAt: new Date(), createdAt: new Date() };
+      await collection.insertOne({ _id: id, ...area });
+      return { id, ...area };
+    },
+
+    /** The area that is part of the program. Its map comes from a file. */
+    async ensureDefault({ id, ...fields }) {
+      return change({ _id: id }, { $set: { ...fields, status: 'READY', error: null }, $setOnInsert: { createdAt: new Date() } }, { upsert: true });
+    },
+
+    update: (id, changes) => change({ _id: id }, { $set: changes }),
+
+    /** Only if the area still has this status, so two people cannot decide at once. */
+    move: (id, from, changes) => change({ _id: id, status: from }, { $set: changes }),
+
+    /** The next map to build. It is BUILDING from now on. */
+    takeNext: (now) => change({ status: 'PENDING', nextTryAt: { $lte: now } }, { $set: { status: 'BUILDING' } }, { sort: { nextTryAt: 1 } }),
+
+    /** When the next one may be tried again. Null: nothing is waiting. */
+    async nextTryAt() {
+      const next = await collection.find({ status: 'PENDING' }, { projection: { nextTryAt: 1 } }).sort({ nextTryAt: 1 }).limit(1).next();
+      return next?.nextTryAt ?? null;
+    },
+
+    async releaseUnfinished() {
+      await collection.updateMany({ status: 'BUILDING' }, { $set: { status: 'PENDING', nextTryAt: new Date() } });
+    },
+  };
+}

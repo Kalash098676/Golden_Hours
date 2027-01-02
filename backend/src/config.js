@@ -54,6 +54,16 @@ export function readConfig(env = process.env) {
     if (!isArea) problems.push('SERVICE_AREA must be south,west,north,east in degrees, such as 12.80,77.40,13.10,77.80');
   }
 
+  // The areas of hospitals that register, see docs/MULTI_AREA.md.
+  const wholeNumber = (name, fallback, most) => {
+    const value = Number(env[name]?.trim() || fallback);
+    if (!Number.isInteger(value) || value < 1 || value > most) problems.push(`${name} must be a whole number from 1 to ${most}`);
+    return value;
+  };
+  const maxAreaRadiusKm = wholeNumber('MAX_AREA_RADIUS_KM', 5, 10);
+  const maxLiveAreas = wholeNumber('MAX_LIVE_AREAS', 6, 100);
+  const areaIdleMinutes = wholeNumber('AREA_IDLE_MINUTES', 10, 1440);
+
   const trackerSecret = env.TRACKER_SECRET?.trim() || null;
   if (trackerSecret && trackerSecret.length < 32) problems.push('TRACKER_SECRET must have at least 32 characters');
   if (trackerSecret && fleetMode !== 'real') problems.push('TRACKER_SECRET needs FLEET_MODE=real');
@@ -99,6 +109,9 @@ export function readConfig(env = process.env) {
     ownOnly: sharing === 'own',
     alertUrl,
     serviceArea,
+    maxAreaRadiusKm,
+    maxLiveAreas,
+    areaIdleMinutes,
     trackerSecret,
     standby: standby === 'on',
     push: pushKey && { privateKey: pushKey, site },

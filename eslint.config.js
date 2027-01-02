@@ -13,7 +13,7 @@ const RULES = Object.fromEntries([
 ].map((rule) => [rule, 'error']));
 
 const names = (list) => Object.fromEntries(list.split(' ').map((name) => [name, 'readonly']));
-const BOTH = names('console fetch setTimeout clearTimeout setInterval clearInterval URL URLSearchParams AbortController AbortSignal crypto structuredClone performance queueMicrotask TextDecoder TextEncoder Blob EventTarget');
+const BOTH = names('console fetch setTimeout clearTimeout setInterval clearInterval Response URL URLSearchParams AbortController AbortSignal crypto structuredClone performance queueMicrotask TextDecoder TextEncoder Blob EventTarget');
 const NODE = names('process Buffer setImmediate');
 const BROWSER = names('window document navigator localStorage sessionStorage location WebSocket FormData HTMLElement AudioContext requestAnimationFrame cancelAnimationFrame IntersectionObserver ResizeObserver matchMedia getComputedStyle Image Event history DOMMatrix VTTCue Worker onmessage postMessage');
 

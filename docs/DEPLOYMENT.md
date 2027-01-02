@@ -126,6 +126,9 @@ A server with a wrong setting stops at once and says which one.
 | `SIM_SPEED` | No, `1` | Speed at the start: 1, 5 or 10 |
 | `FLEET_MODE` | No, `simulation` | `real`: no simulated ambulances. Only those on duty with a real location count. Real time, no signals, every arrival time is an estimate, and nobody can pause or speed up time |
 | `SHADOW_MODE` | No, `on` with `FLEET_MODE=real` | `on`: GoldenHour only watches real ambulances. People dispatch as usual and record what they decided, see [SHADOW_PILOT.md](SHADOW_PILOT.md). `off`: it sends them itself, which was never proven safe |
+| `MAX_AREA_RADIUS_KM` | No, `5` | The largest service area that a hospital can choose when it registers, in km around it. Only in the simulation, see [MULTI_AREA.md](MULTI_AREA.md) |
+| `MAX_LIVE_AREAS` | No, `6` | How many areas may run at the same time, with the built-in one. Protects the memory of the server |
+| `AREA_IDLE_MINUTES` | No, `10` | An area without visitors and without an open call stops after this time, and starts again when somebody needs it |
 | `SERVICE_AREA` | No, the whole road map | `south,west,north,east`: where drivers can share their place while they are free. On a trip they are followed everywhere |
 | `AMBULANCE_SHARING` | No, `all` | Only with `FLEET_MODE=real`. `own`: an ambulance serves only the patients of its own hospital, unless a dispatcher decides otherwise |
 | `ALERT_WEBHOOK_URL` | No | Where the server sends problems: a webhook of Slack, Discord or Google Chat, or an ntfy topic. Keep it secret. `npm run test:alert` tries it |

@@ -10,6 +10,7 @@ import { locateOnEdge } from '../movement.js';
 
 const GROUP_DISTANCE_M = 45;
 const EDGE_MARGIN_M = 5;
+const METERS_PER_DEGREE = 111_000; // of latitude, a little less than it is
 export const PHASE_COUNT = 2;
 
 const ROAD_RANK = ['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street'];
@@ -27,11 +28,14 @@ export function buildJunctions(graph) {
   const list = groupSignals([...graph.nodes.values()].filter((node) => node.signal)).map(describeGroup);
   const byNode = nodesInside(graph, list);
   const entries = new Map();
+  const leadingInto = new Map(list.map(({ id }) => [id, []])); // one look at every road, also on a large map
+  for (const edge of graph.edges.values()) {
+    const id = byNode.get(edge.to);
+    if (id && byNode.get(edge.from) !== id) leadingInto.get(id).push(edge);
+  }
 
   for (const junction of list) {
-    const incoming = [...graph.edges.values()].filter(
-      (edge) => byNode.get(edge.to) === junction.id && byNode.get(edge.from) !== junction.id,
-    );
+    const incoming = leadingInto.get(junction.id);
     incoming.sort((a, b) => rankOf(a) - rankOf(b) || b.length - a.length || (a.id < b.id ? -1 : 1));
     const mainAxis = incoming.length > 0 ? approachBearing(incoming[0]) : 0;
     junction.approaches = incoming.map((edge) => {
@@ -82,6 +86,7 @@ function nodesInside(graph, junctions) {
   for (const node of graph.nodes.values()) {
     let nearest = Infinity;
     for (const { id, position, radius } of junctions) {
+      if (Math.abs(position[0] - node.lat) * METERS_PER_DEGREE > radius) continue; // too far north or south already
       const distance = distanceMeters(position, [node.lat, node.lon]);
       if (distance <= radius && distance < nearest) {
         nearest = distance;

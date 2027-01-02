@@ -4,11 +4,14 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { after, before, test } from 'node:test';
+import { gzipSync } from 'node:zlib';
 import { MongoClient } from 'mongodb';
 import { requireTestDatabase } from '../../e2e/testDatabase.js';
 import { makeBackup, restoreBackup } from '../src/db/backup.js';
 import { ensureIndexes } from '../src/db/connect.js';
 import { claimDatabase, lastBackupAt, noteBackup } from '../src/db/databaseKind.js';
+import { createAreaGraphRepository } from '../src/db/repositories/areaGraphs.js';
+import { createAreaRepository } from '../src/db/repositories/areas.js';
 import { createEmergencyRepository } from '../src/db/repositories/emergencies.js';
 import { shadowReport } from '../src/core/shadowReport.js';
 import { createAnalyticsRepository } from '../src/db/repositories/races.js';
@@ -29,6 +32,25 @@ after(async () => {
   if (skip) return;
   await Promise.all([db.dropDatabase(), copy.dropDatabase()]);
   await client.close();
+});
+
+test('areas: one map is taken at a time, and its file comes back the same', { skip }, async () => {
+  const areas = createAreaRepository(db);
+  const [first, second] = [areas.newId(), areas.newId()];
+  await areas.create({ id: first, name: 'A', bbox: { south: 1, west: 2, north: 3, east: 4 } });
+  await areas.create({ id: second, name: 'B', bbox: {} });
+  const soon = new Date(Date.now() + 1000);
+  const taken = await Promise.all([areas.takeNext(soon), areas.takeNext(soon), areas.takeNext(soon)]);
+  assert.deepEqual(taken.filter(Boolean).map(({ id, status }) => [id, status]).sort(), [[first, 'BUILDING'], [second, 'BUILDING']].sort());
+  assert.equal(await areas.nextTryAt(), null);
+  await areas.releaseUnfinished();
+  assert.ok((await areas.nextTryAt()) <= new Date());
+  assert.equal((await areas.update(first, { status: 'READY' })).status, 'READY');
+  assert.equal(await areas.move(first, 'FAILED', { status: 'PENDING' }), null);
+  assert.equal((await areas.ensureDefault({ id: 'built-in', name: 'C' })).status, 'READY');
+  const graphs = createAreaGraphRepository(db);
+  const large = { text: randomBytes(600_000).toString('hex') }; // more than one piece of GridFS
+  assert.deepEqual(await graphs.load(await graphs.save(first, gzipSync(JSON.stringify(large)))), large);
 });
 
 const call = (id, more) => ({

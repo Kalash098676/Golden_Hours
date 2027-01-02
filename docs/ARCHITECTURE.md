@@ -63,6 +63,8 @@ program (`backend/src/http/validate.js`), **not** in the database, so a change b
 | `emergencies` | Each call with its times, route, decisions and, with real ambulances, the exact place | The place after `PATIENT_DATA_DAYS`, the rest never |
 | `ambulances`, `hospitals` | The fleet: code, home, duty, tracker, equipment. Beds, departments, plan | Never, only switched off, because old calls refer to them |
 | `users` | Logins with role, password hash and encrypted second step | Never, only disabled |
+| `areas` | The service area of each hospital: place, radius, and if its map is ready, see [MULTI_AREA.md](MULTI_AREA.md) | Never |
+| `areaGraphs.files`, `areaGraphs.chunks` | The road maps of those areas, compressed (GridFS) | Never |
 | `registrations` | Hospitals that asked to join | Never |
 | `endedLogins` | Logins that were logged out before their time | When they would have ended |
 | `auditLog` | Who changed or looked at what | After 180 days |
