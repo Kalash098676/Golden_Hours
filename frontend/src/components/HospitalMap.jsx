@@ -20,12 +20,16 @@ export default function HospitalMap() {
     let active = true;
     let timer;
     let shown = ''; // which ambulances are on the map
-    getNetwork().then((network) => active && map.setNetwork(network), () => {}); // without it, the map has no signals
+    let mapFile; // which roads are drawn
     async function update() {
       try {
         const next = await getHospitalMap();
         if (!active) return;
         const { hospital, ambulances, emergencies, signals, trips } = next;
+        if (next.mapFile !== mapFile) { // the first time, and after the map was built again
+          mapFile = next.mapFile;
+          getNetwork().then((network) => active && map.setNetwork(network), () => {}); // without it, the map has no signals
+        }
         const ids = JSON.stringify([ambulances.map(({ id }) => id), emergencies.map(({ id, severity, status }) => [id, severity, status]), trips.map(({ ambulanceId, toHospital }) => [ambulanceId, toHospital?.path.length])]);
         if (!shown) map.setHospitals([hospital]);
         if (ids !== shown) map.applySnapshot({ ambulances, emergencies, signals, trips, hospitals: [hospital] });

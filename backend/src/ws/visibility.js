@@ -79,6 +79,7 @@ function visibleToHospital(hospitalId, message, ownerOf) {
     case 'hospital.updated':
       return payload.id === hospitalId ? message : null;
     case 'traffic.updated':
+    case 'area.changed':
       return message;
     default:
       return null;

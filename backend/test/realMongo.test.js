@@ -171,3 +171,26 @@ test('the report of the shadow pilot gets every field it counts', { skip }, asyn
   const [critical] = shadowReport({ calls, missed: [] }).bySeverity;
   assert.deepEqual([critical.calls, critical.trips, critical.medianSize, critical.share], [1, 1, 60, 1]);
 });
+
+test('areas: only maps of an older version are taken to be built again, one after the other, and a replaced file is gone', { skip }, async () => {
+  const areas = createAreaRepository(db);
+  const graphs = createAreaGraphRepository(db);
+  const [old, fresh, waiting] = [areas.newId(), areas.newId(), areas.newId()];
+  for (const id of [old, fresh, waiting]) await areas.create({ id, name: id, bbox: {} });
+  await areas.update(old, { status: 'READY' }); // from before there were versions
+  await areas.update(fresh, { status: 'READY', mapFormat: 9 });
+  await areas.ensureDefault({ id: 'built-in', name: 'C', builtIn: true });
+  await db.collection('areas').updateMany({ _id: { $nin: [old, fresh, waiting] } }, { $set: { mapFormat: 9 } });
+  await areas.update('built-in', { mapFormat: 1 });
+  const now = new Date();
+  const later = new Date(now.getTime() + 60_000);
+  assert.ok((await areas.nextOutdatedAt(9)) <= now);
+  const taken = await Promise.all([areas.takeOutdated(9, now, later), areas.takeOutdated(9, now, later)]);
+  assert.deepEqual(taken.filter(Boolean).map(({ id, status }) => [id, status]), [[old, 'READY']]);
+  assert.deepEqual(await areas.nextOutdatedAt(9), later);
+  await areas.update(old, { mapFormat: 9 });
+  assert.equal(await areas.nextOutdatedAt(9), null);
+  const file = await graphs.save(old, gzipSync('{"a":1}'));
+  await graphs.remove(file);
+  await assert.rejects(graphs.load(file));
+});

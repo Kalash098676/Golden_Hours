@@ -2,13 +2,16 @@
 
 import { Router } from 'express';
 import { areaOf } from '../../areas/manager.js';
+import { MAP_FORMAT } from '../../areas/mapFormat.js';
 import { describe } from '../audit.js';
 import { allow } from '../auth.js';
 import { HttpError } from '../errors.js';
 
 /** What a page needs to draw the right map. */
-const areaView = ({ id, name, centre, bbox, radiusKm = null, status, error = null, roadCount, signalCount, builtIn = false }) => ({
-  id, name, centre, bbox, radiusKm, status, error, roadCount, signalCount,
+const areaView = ({ id, name, centre, bbox, radiusKm = null, status, error = null, roadCount, signalCount, builtIn = false, turnRules = null, mapFormat, renewError = null }) => ({
+  id, name, centre, bbox, radiusKm, status, error, roadCount, signalCount, turnRules,
+  // The roads are from an older version and are built again as soon as no call is open.
+  isOutdated: status === 'READY' && !builtIn && !(mapFormat >= MAP_FORMAT), renewError,
   // Planned waiting spots, the heatmap and automatic moves need predictions, and only the built-in area has them.
   hasPredictions: builtIn,
 });

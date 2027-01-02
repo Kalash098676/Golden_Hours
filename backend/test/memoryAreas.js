@@ -5,6 +5,7 @@ import { gunzipSync } from 'node:zlib';
 export function memoryAreas(list = []) {
   let lastId = 0;
   const change = (area, changes) => (area ? { ...Object.assign(area, changes) } : null);
+  const outdated = (format) => list.filter(({ status, builtIn, mapFormat }) => status === 'READY' && !builtIn && !(mapFormat >= format));
   return {
     list,
     newId: () => (++lastId).toString(16).padStart(24, 'a'),
@@ -23,6 +24,8 @@ export function memoryAreas(list = []) {
     move: async (id, from, changes) => change(list.find((area) => area.id === id && area.status === from), changes),
     takeNext: async (now) => change(list.filter(({ status, nextTryAt }) => status === 'PENDING' && nextTryAt <= now).sort((a, b) => a.nextTryAt - b.nextTryAt)[0], { status: 'BUILDING' }),
     nextTryAt: async () => list.filter(({ status }) => status === 'PENDING').map(({ nextTryAt }) => nextTryAt).sort((a, b) => a - b)[0] ?? null,
+    takeOutdated: async (format, now, untilTaken) => change(outdated(format).filter(({ renewAt }) => !renewAt || renewAt <= now)[0], { renewAt: untilTaken }),
+    nextOutdatedAt: async (format) => outdated(format).map(({ renewAt }) => renewAt ?? new Date(0)).sort((a, b) => a - b)[0] ?? null,
     releaseUnfinished: async () => { for (const area of list) if (area.status === 'BUILDING') Object.assign(area, { status: 'PENDING', nextTryAt: new Date(0) }); },
   };
 }
@@ -32,6 +35,8 @@ export function memoryGraphs() {
   return {
     files,
     save: async (areaId, file) => { files.set(`file-${files.size}`, file); return `file-${files.size - 1}`; },
+    loadFile: async (fileId) => files.get(fileId),
+    remove: async (fileId) => { files.delete(fileId); },
     load: async (fileId) => JSON.parse(gunzipSync(files.get(fileId)).toString('utf8')),
   };
 }

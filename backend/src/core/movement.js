@@ -66,7 +66,8 @@ export const metersRemaining = (graph, { edgeIds, edgeIndex, offset }) => (
 /**
  * Where a new route can start. A moving ambulance has to finish the road it is
  * on before it can turn.
- * @returns {{ nodeId: string, edgeIds: string[], offset: number, seconds: number, meters: number }}
+ * @returns {{ nodeId: string, edgeIds: string[], arrivedBy?: string, offset: number, seconds: number, meters: number }}
+ *   arrivedBy: the road it is on, because not every turn is allowed after it
  */
 export function departure(graph, { nodeId, route }, cost = freeFlowSeconds) {
   if (!route || route.edgeIds.length === 0) return { nodeId, edgeIds: [], offset: 0, seconds: 0, meters: 0 };
@@ -74,6 +75,7 @@ export function departure(graph, { nodeId, route }, cost = freeFlowSeconds) {
   return {
     nodeId: edge.to,
     edgeIds: [edge.id],
+    arrivedBy: edge.id,
     offset: route.offset,
     seconds: (1 - route.offset / edge.length) * cost(edge),
     meters: edge.length - route.offset,

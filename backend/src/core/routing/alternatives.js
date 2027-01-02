@@ -7,7 +7,7 @@ import { departure, metersRemaining, secondsRemaining } from '../movement.js';
 import { signalDelay } from '../signals/delay.js';
 import { priorityFor } from '../signals/policy.js';
 import { travelTimesNow } from '../traffic/travelTimes.js';
-import { astar } from './search.js';
+import { astar, routeOnto } from './search.js';
 
 const MOST = 2;
 const USED_ROAD_COSTS = 1.6; // makes the search look for other roads
@@ -28,9 +28,10 @@ function routeOver(graph, ambulance, viaId, cost) {
   const start = departure(graph, ambulance, cost);
   const goalId = graph.edges.get(ambulance.route.edgeIds.at(-1)).to;
   const via = graph.edges.get(viaId);
-  const [before, after] = [astar(graph, start.nodeId, via.from, cost), astar(graph, via.to, goalId, cost)];
+  if (via.private) return null; // never as a shortcut
+  const [before, after] = [routeOnto(graph, start.nodeId, via, cost, start.arrivedBy), astar(graph, via.to, goalId, cost, via.id)];
   if (!before || !after) return null;
-  const edgeIds = [...start.edgeIds, ...before.edgeIds, via.id, ...after.edgeIds];
+  const edgeIds = [...start.edgeIds, ...before.edgeIds, ...after.edgeIds];
   const places = [graph.edges.get(edgeIds[0]).from, ...edgeIds.map((id) => graph.edges.get(id).to)];
   if (new Set(places).size < places.length) return null;
   return { edgeIds, edgeIndex: 0, offset: start.offset };
@@ -60,9 +61,9 @@ export function routeOptions(graph, world, emergencyId) {
   const start = departure(graph, ambulance, cost);
   const goalId = graph.edges.get(ambulance.route.edgeIds.at(-1)).to;
   for (let i = 0; i < 6 && options.length <= MOST; i++) {
-    const found = astar(graph, start.nodeId, goalId, (edge) => cost(edge) * USED_ROAD_COSTS ** (uses.get(edge.id) ?? 0));
+    const found = astar(graph, start.nodeId, goalId, (edge) => cost(edge) * USED_ROAD_COSTS ** (uses.get(edge.id) ?? 0), start.arrivedBy);
     if (!found) break;
-    const fresh = found.edgeIds.filter((id) => !options.some(({ edgeIds }) => edgeIds.includes(id)));
+    const fresh = found.edgeIds.filter((id) => !graph.edges.get(id).private && !options.some(({ edgeIds }) => edgeIds.includes(id)));
     found.edgeIds.forEach((id) => uses.set(id, (uses.get(id) ?? 0) + 1));
     if (fresh.length === 0) continue;
     const route = routeOver(graph, ambulance, fresh[Math.floor(fresh.length / 2)], cost);
@@ -90,7 +91,7 @@ export function chooseRoute(graph, world, { emergencyId, via, by }) {
   if (!route) throw new RuleError('The ambulance has passed the turn. Look at the routes again.');
   const seconds = secondsRemaining(graph, route, cost);
   const start = departure(graph, driving, cost);
-  const fastest = start.seconds + astar(graph, start.nodeId, graph.edges.get(route.edgeIds.at(-1)).to, cost).seconds;
+  const fastest = start.seconds + astar(graph, start.nodeId, graph.edges.get(route.edgeIds.at(-1)).to, cost, start.arrivedBy).seconds;
   if (seconds > fastest * MOST_EXTRA) throw new RuleError('This route is much slower now');
   const ambulance = { ...driving, route: { ...route, acceptedSeconds: Math.max(0, seconds - fastest) } }; // see reroute.js
   const emergency = {

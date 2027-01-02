@@ -1,7 +1,9 @@
 // Small input checks shared by the routes.
 
 import { SEVERITIES, SPECIALTY_FOR_TYPE } from '../core/dispatch.js';
+import { isInArea } from '../areas/geometry.js';
 import { findNearestNode } from '../core/routing/graph.js';
+import { isInside } from '../core/routing/nearby.js';
 import { HttpError } from './errors.js';
 
 export const invalidInput = (message) => new HttpError(400, 'INVALID_INPUT', message);
@@ -94,9 +96,18 @@ export function requirePosition(position, field) {
 /** Turns a clicked [latitude, longitude] into the nearest road node. */
 export function requireNodeNear(graph, position, field) {
   requirePosition(position, field);
+  // The map also has roads around the service area. They are only for driving through.
+  if (graph.serviceBox && !isInside(graph.serviceBox, position)) throw new HttpError(400, 'OUTSIDE_AREA', 'That point is outside the service area');
   const { node, distance } = findNearestNode(graph, position);
   if (distance > MAX_DISTANCE_FROM_ROAD_M) {
     throw new HttpError(400, 'OUTSIDE_AREA', 'That point is too far from the roads on our map');
   }
+  return node;
+}
+
+/** Where an ambulance waits: inside the circle that the hospital chose. The built-in area has no circle. */
+export function requireStartNear(graph, area, position) {
+  const node = requireNodeNear(graph, position, 'position');
+  if (area?.radiusKm && !isInArea(area, position)) throw new HttpError(400, 'OUTSIDE_AREA', 'Each ambulance has to start inside the service area');
   return node;
 }

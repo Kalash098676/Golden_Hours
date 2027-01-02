@@ -1,13 +1,17 @@
 // Finding the fastest route. The cost of an edge is its travel time in seconds.
+// `arrivedBy` is the road that a vehicle is still on. It only matters on maps with forbidden turns or private roads,
+// see ruledSearch.js. On all other maps these searches look at crossings only.
 
 import { distanceMeters } from '../geo.js';
 import { PriorityQueue } from './priorityQueue.js';
+import { ruledSearch, ruledSecondsFrom, ruledSecondsTo } from './ruledSearch.js';
 
 /** Travel time with no traffic. The simulation passes in current times instead. */
 export const freeFlowSeconds = (edge) => edge.length / edge.speedMps;
 
 /** Always explores the place that is closest to the start so far. */
-export function dijkstra(graph, startId, goalId, cost = freeFlowSeconds) {
+export function dijkstra(graph, startId, goalId, cost = freeFlowSeconds, arrivedBy) {
+  if (graph.rules) { assertNodes(graph, startId, goalId); return ruledSearch(graph, startId, goalId, cost, { withHint: false, arrivedBy }); }
   return search(graph, startId, goalId, cost, () => 0);
 }
 
@@ -16,12 +20,20 @@ export function dijkstra(graph, startId, goalId, cost = freeFlowSeconds) {
  * The hint is straight-line distance at the fastest speed on the map. No real
  * route can beat that, so it never overestimates and A* stays optimal.
  */
-export function astar(graph, startId, goalId, cost = freeFlowSeconds) {
+export function astar(graph, startId, goalId, cost = freeFlowSeconds, arrivedBy) {
+  if (graph.rules) { assertNodes(graph, startId, goalId); return ruledSearch(graph, startId, goalId, cost, { withHint: true, arrivedBy }); }
   const goal = graph.nodes.get(goalId);
   return search(graph, startId, goalId, cost, (id) => {
     const node = graph.nodes.get(id);
     return distanceMeters([node.lat, node.lon], [goal.lat, goal.lon]) / graph.maxSpeedMps;
   });
+}
+
+/** The fastest route that ends with driving this whole road. */
+export function routeOnto(graph, startId, edge, cost = freeFlowSeconds, arrivedBy) {
+  if (graph.rules) return ruledSearch(graph, startId, edge.to, cost, { withHint: true, arrivedBy, onto: edge.id });
+  const path = astar(graph, startId, edge.from, cost);
+  return path && { ...path, edgeIds: [...path.edgeIds, edge.id], seconds: path.seconds + cost(edge), meters: path.meters + edge.length };
 }
 
 /** @returns {{edgeIds: string[], seconds: number, meters: number, nodesVisited: number} | null} */
@@ -66,20 +78,24 @@ function buildPath(arrivedBy, goalId) {
 }
 
 /** Travel time from one node to every node it can reach. */
-export function secondsFrom(graph, startId, cost = freeFlowSeconds) {
+export function secondsFrom(graph, startId, cost = freeFlowSeconds, arrivedBy) {
+  if (graph.rules) { assertNodes(graph, startId); return ruledSecondsFrom(graph, [startId], cost, arrivedBy); }
   return exploreAll(graph, [startId], cost, graph.outgoing, 'to');
 }
 
 /** Travel time to every node from whichever start is closest to it. */
 export function secondsFromClosest(graph, startIds, cost = freeFlowSeconds) {
+  if (graph.rules) { assertNodes(graph, ...startIds); return ruledSecondsFrom(graph, startIds, cost); }
   return exploreAll(graph, startIds, cost, graph.outgoing, 'to');
 }
 
 /**
  * Travel time from every node TO one node, found by following roads backwards.
  * One search compares the whole fleet, instead of one search per ambulance.
+ * Ask it with get(place), or with get(place, arrivedBy) for a vehicle that is still on a road.
  */
 export function secondsTo(graph, goalId, cost = freeFlowSeconds) {
+  if (graph.rules) { assertNodes(graph, goalId); return ruledSecondsTo(graph, goalId, cost); }
   return exploreAll(graph, [goalId], cost, graph.incoming, 'from');
 }
 

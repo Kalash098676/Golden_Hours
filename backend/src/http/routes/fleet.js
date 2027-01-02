@@ -18,12 +18,12 @@ import { allow } from '../auth.js';
 import { HttpError } from '../errors.js';
 import { hideBeds, scopeOf } from '../scope.js';
 import {
-  BEDS, invalidInput, requireHospitalDetails, requireNodeNear, requireObject, requireSpecialties, requireWholeNumber,
+  BEDS, invalidInput, requireHospitalDetails, requireObject, requireSpecialties, requireStartNear, requireWholeNumber,
 } from '../validate.js';
 
 const notFound = (what) => new HttpError(404, 'NOT_FOUND', `No active ${what} has that id`);
 
-export function fleetRoutes({ graph, runner, ambulances, hospitals, users, sessions, trackers, trackerSecret = null, crewContact = {}, realOnly = false }) {
+export function fleetRoutes({ area = null, graph, runner, ambulances, hospitals, users, sessions, trackers, trackerSecret = null, crewContact = {}, realOnly = false }) {
   const router = Router();
   const adminOnly = allow('admin');
 
@@ -41,7 +41,7 @@ export function fleetRoutes({ graph, runner, ambulances, hospitals, users, sessi
   router.post('/ambulances', adminOnly, async (req, res) => {
     const { code, position } = requireObject(req.body, ['code', 'position']);
     if (typeof code !== 'string' || !/^AMB-[1-9]\d{0,2}$/.test(code)) throw invalidInput('code must look like AMB-7');
-    const node = requireNodeNear(graph, position, 'position');
+    const node = requireStartNear(graph, area, position);
     const start = realOnly ? { duty: 'NEW', mode: null } : { duty: 'SIMULATED', mode: 'DEMO' };
     const ambulance = await ambulances.create({ code, homeNodeId: node.id, ...start });
     // A code that was used before still belongs to its hospital.
@@ -53,7 +53,7 @@ export function fleetRoutes({ graph, runner, ambulances, hospitals, users, sessi
 
   router.patch('/ambulances/:id', adminOnly, async (req, res) => {
     const { position } = requireObject(req.body, ['position']);
-    const node = requireNodeNear(graph, position, 'position');
+    const node = requireStartNear(graph, area, position);
     const { id, code } = requireLive('ambulances', req.params.id, 'ambulance');
     describe(res, code);
     runner.change((world) => moveAmbulance(graph, world, id, node.id)); // refuses if it is on a trip

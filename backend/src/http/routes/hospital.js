@@ -13,12 +13,12 @@ import { describe } from '../audit.js';
 import { allow } from '../auth.js';
 import { HttpError } from '../errors.js';
 import { arrivedView, countAssessments, hospitalMap, hospitalOverview, ownAmbulances, severityLogView } from '../hospitalView.js';
-import { BEDS, invalidInput, requireNodeNear, requireObject, requireWholeNumber } from '../validate.js';
+import { BEDS, invalidInput, requireObject, requireStartNear, requireWholeNumber } from '../validate.js';
 
 const MAX_DRIVERS = 40; // disabled ones count too
 const COUNTED_DAYS = 30;
 
-export function hospitalRoutes({ realOnly = false, graph, runner, hospitals, ambulances, users, emergencies, sessions, getSnapshot, getTrip }) {
+export function hospitalRoutes({ realOnly = false, area = null, graph, runner, hospitals, ambulances, users, emergencies, sessions, getSnapshot, getTrip }) {
   const router = Router();
   router.use(allow('hospital'));
   const closed = () => new HttpError(410, 'CLOSED', 'This hospital was closed by an administrator');
@@ -107,7 +107,7 @@ export function hospitalRoutes({ realOnly = false, graph, runner, hospitals, amb
     requireSimulation();
     const view = hospitalMap(graph, runner.getWorld(), req.user.hospitalId, { snapshot: getSnapshot?.().payload, getTrip });
     if (!view) throw closed();
-    res.json(view);
+    res.json({ ...view, mapFile: area?.graphFileId ?? null }); // another one: the page has to load the roads again
   });
 
   router.post('/plan', async (req, res) => {
@@ -121,7 +121,7 @@ export function hospitalRoutes({ realOnly = false, graph, runner, hospitals, amb
 
   router.post('/ambulances', async (req, res) => {
     const { position } = requireObject(req.body, ['position']);
-    const node = requireNodeNear(graph, position, 'position');
+    const node = requireStartNear(graph, area, position);
     const { id: hospitalId, plan } = await requireOwn(req);
     requirePlanRoom(plan, ownFleet(req).length, Date.now());
     const { id, code } = await createNextAmbulance(ambulances, { homeNodeId: node.id, hospitalId });

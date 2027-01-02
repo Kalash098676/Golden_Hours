@@ -123,11 +123,11 @@ export function bookingRoutes({ areas, bookings = null, behindProxy = false, boo
 
 /** Only what the patient needs. Nothing about other calls, and no name of a driver. */
 export function trackView(call, ambulance, world, trip) {
-  const { status, severity, type, pin, hospitalName } = call;
+  const { status, severity, type, pin, hospitalName, noRoute = false } = call;
   const lost = ambulance && isLost(world.ambulances.find(({ id }) => id === ambulance.id));
   return {
     status, severity, type, patient: pin, hospitalName,
-    noneFree: status === 'WAITING' && !world.ambulances.some(canDispatch),
+    noneFree: status === 'WAITING' && (noRoute || !world.ambulances.some(canDispatch)),
     ambulance: ambulance ? {
       code: ambulance.code, source: ambulance.location === 'DEMO' ? 'SIMULATOR' : 'GPS', // LOST: it was a phone
       // An old place is never shown as if it was the current one.

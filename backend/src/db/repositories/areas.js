@@ -4,6 +4,8 @@ import { ObjectId } from 'mongodb';
 
 const toPublic = ({ _id, ...rest }) => ({ id: _id, ...rest });
 
+const outdated = (format) => ({ status: 'READY', builtIn: { $ne: true }, mapFormat: { $not: { $gte: format } } }); // also those without a version
+
 export function createAreaRepository(db) {
   const collection = db.collection('areas');
   const change = async (filter, update, options) => {
@@ -44,6 +46,18 @@ export function createAreaRepository(db) {
     async nextTryAt() {
       const next = await collection.find({ status: 'PENDING' }, { projection: { nextTryAt: 1 } }).sort({ nextTryAt: 1 }).limit(1).next();
       return next?.nextTryAt ?? null;
+    },
+
+    /**
+     * The next map of an older version. The area stays READY with it. Nobody else takes it for a while.
+     * @param {number} format  the version of today, see areas/mapFormat.js
+     */
+    takeOutdated: (format, now, untilTaken) => change({ ...outdated(format), $or: [{ renewAt: null }, { renewAt: { $lte: now } }] }, { $set: { renewAt: untilTaken } }, { sort: { renewAt: 1 } }),
+
+    /** When the next one may be tried. Null: every map is new. */
+    async nextOutdatedAt(format) {
+      const next = await collection.find(outdated(format), { projection: { renewAt: 1 } }).sort({ renewAt: 1 }).limit(1).next();
+      return next && (next.renewAt ?? new Date(0));
     },
 
     async releaseUnfinished() {

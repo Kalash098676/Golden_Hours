@@ -6,6 +6,7 @@ import { ReplacedError } from '../db/errors.js';
 import { atRealTime, createWorld } from '../core/engine.js';
 import { forgetBooking } from '../core/patientData.js';
 import { createPlanner } from '../core/redeploy.js';
+import { findNearestNode } from '../core/routing/graph.js';
 import { restoreWorld, startingFleet, takeSnapshot } from '../core/restore.js';
 import { lightsAhead, tripView, wayToHospital } from '../core/tripView.js';
 import { travelTimesNow } from '../core/traffic/travelTimes.js';
@@ -38,7 +39,10 @@ export async function createRuntime({
   const broadcast = (message) => getHub()?.broadcast(message, area.id);
   const isWatched = () => (getHub()?.count(area.id) ?? 0) > 0;
 
-  const [fleet, hospitalList, signalList] = await Promise.all([ambulances.listActive(), hospitals.listActive(), signals.list()]);
+  const [savedFleet, savedHospitals, signalList] = await Promise.all([ambulances.listActive(), hospitals.listActive(), signals.list()]);
+  // If the server stopped while a new map was being saved, a place can name a crossing of the other map.
+  const onMap = (key) => (item) => (area.builtIn || graph.nodes.has(item[key]) ? item : { ...item, [key]: findNearestNode(graph, item.position ?? area.centre).node.id });
+  const [fleet, hospitalList] = [savedFleet.map(onMap('homeNodeId')), savedHospitals.map(onMap('nodeId'))];
   let world = createWorld(graph, { ambulances: startingFleet(fleet, realOnly), hospitals: hospitalList, signals: signalList });
   if (realOnly) ({ world } = atRealTime({ ...world, ...(config.ownOnly && { ownOnly: true }), ...(config.shadow ? { shadow: true } : { mustAccept: true }) }, Date.now() / 1000));
 

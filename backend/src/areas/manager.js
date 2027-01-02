@@ -5,6 +5,7 @@ import { HttpError } from '../http/errors.js';
 import { DEFAULT_AREA } from './geometry.js';
 
 const TRY_AGAIN_MS = 30_000;
+const LEAVE_MS = 5000; // for requests that are being answered
 
 /** What people may be told about an area that has no map yet. */
 export const NOT_READY = {
@@ -26,7 +27,7 @@ export const areaOf = (user, wanted = null) => (user.role === 'admin' && wanted 
  * @param {(id: string) => Promise<object | null>} deps.findArea
  * @param {(area: object, onCrash: (error) => void) => Promise<object>} deps.openRuntime  gives a started one, see runtime.js
  * @param {(id: string) => number} deps.countVisitors  open live connections of an area
- * @param {(runtime) => void} deps.onReopened  after a failure, for pages that are still open
+ * @param {(runtime, isOtherMap?: boolean) => void} deps.onReopened  after a failure or with a new map, for pages that are still open
  * @param {(text: string) => void} deps.tell   for the alert
  * @param {number} [deps.maxRoads]  of all running areas together: a large area needs ten times the memory of a small one
  */
@@ -119,6 +120,32 @@ export function createAreaManager({
     });
   }
 
+  /**
+   * Changes what an area is built on, such as its map. Until that is done it does not run, and requests for it wait.
+   * @param {() => Promise<boolean>} change  false: it was not changed after all
+   * @returns {Promise<boolean>}  false: somebody uses it, for example for an open call
+   */
+  const replace = (id, change) => alone(id, async () => {
+    const entry = live.get(id);
+    if (stopped || entry?.runtime.isBusy()) return false;
+    if (entry) {
+      live.delete(id); // new requests wait from now on
+      for (const end = Date.now() + LEAVE_MS; entry.holds > 0 && Date.now() < end;) await new Promise((resolve) => { setTimeout(resolve, 20); });
+      if (stopped || entry.holds > 0 || entry.runtime.isBusy()) { // one of the last requests was a call
+        live.set(id, entry);
+        return false;
+      }
+      await entry.runtime.stop();
+    }
+    let isChanged = false;
+    try {
+      isChanged = await change();
+    } finally {
+      if (countVisitors(id) > 0 && !stopped) await start(id, true).then((runtime) => onReopened(runtime, isChanged), (error) => onError(`Area ${id} could not start again: ${error.message}`));
+    }
+    return isChanged;
+  });
+
   /** Starts the area if it does not run, and marks it as used at the same moment, so that it cannot stop in between. */
   async function use(id, isNeeded, mark) {
     const found = () => {
@@ -140,6 +167,7 @@ export function createAreaManager({
       let held = true;
       return { runtime: entry.runtime, release() { if (held) { held = false; entry.holds -= 1; } } };
     },
+    replace,
     /** Those that run now. */
     list: () => [...live.values()].map(({ runtime }) => runtime),
     get: (id) => live.get(id)?.runtime ?? null,

@@ -112,7 +112,7 @@ export function planMoves(graph, world, planner, rule = MOVE_RULE) {
   const cost = travelTimesNow(graph, world);
   const seconds = free.map((ambulance) => {
     const start = departure(graph, ambulance, cost);
-    const from = secondsFrom(graph, start.nodeId, cost);
+    const from = secondsFrom(graph, start.nodeId, cost, start.arrivedBy);
     return spots.map((id) => start.seconds + (from.get(id) ?? 3600));
   });
   const { total, spots: chosen } = assign(seconds);

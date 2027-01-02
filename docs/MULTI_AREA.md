@@ -34,6 +34,34 @@ ambulances, patients, routes and **simulated** signals. Nobody edits code for a 
 4. If OpenStreetMap does not answer, it is tried up to 5 times, after 30 seconds, 2, 10 and 30 minutes. Then the area is `FAILED`, with the reason. An admin can start it again.
 5. After a restart an unfinished map starts again.
 
+## Which roads a map has
+
+**A margin.** Roads are downloaded up to `AREA_MARGIN_KM` (1 km) outside the box around the service area, because the fastest way can lead just outside. The service area stays as it was:
+a patient, a call or an ambulance's starting place in the margin is refused. The dashed border on the map is the box of the service area.
+
+**Who may drive there.** `access`, `vehicle`, `motor_vehicle` and `emergency` are read in this order, and the last one that is known decides. So `emergency=yes` or `designated` opens a road.
+
+- Closed (`no`): the road is not on the map.
+- Private: used only to reach a start or an end on it, never to drive through. `destination`, `customers`, `delivery`, `permit`, `military` and the like count the same.
+- Distance and time are never raised for a private road. Only the choice of roads changes.
+
+**Forbidden turns.** All `no_` and `only_` rules for left, right and straight on, and `no_u_turn`, if they belong to one crossing. `except=emergency` switches a rule off. Not used, but counted and shown to an
+admin under "Manage": rules over several roads (a via way), rules for some hours, and incomplete ones.
+
+- The search remembers the road on which it arrives (`core/routing/ruledSearch.js`). Every search uses it: choosing an ambulance, the drawn way, new ways and alternatives.
+- A map without private roads and forbidden turns uses the old search, so Indiranagar and its results are exactly as before.
+- Roads that the rules cut off from the rest are left out when the map is built. Should a place still have no way, the call waits, and the dispatcher and the patient read why. The area goes on.
+
+**Not read:** service roads and driveways (`highway=service`), gates and bollards, and limits for height, weight or hours. So a campus that has only service roads is reached at the nearest larger road.
+
+## Maps from an older version
+
+Each area has a `mapFormat`. If it is lower than `areas/mapFormat.js` says, or missing, the map is built again in the background: one at a time, after all new hospitals, and never with an open call in that area (it looks
+again after a minute). The old map is used until the new one is complete. Then the area stops for a moment, changes to it and starts again, and open pages load the new roads.
+
+If it fails, the old map stays, and an admin reads the reason under "Manage". It is tried again later. Hospitals, ambulances, calls and trips are never deleted, and signal times that an admin changed stay. Only the
+file of the old map is deleted, after the new one is in use.
+
 ## Booking by a patient
 
 Each hospital has a public link, `#/book/<code>`, on its own page. It can be replaced, and an admin can make one for any hospital. The page exists only in the simulation.
@@ -56,13 +84,25 @@ signal on both. The page of the driver, of the hospital and of the dispatcher sh
 
 Measured on a laptop with real roads around the middle of Delhi and Mumbai, with `backend/scripts/measureAreas.js`:
 
-| Radius | Crossings, Delhi / Mumbai | Junctions with signals | Memory | Saved | Sent to a page | Load after a start | Choosing an ambulance |
-|---|---|---|---|---|---|---|---|
-| 1 km | 366 / 745 | 3 / 11 | 1 / 2 MB | 0.1 MB | 0.02 MB | 0.1 s | 0.04 s |
-| 2 km | 1671 / 2517 | 21 / 29 | 4 / 7 MB | 0.2 MB | 0.1 MB | 0.2 s | 0.1 s |
-| 3 km | 3930 / 5840 | 46 / 57 | 9 / 13 MB | 0.5 MB | 0.2 MB | 0.4 s | 0.1 s |
-| 4 km | 8550 / 12110 | 86 / 113 | 20 / 25 MB | 1.1 MB | 0.4 MB | 0.6 s | 0.3 s |
-| 5 km | 14654 / 18434 | 109 / 193 | 31 / 35 MB | 1.8 MB | 0.6 MB | 0.8 s | 0.3 s |
+| Radius | Crossings, Delhi / Mumbai | Roads, both directions as one | Junctions with signals | Memory | Saved | Sent to a page | Load after a start | Choosing an ambulance |
+|---|---|---|---|---|---|---|---|---|
+| 1 km | 1648 / 2494 | 2252 / 3187 | 21 / 29 | 4 / 6 MB | 0.2 MB | 0.1 MB | 0.05 s | 0.01 s |
+| 2 km | 3864 / 5759 | 5491 / 7411 | 46 / 57 | 8 / 10 MB | 0.5 MB | 0.2 MB | 0.1 s | 0.01 s |
+| 3 km | 8491 / 12023 | 12033 / 15462 | 86 / 113 | 17 / 21 MB | 1.1 MB | 0.4 MB | 0.4 s | 0.03 s |
+| 4 km | 14493 / 18295 | 20319 / 23895 | 109 / 193 | 25 / 29 MB | 1.8 MB | 0.6 MB | 0.6 s | 0.05 s |
+| 5 km | 20776 / 23623 | 28941 / 30902 | 145 / 245 | 31 / 31 MB | 2.3 MB | 0.8 MB | 0.8 s | 0.06 s |
+
+All with the margin of 1 km. It adds 30 to 40% more roads to an area of 5 km, and makes those of an area of 1 km about four times as many. An area of 5 km still needs
+no more memory than before the margin, because the points of a two-way road are now kept only once.
+
+Choosing one of five ambulances in an area of 5 km, the same places and the same data (middle of 25 tries, longest in brackets):
+
+| | Before the margin and the rules | Now |
+|---|---|---|
+| Delhi | 25 ms (42) | 52 ms (70) |
+| Mumbai | 33 ms (43) | 57 ms (84) |
+
+Sending it, with the way to the patient and to the hospital, takes about 0.2 s, like before. Laptop times change from run to run by about a third.
 
 **5 km is the most that can be chosen** (`MAX_AREA_RADIUS_KM`). While an ambulance is chosen nothing else happens on the server, and a rented server can be
 several times slower than this laptop.
@@ -77,15 +117,18 @@ memory of the whole program, also while the next map was built.
 
 | Areas running, besides Indiranagar | JavaScript memory | Whole program | Peak |
 |---|---|---|---|
-| None | 28 MB | 104 MB | 121 MB |
-| 1, 2, 3, 4 of 5 km | 79, 130, 181, 232 MB | 228, 376, 363, 487 MB | 314, 412, 483, 526 MB |
-| 2, 4, 8 of 2 km | 42, 55, 82 MB | 213, 243, 262 MB | 256, 300, 322 MB |
+| None | 27 MB | 107 MB | 123 MB |
+| 1, 2 of 5 km | 76, 124 MB | 249, 355 MB | 339, 485 MB |
+| 1, 2, 3, 4, 5 of 3 km | 52, 76, 100, 125, 125 MB | 196, 317, 254, 367, 392 MB | 249, 340, 375, 391, 432 MB |
 
-A server with 512 MB gives JavaScript about 256 MB by default. **With that limit, the server stopped at the fifth area of 5 km.** So the size counts, not only the number:
-`MAX_LIVE_ROADS` (50,000) lets two areas of 5 km in a dense city run. Of smaller areas, up to 3 km, `MAX_LIVE_AREAS` (6, with Indiranagar) lets five run. If all are in use, the next
-visitor reads "This server is busy with other hospitals". An area with an open call never stops.
+A server with 512 MB gives JavaScript about 256 MB by default, and the measurement used that limit. So the size counts, not only the number: `MAX_LIVE_ROADS` (65,000) lets **two**
+areas of 5 km in a dense city run, or **four** of 3 km. With a third one of 5 km the peak was 581 MB, which is too much. Of smaller areas, `MAX_LIVE_AREAS` (6, with Indiranagar) lets
+five run. If all are in use, the next visitor reads "This server is busy with other hospitals". An area with an open call never stops.
 
-These numbers are from Windows. **They were not measured on Render.** With four areas of 5 km the program used about 13% of one core of this laptop, and a small rented
+Building a map needs the most memory, for a few seconds. Its thread may use about 200 MB, and a map that needs more fails alone. The peak of 485 MB is close to 512 MB, so keep to
+3 km on such a server if you can.
+
+These numbers are from Windows. **They were not measured on Render.** With two areas of 5 km the program used about 10% of one core of this laptop, and a small rented
 server has only a part of a core, so the processor can be the limit before the memory.
 
 ## Tried with real maps
@@ -94,11 +137,37 @@ On 2 January 2027, with the complete server, a local MongoDB and OpenStreetMap: 
 
 | | Delhi | Mumbai |
 |---|---|---|
-| Map ready after the approval | 3 s | 27 s, after Delhi |
-| Roads, junctions with signals | 3540, 33 | 5137, 43 |
-| Booked ambulance: to the patient, then to the hospital | 1.0 km, 1.6 km | 1.7 km, 1.6 km |
+| Map ready after the approval | 3 s | 6 to 22 s, after Delhi |
+| Roads with the margin, junctions with signals | 8270, 75 | 11157, 91 |
+| Booked ambulance: to the patient, then to the hospital | 1.1 km, 2.4 km | 1.8 km, 1.6 km |
 
 ![Delhi](images/area-delhi.png)
 ![Mumbai](images/area-mumbai.png)
+
+The map of Delhi was then replaced by one from the version before (3540 roads), and the server started again with an open call. It kept the old map while the call was open, and had the new one
+after the call was cancelled. No hospital, ambulance or call was lost.
+
+### Compared with OSRM
+
+Ten random routes in each city, areas of 5 km, against the public server of [OSRM](https://project-osrm.org), which also uses OpenStreetMap. "Same road" is the part of our way that lies on theirs.
+
+| | Delhi: ours, OSRM, difference, same road | Mumbai: ours, OSRM, difference, same road |
+|---|---|---|
+| 1 | 3.50, 3.32 km, 6%, 74% | 9.34, 9.31 km, 0%, 73% |
+| 2 | 9.54, 9.65 km, -1%, 65% | 6.83, 7.86 km, -13%, 68% |
+| 3 | 4.75, 4.93 km, -4%, 68% | 5.80, 5.79 km, 0%, 100% |
+| 4 | 2.13, 2.13 km, 0%, 100% | 5.23, 5.03 km, 4%, 87% |
+| 5 | 7.84, 8.44 km, -7%, 21% | 8.54, 8.30 km, 3%, 80% |
+| 6 | 4.12, 4.12 km, 0%, 100% | 9.68, 9.65 km, 0%, 23% |
+| 7 | 9.66, 10.22 km, -5%, 75% | 2.41, 2.41 km, 0%, 100% |
+| 8 | 11.88, 11.86 km, 0%, 100% | 12.16, 12.18 km, 0%, 48% |
+| 9 | 7.79, 7.84 km, -1%, 93% | 10.58, 10.58 km, 0%, 90% |
+| 10 | **4.40, 5.59 km, -21%, 6%** | 10.52, 10.19 km, 3%, 85% |
+
+Only Delhi 10 differs by more than 15%. OSRM stays on the large Vande Mataram Marg, which it takes to be fast. We take the shorter way over Dev Prakash Shastri Road. OSRM itself needs 536 s for its way and 540 s for
+ours, so both are equally good, and no road or rule is missing. Such a comparison cannot show whether the times are right: neither knows the traffic.
+
+Of 250 random routes in each area, the old maps used a closed road in 23 to 75, a private shortcut in 1 to 29 and a forbidden turn in up to 3. The new maps use none. The margin made the worst detour
+up to 1.5 times faster, but only a few routes in a hundred change because of it.
 
 Not tried: a registration, a booking or a phone's GPS on the published site, the real address search (the tests use a made-up answer), and a server at Render.

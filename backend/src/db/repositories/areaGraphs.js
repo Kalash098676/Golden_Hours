@@ -18,10 +18,16 @@ export function createAreaGraphRepository(db) {
         stream.end(file);
       });
     },
-    async load(fileId) {
+    /** Still compressed. */
+    async loadFile(fileId) {
       const parts = [];
       for await (const part of bucket.openDownloadStream(new ObjectId(fileId))) parts.push(part);
-      return JSON.parse((await promisify(gunzip)(Buffer.concat(parts))).toString('utf8'));
+      return Buffer.concat(parts);
     },
+    async load(fileId) {
+      return JSON.parse((await promisify(gunzip)(await this.loadFile(fileId))).toString('utf8'));
+    },
+    /** Only for a map that a newer one has replaced. */
+    remove: (fileId) => bucket.delete(new ObjectId(fileId)),
   };
 }

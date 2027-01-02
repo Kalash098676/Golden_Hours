@@ -17,8 +17,9 @@ const TIMEOUT_MS = 90_000;
 /** Trying again cannot help, for example because there are no roads. */
 export class AreaError extends Error {}
 
+/** The roads, their points, and the turn rules that name one of these roads. */
 export function roadQuery({ south, west, north, east }) {
-  return `[out:json][timeout:60];way["highway"~"^(${ROAD_TYPES})$"](${[south, west, north, east].join(',')});out body;>;out body qt;`;
+  return `[out:json][timeout:60];way["highway"~"^(${ROAD_TYPES})$"](${[south, west, north, east].join(',')})->.roads;.roads out body;node(w.roads);out body qt;rel(bw.roads)["type"="restriction"];out body;`;
 }
 
 /** Asks one server after the other. @param {typeof fetch} [options.ask]  tests give made-up answers */
@@ -46,7 +47,7 @@ export async function downloadRoads(bbox, { ask = fetch, servers = SERVERS, warn
   throw new Error('All OpenStreetMap servers failed. Try again in a few minutes.');
 }
 
-/** @returns {{ meta: object, nodes: object[], edges: object[] }}  the same form as data/graph.json */
+/** @returns {{ meta: object, nodes: object[], edges: object[], bannedTurns: [string, string][], turnRules: object }}  like data/graph.json, which has no rules */
 export function graphFrom(data, bbox) {
   const meta = {
     source: 'OpenStreetMap contributors',

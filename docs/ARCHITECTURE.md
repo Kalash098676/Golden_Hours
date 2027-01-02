@@ -37,7 +37,7 @@ flowchart LR
 
 Every hospital that registers gets its own area. `backend/src/areas/manager.js` holds one runtime for each area that is in use: road graph, world, runner, saved
 live state, simulated signals and priority desk. It starts when somebody needs it, and stops after `AREA_IDLE_MINUTES` without anybody, never with an open call.
-An error restarts only its own area. More is in [MULTI_AREA.md](MULTI_AREA.md).
+An error restarts only its own area. Maps of hospitals also know closed and private roads and forbidden turns: `core/routing/ruledSearch.js` searches from road to road instead of from crossing to crossing. More is in [MULTI_AREA.md](MULTI_AREA.md).
 
 ## The way of a call
 
@@ -70,7 +70,7 @@ program (`backend/src/http/validate.js`), **not** in the database, so a change b
 | `ambulances`, `hospitals` | The fleet: code, home, duty, tracker, equipment. Beds, departments, plan | Never, only switched off, because old calls refer to them |
 | `users` | Logins with role, password hash and encrypted second step | Never, only disabled |
 | `areas` | The service area of each hospital: place, radius, and if its map is ready, see [MULTI_AREA.md](MULTI_AREA.md) | Never |
-| `areaGraphs.files`, `areaGraphs.chunks` | The road maps of those areas, compressed (GridFS) | Never |
+| `areaGraphs.files`, `areaGraphs.chunks` | The road maps of those areas, compressed (GridFS) | When a newer map of the same area has replaced it |
 | `registrations` | Hospitals that asked to join | Never |
 | `endedLogins` | Logins that were logged out before their time | When they would have ended |
 | `auditLog` | Who changed or looked at what | After 180 days |

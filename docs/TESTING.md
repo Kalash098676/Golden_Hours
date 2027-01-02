@@ -8,6 +8,7 @@
 | Browser (end to end) | `e2e/tests` | People with their own pages: visitor, dispatcher, admin, hospital, driver |
 | Real ambulances in a browser | `e2e/tests/real.spec.js` | The complete server with `FLEET_MODE=real`: two login steps, accepting, the hospital's answer, no network, arrival, and shadow mode |
 | Many hospitals | `areas`, `multiArea`, `registerArea`, `booking`, `twoCities` in `backend/test` | Maps from made-up answers of OpenStreetMap, two hospitals in two cities from the form to the arrival, and that neither reaches the other one |
+| Roads and rules of these maps | `routeRules`, `mapUpgrade` in `backend/test`, `turnRules` in `frontend/test` | Closed and private roads, forbidden turns in every kind of search, the margin, and older maps that are built again only without an open call |
 | Predictions | `ml/tests` | The models and the reader for past calls |
 | Security | `access`, `security`, `accounts`, `privacy`, `twoFactor` in `backend/test`, and the job `checks` | Roles, floods, wrong tokens, secrets in Git, packages with known problems |
 | Load | `npm run test:load` in `backend` | See [below](#load-test) |

@@ -453,7 +453,7 @@ If the hospital forgets it, an admin resets it under **Manage > Hospitals**. The
 The private address is also stored only as a hash. At most 20 requests can wait, and at most 20 can be sent per hour.
 
 **Its own area.** The hospital searches for its place, uses its location or taps the map, and chooses a service radius of 1 to 5 km. After the approval the server
-downloads the roads and signals inside that circle from OpenStreetMap and builds the map by itself, which took from a few seconds to half a minute in our trials, and longer if OpenStreetMap is busy. The private page shows
+downloads the roads, signals and turn rules there, and the roads up to 1 km around it, from OpenStreetMap and builds the map by itself, which took from a few seconds to half a minute in our trials, and longer if OpenStreetMap is busy. The private page shows
 "Building your map", "Ready" or the error. Nobody changes code. Each area has its own map, ambulances, patients and simulated signals, and no hospital sees another one. Planned
 spots, the heatmap and automatic moves work only in Indiranagar, because only that area has predictions. How it works and its limits: [docs/MULTI_AREA.md](docs/MULTI_AREA.md).
 
@@ -621,6 +621,8 @@ are limited, and with real ambulances staff and hospitals need a second login st
 - In the demo, all seeded drivers share one password.
 - A hospital that does not answer is not replaced by another one, and no patient is turned around without a dispatcher. The 2 hours for bed numbers are a guess.
 - A call can be at most 300 m away from a road on the map. The map of an area has a radius of at most 5 km.
+- Maps of registered hospitals obey closed roads, private roads and forbidden turns if OpenStreetMap has them. Not known are service roads, gates, turn rules over several roads and rules for some hours. The built-in
+  map of Indiranagar is from before and knows none of these rules.
 - New areas need OpenStreetMap to answer. A hospital in a town where few roads or signals are marked gets a poor map, and times there are only from speed limits or an assumed speed.
 - A small server holds only a few large areas at the same time, see [docs/MULTI_AREA.md](docs/MULTI_AREA.md). If all are busy, the page asks to try again later.
 - The equipment of an ambulance is only shown. For a critical patient there is a warning, but the program still suggests the closest one.

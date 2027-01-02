@@ -3,6 +3,7 @@ import { pathGeometry } from '../../core/routing/graph.js';
 import { astar, dijkstra } from '../../core/routing/search.js';
 import { travelTimesNow } from '../../core/traffic/travelTimes.js';
 import { allow } from '../auth.js';
+import { HttpError } from '../errors.js';
 import { requireNodeNear, requireObject } from '../validate.js';
 
 const RUNS = 11;
@@ -34,6 +35,7 @@ export function routingRoutes({ graph, runner }) {
     });
     const cost = travelTimesNow(graph, runner.getWorld()); // include current traffic
     const plain = measure(dijkstra, graph, start.id, goal.id, cost);
+    if (!plain.result) throw new HttpError(409, 'NO_ROUTE', 'No road that an ambulance may use leads there');
     const guided = measure(astar, graph, start.id, goal.id, cost);
     res.json({
       dijkstra: summary(plain),

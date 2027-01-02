@@ -24,7 +24,8 @@ export function findBetterRoute(graph, route, cost) {
   // The ambulance has to finish the road it is on before it can turn.
   const currentEdge = graph.edges.get(edgeIds[edgeIndex]);
   const goalId = graph.edges.get(edgeIds.at(-1)).to;
-  const path = astar(graph, currentEdge.to, goalId, cost);
+  const path = astar(graph, currentEdge.to, goalId, cost, currentEdge.id);
+  if (!path) return null;
 
   const restOfEdge = secondsRemaining(graph, { edgeIds: [currentEdge.id], edgeIndex: 0, offset }, cost);
   const currentSeconds = secondsRemaining(graph, route, cost);

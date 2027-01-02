@@ -6,10 +6,17 @@ import { createGraph } from '../core/routing/graph.js';
 import { cycleSeconds, DEFAULT_TIMINGS } from '../core/signals/controller.js';
 import { MAX_DISTANCE_FROM_ROAD_M } from '../http/validate.js';
 import { createBuildQueue } from './buildQueue.js';
-import { DEFAULT_AREA } from './geometry.js';
+import { DEFAULT_AREA, widen } from './geometry.js';
 import { createAreaManager } from './manager.js';
 import { AreaError } from './osm.js';
 import { createRuntime } from './runtime.js';
+
+const NEAR_KM = 0.3; // as far as a place may be from the next road
+/** Where calls are accepted: [south, west, north, east]. The margin of the map does not belong to it. */
+function serviceBoxOf({ bbox }) {
+  const { south, west, north, east } = widen(bbox, NEAR_KM);
+  return [south, west, north, east];
+}
 
 /**
  * @param {object} deps.repos   { areas, graphs, of(areaId) }, `of` gives the repositories of one area
@@ -21,11 +28,13 @@ import { createRuntime } from './runtime.js';
  */
 export function createAreaSystem({ repos, builtIn, build, config, getHub, tell, runtimeOptions = {}, onFatal, onOpen = () => {}, ...options }) {
   const { areas, graphs } = repos;
+  const { areaMarginKm: marginKm = 0 } = config;
 
   async function openRuntime(area, onCrash) {
     const isBuiltIn = area.id === DEFAULT_AREA;
-    const map = isBuiltIn ? builtIn : { graph: createGraph(await graphs.load(area.graphFileId)) }; // no predictions: roads at their normal speed
-    const runtime = await createRuntime({ area, ...map, repos: repos.of(area.id), config: { ...config, ...(!isBuiltIn && { serviceArea: null }) }, getHub, tell, onCrash: onFatal ?? onCrash, ...runtimeOptions });
+    // No predictions: roads at their normal speed. The map has roads around the service area, but nobody is fetched there.
+    const map = isBuiltIn ? builtIn : { graph: { ...createGraph(await graphs.load(area.graphFileId)), serviceBox: serviceBoxOf(area) } };
+    const runtime = await createRuntime({ area, ...map, repos: repos.of(area.id), config: { ...config, ...(!isBuiltIn && { serviceArea: map.graph.serviceBox }) }, getHub, tell, onCrash: onFatal ?? onCrash, ...runtimeOptions });
     onOpen(runtime);
     runtime.start();
     return runtime;
@@ -34,7 +43,10 @@ export function createAreaSystem({ repos, builtIn, build, config, getHub, tell, 
   const manager = createAreaManager({
     findArea: areas.findById, openRuntime, tell, maxLive: config.maxLiveAreas, maxRoads: config.maxLiveRoads, idleMs: (config.areaIdleMinutes ?? 10) * 60_000,
     countVisitors: (id) => getHub()?.count(id) ?? 0,
-    onReopened: (runtime) => getHub()?.broadcast(runtime.getSnapshot(), runtime.id),
+    onReopened(runtime, isOtherMap = false) {
+      if (isOtherMap) getHub()?.broadcast({ type: 'area.changed', payload: {} }, runtime.id); // pages load the roads again
+      getHub()?.broadcast(runtime.getSnapshot(), runtime.id);
+    },
     ...options.manager,
   });
 
@@ -44,9 +56,24 @@ export function createAreaSystem({ repos, builtIn, build, config, getHub, tell, 
     return { own, list: [...hospitals.map((item) => ({ item, kind: 'hospital' })), ...ambulances.map((item) => ({ item, kind: 'ambulance' }))] };
   };
 
+  const isSavedOpen = async (id) => (await repos.of(id).emergencies.listForRestore([])).length > 0;
+
   const queue = createBuildQueue({
-    areas, build, waitMs: options.waitMs, onChange: options.onBuild, onError: options.onError,
-    placesOf: async (area) => (await startsOf(area)).list.map(({ item }) => item.position),
+    areas, build: (input) => build({ ...input, marginKm }), waitMs: options.waitMs, renewAgainMs: options.renewAgainMs, onChange: options.onBuild, onError: options.onError,
+    placesOf: async (area) => (await startsOf(area)).list.map(({ item }) => item.position ?? null),
+    oldMapOf: async (area) => ({ file: await graphs.loadFile(area.graphFileId), nodeIds: (await startsOf(area)).list.map(({ item, kind }) => (kind === 'hospital' ? item.nodeId : item.homeNodeId)) }),
+    // A call can also be open in an area that could not start.
+    hasOpenCall: async ({ id }) => manager.get(id)?.isBusy() || isSavedOpen(id),
+    async replace({ id, graphFileId }, change) {
+      const isDone = await manager.replace(id, async () => {
+        if (await isSavedOpen(id)) return false;
+        await change();
+        return true;
+      });
+      // Nothing uses the old file now: the record names the new one.
+      if (isDone) await graphs.remove(graphFileId).catch((error) => console.error(`An old map could not be deleted: ${error.message}`));
+      return isDone;
+    },
 
     /** The places of the hospital and its ambulances become crossings of the new map, and its signals get timings. */
     async settle(area, { nearest, signals, file }) {
@@ -60,7 +87,9 @@ export function createAreaSystem({ repos, builtIn, build, config, getHub, tell, 
         else await own.ambulances.update(item.id, { homeNodeId: nodeId });
       }
       const rng = createRng(signals.length + 1); // different starting points, so that the lights do not all change together
-      if (signals.length > 0) await own.signals.upsertMany(signals.map(({ id, name }) => ({ junctionId: id, name, timings: DEFAULT_TIMINGS, offset: rng.int(0, cycleSeconds(DEFAULT_TIMINGS) - 1) })));
+      const known = new Set((await own.signals.list()).map(({ junctionId }) => junctionId)); // an admin may have changed their timings
+      const added = signals.filter(({ id }) => !known.has(id));
+      if (added.length > 0) await own.signals.upsertMany(added.map(({ id, name }) => ({ junctionId: id, name, timings: DEFAULT_TIMINGS, offset: rng.int(0, cycleSeconds(DEFAULT_TIMINGS) - 1) })));
       return { graphFileId: await graphs.save(area.id, file) };
     },
   });

@@ -46,7 +46,7 @@ export function assignmentOptions(graph, world, id) {
     .filter((ambulance) => isCurrent(ambulance) || canDispatch(ambulance))
     .map((ambulance) => {
       const start = departure(graph, ambulance, cost);
-      const seconds = isLost(ambulance) ? Infinity : start.seconds + (toPatient.get(start.nodeId) ?? Infinity);
+      const seconds = isLost(ambulance) ? Infinity : start.seconds + (toPatient.get(start.nodeId, start.arrivedBy) ?? Infinity);
       return {
         ambulanceId: ambulance.id,
         code: ambulance.code,
@@ -92,6 +92,7 @@ export function reassign(graph, world, { emergencyId, from, to, by }) {
   };
   delete emergency.noOwnAmbulance;
   delete emergency.askPerson;
+  delete emergency.noRoute;
   // The program chose this hospital for the other ambulance. This one may bring patients only to its own.
   const reserved = world.hospitals.find(({ id }) => id === old.hospitalId);
   const isWrong = reserved && !old.hospitalChanges && !mayBring(world, ambulance, reserved.id);

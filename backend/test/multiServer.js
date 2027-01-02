@@ -32,7 +32,7 @@ export async function until(check, what = 'it') {
 }
 
 /** @param {object} [kept]  { repos, users, registrations, secret } of a server that was stopped: the new one goes on with them */
-export async function startServer({ osm = fakeOsm(), config = {}, kept = {}, manager: managerOptions, app = {}, build } = {}) {
+export async function startServer({ osm = fakeOsm(), config = {}, kept = {}, manager: managerOptions, app = {}, build, renewAgainMs } = {}) {
   const repos = kept.repos ?? memoryRepos({
     ambulances: [{ id: 'home-ambulance', code: 'AMB-1', homeNodeId: 'a', duty: 'SIMULATED', mode: 'DEMO' }],
     hospitals: [{ id: 'home-hospital', name: 'Home', nodeId: 'c', position: [0.001, 0.001], specialties: ['general', 'trauma', 'cardiac'], totalBeds: 5, freeBeds: 5 }],
@@ -47,7 +47,7 @@ export async function startServer({ osm = fakeOsm(), config = {}, kept = {}, man
   const problems = [];
   const system = createAreaSystem({
     repos, config: { simSpeed: 1, maxLiveAreas: 6, ...config }, getHub: () => hub, tell: (text) => problems.push(text), onError: (text) => problems.push(text),
-    build: build ?? ((input) => buildArea(input, osm)), builtIn: { graph: squareGraph() }, waitMs: [30], manager: { onError: (text) => problems.push(text), tryAgainMs: 50, ...managerOptions },
+    build: build ?? ((input) => buildArea(input, osm)), builtIn: { graph: squareGraph() }, waitMs: [30], renewAgainMs, manager: { onError: (text) => problems.push(text), tryAgainMs: 50, ...managerOptions },
   });
   const { manager } = system;
   const sessions = createSessions({ tokens: createTokens(secret), onEnd: (id) => hub?.endSession(id) });

@@ -41,6 +41,8 @@ backup from step 2 into a new database. What happened after it is lost there, so
 There are two migrations today. The first one gives the database a number. The second one writes the default area into every record without one and makes the unique indexes
 per area. Both delete no record, and can run twice.
 
+Maps of hospitals from an older version need no command. The server builds them again in the background after the start, see [MULTI_AREA.md](MULTI_AREA.md#maps-from-an-older-version).
+
 ## 4. When something is wrong
 
 | What you see | What to do |
@@ -129,7 +131,8 @@ A server with a wrong setting stops at once and says which one.
 | `SHADOW_MODE` | No, `on` with `FLEET_MODE=real` | `on`: GoldenHour only watches real ambulances. People dispatch as usual and record what they decided, see [SHADOW_PILOT.md](SHADOW_PILOT.md). `off`: it sends them itself, which was never proven safe |
 | `MAX_AREA_RADIUS_KM` | No, `5` | The largest service area that a hospital can choose when it registers, in km around it. Only in the simulation, see [MULTI_AREA.md](MULTI_AREA.md) |
 | `MAX_LIVE_AREAS` | No, `6` | How many areas may run at the same time, with the built-in one. Protects the memory of the server |
-| `MAX_LIVE_ROADS` | No, `50000` | How many roads the areas of hospitals that run at the same time may have together, about 110 MB. That is two areas of 5 km in a dense city, or nine of 2.5 km. More needs a larger server |
+| `AREA_MARGIN_KM` | No, `1` | How far outside the service area the road map goes, from 0 to 3 km, because the fastest way can lead just outside. Nobody is fetched there. A map that is built already keeps its margin |
+| `MAX_LIVE_ROADS` | No, `65000` | How many roads the areas of hospitals that run at the same time may have together, about 100 MB. That is two areas of 5 km in a dense city, or four of 3 km. More needs a larger server |
 | `AREA_IDLE_MINUTES` | No, `10` | An area without visitors and without an open call stops after this time, and starts again when somebody needs it |
 | `SERVICE_AREA` | No, the whole road map | `south,west,north,east`: where drivers can share their place while they are free. On a trip they are followed everywhere |
 | `AMBULANCE_SHARING` | No, `all` | Only with `FLEET_MODE=real`. `own`: an ambulance serves only the patients of its own hospital, unless a dispatcher decides otherwise |

@@ -2,9 +2,10 @@
 
 import { distanceMeters } from '../geo.js';
 import { buildJunctions } from '../signals/junctions.js';
+import { createRules } from './ruledSearch.js';
 
 /**
- * @param {{nodes: object[], edges: object[]}} data  contents of graph.json
+ * @param {{nodes: object[], edges: object[], bannedTurns?: [string, string][]}} data  contents of graph.json
  * @param {Map<string, {weekday: number[], weekend: number[]}>} predictions
  *   edge id -> slowdown for each hour. Empty means no traffic.
  */
@@ -28,15 +29,29 @@ export function createGraph(data, predictions = new Map()) {
     for (let i = 1; i < edge.geometry.length; i++) {
       cumulative.push(cumulative[i - 1] + distanceMeters(edge.geometry[i - 1], edge.geometry[i]));
     }
-    const full = { ...edge, cumulative, length: cumulative.at(-1), speedMps: edge.speedKmh / 3.6 };
+    const full = {
+      ...edge, from: nodes.get(edge.from).id, to: nodes.get(edge.to).id, geometry: sharedGeometry(edge, outgoing.get(edge.to)),
+      cumulative: cumulative.slice(), length: cumulative.at(-1) || edge.length, speedMps: edge.speedKmh / 3.6,
+    };
     edges.set(edge.id, full);
     outgoing.get(edge.from).push(full);
     incoming.get(edge.to).push(full);
     maxSpeedMps = Math.max(maxSpeedMps, full.speedMps);
   }
 
+  // A list that grew with push() keeps room for more. A copy does not, and a large map has many short lists.
+  for (const lists of [outgoing, incoming]) for (const [id, list] of lists) lists.set(id, list.slice());
+
   const graph = { nodes, edges, outgoing, incoming, maxSpeedMps };
-  return { ...graph, predictions, junctions: buildJunctions(graph) };
+  return { ...graph, predictions, junctions: buildJunctions(graph), rules: createRules(graph, data.bannedTurns) };
+}
+
+/** The other direction of a two-way road has the same points, so they are kept only once. This saves a lot of memory. */
+function sharedGeometry({ from, geometry }, leavingItsEnd) {
+  const last = geometry.length - 1;
+  const other = leavingItsEnd.find((edge) => edge.to === from && edge.geometry.length === geometry.length
+    && edge.geometry.every(([lat, lon], i) => lat === geometry[last - i][0] && lon === geometry[last - i][1]));
+  return other ? other.geometry.toReversed() : geometry;
 }
 
 export function getNode(graph, nodeId, owner) {

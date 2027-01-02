@@ -525,7 +525,14 @@ function sendAmbulances(graph, world, changed, cost, alone) {
       }
     }
     const ambulance = chooseAmbulance(graph, allowed, emergency.nodeId, cost);
-    if (!ambulance) throw new Error(`No free ambulance has a route to ${emergency.nodeId}`);
+    if (!ambulance) {
+      // With real ambulances the call is set aside with this problem. The simulation has to go on for the other calls.
+      if (world.realTime) throw new Error(`No free ambulance has a route to ${emergency.nodeId}`);
+      if (!emergency.noRoute) changed.emergencies.add(emergency);
+      emergency.noRoute = true;
+      return;
+    }
+    delete emergency.noRoute;
     delete emergency.noOwnAmbulance;
     ambulance.emergencyId = emergency.id;
     emergency.ambulanceId = ambulance.id;
@@ -592,8 +599,8 @@ export function startRoute(graph, ambulance, goalId, cost) {
     return { edgeIds: found.route.edgeIds, seconds: found.seconds, meters: found.meters };
   }
   const start = departure(graph, ambulance, cost);
-  const path = astar(graph, start.nodeId, goalId, cost);
-  if (!path) throw new Error(`No route from ${start.nodeId} to ${goalId}`);
+  const path = astar(graph, start.nodeId, goalId, cost, start.arrivedBy);
+  if (!path) throw new RuleError('No road that it may use leads there');
   const edgeIds = [...start.edgeIds, ...path.edgeIds];
   ambulance.route = { edgeIds, edgeIndex: 0, offset: start.offset };
   return { ...path, edgeIds, seconds: start.seconds + path.seconds, meters: start.meters + path.meters };

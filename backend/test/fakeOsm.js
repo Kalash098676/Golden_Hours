@@ -4,8 +4,11 @@
 const STEP = 0.002; // degrees
 const idOf = (row, column) => row * 100_000 + column;
 
-/** @param {{ signals?: boolean }} [options]  signals: false is a town where nobody has marked any */
-export function fakeOsm({ signals = true } = {}) {
+/**
+ * @param {{ signals?: boolean, more?: (town) => object[] }} [options]  signals: false is a town where nobody has marked any.
+ *   more: additional ways and rules, from { rows, columns, idOf }
+ */
+export function fakeOsm({ signals = true, more = () => [] } = {}) {
   const asked = [];
   const ask = async (server, { body, headers }) => {
     const [south, west, north, east] = body.get('data').match(/\((-?[\d.]+),(-?[\d.]+),(-?[\d.]+),(-?[\d.]+)\)/).slice(1).map(Number);
@@ -21,6 +24,7 @@ export function fakeOsm({ signals = true } = {}) {
       ...rows.flatMap((row) => columns.map((column) => ({
         type: 'node', id: idOf(row, column), lat: row * STEP, lon: column * STEP, ...(signals && row % 2 === 0 && column % 2 === 0 && { tags: { highway: 'traffic_signals' } }),
       }))),
+      ...more({ rows, columns, idOf }),
     ];
     return Response.json({ osm3s: { timestamp_osm_base: '2027-01-01T00:00:00Z' }, elements });
   };

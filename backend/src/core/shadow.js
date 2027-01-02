@@ -36,7 +36,7 @@ export function suggest(graph, world, emergency) {
   const hospital = pickHospital(graph, world, { ...emergency, ambulanceId: ambulance?.id ?? null }, cost);
   return {
     at: world.simTime,
-    ambulance: ambulance && { id: ambulance.id, code: ambulance.code, seconds: whole(start.seconds + secondsTo(graph, emergency.nodeId, cost).get(start.nodeId)) },
+    ambulance: ambulance && { id: ambulance.id, code: ambulance.code, seconds: whole(start.seconds + secondsTo(graph, emergency.nodeId, cost).get(start.nodeId, start.arrivedBy)) },
     hospital: hospital && { id: hospital.id, name: hospital.name, seconds: whole(secondsFrom(graph, emergency.nodeId, cost).get(hospital.nodeId)) },
   };
 }

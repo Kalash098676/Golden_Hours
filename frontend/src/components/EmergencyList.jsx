@@ -40,7 +40,7 @@ export default function EmergencyList({ calls, emergencies, finished, interrupte
       <h2>Emergencies</h2>
       {emergencies.length === 0 && <EmptyState icon="check" title="No open emergencies">{realOnly ? 'Click the map to add one.' : 'Click the map to add one, or start with a random one.'}</EmptyState>}
       <ul className="cards">
-        {urgentFirst.map(({ id, type, severity, status, ambulanceId, hospitalName, reroutes, severityLog, position, pin, pinMeters, place, problems, hospitalId, hospitalAnswer, bedUnconfirmed, refusals, noOwnAmbulance, hasPatientPlace, booked, decision, suggestion, offer, declined, askPerson }) => (
+        {urgentFirst.map(({ id, type, severity, status, ambulanceId, hospitalName, reroutes, severityLog, position, pin, pinMeters, place, problems, hospitalId, hospitalAnswer, bedUnconfirmed, refusals, noOwnAmbulance, hasPatientPlace, booked, decision, suggestion, offer, declined, askPerson, noRoute }) => (
           <li key={id} className={`call severity-${severity}`}>
             <span className="card-title">
               <strong>{TYPES[type]}</strong>
@@ -55,6 +55,7 @@ export default function EmergencyList({ calls, emergencies, finished, interrupte
             {!shadow && <OfferState emergency={{ id, status, offer, declined, askPerson }} codeOf={(ambulance) => ambulanceOf(ambulance)?.code ?? 'An ambulance'} calls={calls} disabled={disabled} />}
             {problems?.length > 0 && <p className="notice" role="alert">The system cannot go on with this call by itself. Call the crew, and choose the ambulance yourself or close the call.</p>}
             {noOwnAmbulance && <p className="notice" role="alert">No ambulance of the right hospital is free. Choose another one yourself.</p>}
+            {noRoute && status === 'WAITING' && <p className="notice" role="alert">No free ambulance has a road to this place that it may use. Correct the place, or help in another way.</p>}
             {severityLog.length > 0 && <span className="muted">{describeAssessment(severityLog.at(-1))}</span>}
             {!realOnly && reroutes.length > 0 && (
               <span className="muted">

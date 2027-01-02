@@ -397,13 +397,14 @@ export function createCityMap(container, { centre = DEFAULT_CENTRE, minZoom = 13
   });
 
   return {
-    setNetwork({ roads, junctions: list, streets }) {
+    /** box: the service area. The map also has roads around it, so without one the border is around all roads. */
+    setNetwork({ roads, junctions: list, streets, box }) {
       roadLayer.clearLayers();
       signalLayer.clearLayers();
       junctions.clear();
       roadShapes = roads;
       borderLayer.clearLayers();
-      if (overview) L.rectangle(L.latLngBounds(roads.flat()), { className: 'area-border', fill: false, interactive: false }).addTo(borderLayer);
+      if (overview) L.rectangle(box ? [[box.south, box.west], [box.north, box.east]] : L.latLngBounds(roads.flat()), { className: 'area-border', fill: false, interactive: false }).addTo(borderLayer);
       if (drawn) drawStreets(roads, streets);
       L.polyline(roads, { renderer: canvas, pane: 'roads', color: '#6d87a8', weight: 1.5, interactive: false }).addTo(roadLayer);
       for (const { id, name, position, approaches } of list) {

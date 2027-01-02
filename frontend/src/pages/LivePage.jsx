@@ -93,7 +93,7 @@ export default function LivePage({ user, onConnection }) {
 
     async function loadCity() {
       try {
-        // Hospitals can change, but the road network cannot.
+        // Hospitals can change at any time, but the road network only together with "area.changed".
         const [list, network] = await Promise.all([getHospitals(), networkLoaded ? null : getNetwork()]);
         if (!active) return;
         map.setHospitals(list);
@@ -127,6 +127,10 @@ export default function LivePage({ user, onConnection }) {
       onMessage(message) {
         if (message.type === 'phones.updated') {
           setPhones(message.payload.phones);
+          return;
+        }
+        if (message.type === 'area.changed') { // the map was built again. A snapshot follows
+          networkLoaded = false;
           return;
         }
         if (message.type === 'snapshot') {

@@ -33,7 +33,7 @@ export function chooseAmbulance(graph, ambulances, patientNodeId, cost) {
   const seconds = secondsTo(graph, patientNodeId, cost);
   return closest(available, (ambulance) => {
     const start = departure(graph, ambulance, cost);
-    return start.seconds + (seconds.get(start.nodeId) ?? Infinity);
+    return start.seconds + (seconds.get(start.nodeId, start.arrivedBy) ?? Infinity);
   });
 }
 

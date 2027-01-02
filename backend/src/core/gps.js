@@ -54,13 +54,15 @@ export function routeFromPosition(graph, position, goalId, cost) {
   if (nearest > OFF_MAP_M) return null;
   const toGoal = secondsTo(graph, goalId, cost);
   let best = null;
-  for (const { edge, offset, distance } of roads) {
-    if (distance > nearest + SAME_ROAD_M) continue;
+  const close = roads.filter(({ distance }) => distance <= nearest + SAME_ROAD_M);
+  // Beside a gate the vehicle counts as outside. Otherwise it could drive through the campus as a shortcut.
+  const open = close.filter(({ edge }) => !edge.private);
+  for (const { edge, offset } of open.length > 0 ? open : close) {
     const startSeconds = (1 - offset / edge.length) * cost(edge);
-    const seconds = startSeconds + (toGoal.get(edge.to) ?? Infinity);
+    const seconds = startSeconds + (toGoal.get(edge.to, edge.id) ?? Infinity);
     if (!best || seconds < best.seconds) best = { edge, offset, seconds, startSeconds };
   }
-  const path = astar(graph, best.edge.to, goalId, cost);
+  const path = astar(graph, best.edge.to, goalId, cost, best.edge.id);
   if (!path) return null;
   return {
     route: { edgeIds: [best.edge.id, ...path.edgeIds], edgeIndex: 0, offset: best.offset },
