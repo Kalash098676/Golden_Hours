@@ -23,14 +23,17 @@ export function createPickMap(container, { onPick, centre = INDIA.centre, zoom =
     /**
      * @param {{ centre: number[], radiusKm: number } | null} options.circle  the service area
      * @param {{ kind: 'hospital' | 'ambulance' | 'patient', text: string, title: string, position: number[] }[]} options.pins
+     * @param {number[][] | null} [options.path]  a route
      */
-    draw({ circle, pins }) {
+    draw({ circle = null, pins, path = null }) {
       layer.clearLayers();
+      if (path?.length > 1) for (const className of ['route-glow', 'route-line']) L.polyline(path, { className, interactive: false }).addTo(layer);
       if (circle) L.circle(circle.centre, { radius: circle.radiusKm * 1000, className: 'service-circle', interactive: false }).addTo(layer);
       for (const { kind, text, title, position } of pins) L.marker(position, { icon: pinIcon(kind, text), title, alt: title, interactive: false, keyboard: false }).addTo(layer);
     },
     /** The whole service area. */
     fit({ centre: middle, radiusKm }) { map.fitBounds(L.latLng(middle).toBounds(radiusKm * 2000)); },
+    showAll: (positions) => map.fitBounds(L.latLngBounds(positions), { padding: [40, 40], maxZoom: 16 }),
     show: (position, closeUp = 16) => map.setView(position, closeUp),
     getCenter: () => { const { lat, lng } = map.getCenter(); return [lat, lng]; },
     destroy: () => map.remove(),

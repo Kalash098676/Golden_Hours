@@ -851,3 +851,24 @@ button.link:hover { text-decoration: underline; }
   .map-area:has(.map-legend) .map-hint { top: auto; bottom: auto; position: static; order: 0; margin: 8px 12px; }
   .no-tiles { position: static; order: 1; margin: 8px 12px; max-width: none; }
 }
+
+/* Booking and tracking by patients, and the whole way of an ambulance */
+.demo-warning { margin: 0; padding: 12px 14px; border: 2px solid #b3202c; border-radius: 8px; background: #fdecec; color: #7d121c; text-align: center; }
+.yes-no { align-items: center; padding: 6px 0 !important; }
+.yes-no legend { float: left; flex: 1; min-width: 220px; color: var(--text); font-size: 0.9375rem; }
+.yes-no .check { min-height: 44px; }
+.track-eta strong { font-size: 1.5rem; }
+.route-next { fill: none; stroke: #6b3fc4; stroke-width: 4; stroke-opacity: 0.85; stroke-dasharray: 3 9; stroke-linecap: round; }
+.hospital-map { height: 420px; border: 1px solid var(--line); border-radius: 8px; z-index: 0; }
+.trip-card { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; }
+.trip-legs { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 8px 0; }
+.trip-legs dt { color: var(--muted); font-size: 0.8125rem; }
+.trip-legs dd { margin: 0; font-weight: 600; }
+.trip-lights h3 { display: flex; align-items: center; gap: 8px; margin: 8px 0 4px; font-size: 0.9375rem; }
+.trip-lights ol { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.trip-lights li { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; gap: 8px; font-size: 0.875rem; }
+.light { width: 12px; height: 12px; }
+.light-red { background: #d42a37; }
+.light-yellow { background: #e0a100; transform: rotate(45deg) scale(0.85); }
+.light-green { border-radius: 50%; background: #16934f; }
+.booking-address { overflow-wrap: anywhere; }

@@ -3,6 +3,8 @@ import {
   addDriver, addOwnAmbulance, answerPatient, choosePlan, reportBeds, getHospitalAccount, getOwnHospital, getPlaces, resetDriverPassword, setDriverDisabled,
 } from '../api/rest.js';
 import AmbulanceBadge from '../components/AmbulanceBadge.jsx';
+import BookingLink from '../components/BookingLink.jsx';
+import HospitalMap from '../components/HospitalMap.jsx';
 import BedReport from '../components/BedReport.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import { PlaceField } from '../components/HospitalFields.jsx';
@@ -176,10 +178,13 @@ export default function HospitalPage() {
                 ))}
               </tbody>
             </table>
-            <p className="muted">{realOnly ? 'Estimates. The real traffic is not known.' : 'In simulated time, without waiting at red lights.'}</p>
+            <p className="muted">{realOnly ? 'Estimates. The real traffic is not known.' : 'In simulated time, estimated, without live traffic and without waiting at red lights.'}</p>
           </div>
         )}
       </section>
+
+      {!realOnly && <HospitalMap />}
+      {!realOnly && <BookingLink />}
 
       <div className="page-columns">
         <section>

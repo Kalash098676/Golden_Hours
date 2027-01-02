@@ -324,6 +324,9 @@ what is done. Steps 4 and 5 must work before the first real signal changes.
   places with the most calls, and a trend by day or hour, compared with the period before
 - Filters by time, type, severity and area, and downloads as CSV and PDF (made in the browser, without another service)
 - JWT login with four roles: admin, dispatcher, hospital and driver
+- Every hospital gets its own service area anywhere, with a map that is built from OpenStreetMap by itself
+- A booking page for patients, with a private link that follows the ambulance
+- Both parts of a trip on the map, to the patient and to the hospital, with each simulated signal on the way
 - Hospital accounts with a dashboard, driver logins and demo plans (no payment)
 - A real phone on the live map, through an invitation link
 - Driver page in English, Hindi and Kannada
@@ -417,7 +420,7 @@ After the login, a driver sees a checklist: confirm the ambulance and its hospit
 - **Who gets calls** is one rule in `backend/src/core/duty.js`: on duty, and in demo mode or with a phone that sent its place in the
   last 30 seconds. An ambulance that no driver has confirmed yet is run by the simulator and gets calls, so the live map
   also works without drivers. Ambulances of a registered hospital start off duty.
-- **With GPS**, the phone moves the ambulance and the simulator does not. The driver agrees first. Outside Indiranagar nothing is
+- **With GPS**, the phone moves the ambulance and the simulator does not. The driver agrees first. Outside the service area nothing is
   sent, and the page offers demo mode. Use simulation speed 1x, because a real phone cannot drive faster.
 - **Without GPS**, the driver taps the map or uses demo mode. Then the simulator drives.
 - **One tap per step.** If the phone does not notice that the crew has arrived or left, the driver taps the button of the current step.
@@ -435,13 +438,20 @@ Anyone can open **Register your hospital** (`#/register`) and send a hospital wi
 
 1. The request waits. Nothing changes in the simulation yet. The hospital gets a private address that shows the answer.
 2. An admin approves or rejects it under **Manage > Requests**.
-3. After approval, the hospital and its ambulances join the live simulation. The private address shows the hospital's username.
+3. After approval, the map of the hospital is built and its ambulances start there. The private address shows the hospital's username.
 4. The hospital logs in and adds its drivers. An ambulance gets its first call after its driver has gone on duty.
 
 The hospital chooses its own password. Only a salted hash is stored, and it leaves the request once an admin decides.
 If the hospital forgets it, an admin resets it under **Manage > Hospitals**. The new one is shown once, and old logins end.
 The private address is also stored only as a hash. At most 20 requests can wait, and at most 20 can be sent per hour.
-Places must be in Indiranagar. The planned waiting spots stay at six, because they were calculated for six ambulances.
+
+**Its own area.** The hospital searches for its place, uses its location or taps the map, and chooses a service radius of 1 to 5 km. After the approval the server
+downloads the roads and signals inside that circle from OpenStreetMap and builds the map by itself, which usually takes about a minute. The private page shows
+"Building your map", "Ready" or the error. Nobody changes code. Each area has its own map, ambulances, patients and simulated signals, and no hospital sees another one. Planned
+spots, the heatmap and automatic moves work only in Indiranagar, because only that area has predictions. How it works and its limits: [docs/MULTI_AREA.md](docs/MULTI_AREA.md).
+
+**A booking page for patients.** Each hospital has a public link on its page. A patient gives a place, a phone number and a few answers, and gets a private link that
+follows the ambulance until the trip ends. It is a demo: **no real ambulance comes. In a real emergency call 112 or 108.**
 
 ### What a hospital account can do
 
@@ -603,7 +613,9 @@ are limited, and with real ambulances staff and hospitals need a second login st
   and the kind of emergency, its times and a rough area are kept without a limit. Drivers and hospital staff log in with a password alone.
 - In the demo, all seeded drivers share one password.
 - A hospital that does not answer is not replaced by another one, and no patient is turned around without a dispatcher. The 2 hours for bed numbers are a guess.
-- A call can be at most 300 m away from a road on the map. The map covers only a small part of Bengaluru.
+- A call can be at most 300 m away from a road on the map. The map of an area has a radius of at most 5 km.
+- New areas need OpenStreetMap to answer. A hospital in a town where few roads or signals are marked gets a poor map, and times there are only from speed limits or an assumed speed.
+- A small server holds only a few large areas at the same time, see [docs/MULTI_AREA.md](docs/MULTI_AREA.md). If all are busy, the page asks to try again later.
 - The equipment of an ambulance is only shown. For a critical patient there is a warning, but the program still suggests the closest one.
 - Two calls close together give a warning only for calls of the last half hour within 150 m, and only for pages that send a request key.
 - The time of the server is trusted. If its clock is set forward, waiting times look longer than they were.

@@ -55,6 +55,9 @@ else both are ignored. `409 AREA_NOT_READY` means that the map is still being bu
 | `POST /api/auth/two-factor/confirm` | `code` from the app. Ends the older logins and gives a new `token` and `user` |
 | `POST /api/auth/logout` | Ends this login on the server |
 | `GET /api/registrations/places` | Junctions to choose from in the registration form |
+| `POST /api/booking/open` | `code` from the booking link of a hospital. Its name, the area on the map and the kinds of emergency it can take. Only in the simulation |
+| `POST /api/booking` | A patient asks for an ambulance: `code`, `position`, `phone`, `type`, `answers` (`unconscious`, `notBreathing`, `chestPain`, `heavyBleeding`: true or false), `requestKey`. Any true answer means critical, otherwise serious. Gives the private `code` of this trip. The same `requestKey` gives the same trip |
+| `POST /api/booking/track` | `code` of one trip: status, ambulance, distance along the road and estimated time. 410 after the trip |
 | `GET /api/registrations/options` | `ownArea`: each hospital gets its own area and map. `maxRadiusKm`, `maxAmbulances` |
 | `POST /api/registrations` | A hospital asks to join: `name`, `position`, `radiusKm` (only with `ownArea`), `specialties`, `totalBeds`, `ambulances` (1 to 5 places), `password`. Gives a private `code` |
 | `POST /api/registrations/status` | `code`. Says if the request waits, was approved or was rejected, and in `map` if the map of its area is ready |
@@ -132,6 +135,9 @@ Each request is about the hospital's own data.
 | `POST /api/hospital/patients/:id/answer` | Hospital | `accept`: true, or false with a `reason`: `no_bed`, `no_specialist`, `no_equipment` or `closed`. Only with real ambulances. After a refusal another hospital is suggested; during the drive to the hospital a dispatcher has to decide |
 | `POST /api/hospital/beds` | Hospital | `freeBeds`: free for new patients, without those on the way. Optional `freeIcuBeds`: how many of them are ICU beds. It is only shown. Only with real ambulances. The number counts for 2 hours, then `freeBeds` is `null` everywhere: unknown |
 | `GET /api/hospital/account` | Hospital | Drivers, plan, arrived patients and the severity log |
+| `GET /api/hospital/booking` | Hospital | The `code` of the public booking link, or null |
+| `POST /api/hospital/booking` | Hospital | A new booking link. The old one stops working |
+| `GET /api/hospital/map` | Hospital | The ambulances on the way to this hospital: places, roads, simulated signals. Only in the simulation |
 | `POST /api/hospital/plan` | Hospital | `plan`. A demo, nothing is paid |
 | `POST /api/hospital/ambulances` | Hospital | `position`. Adds an ambulance, if the plan has room |
 | `POST /api/hospital/drivers` | Hospital | `ambulanceId`. Gives a new username and password, shown once |
@@ -174,6 +180,7 @@ Each request is about the hospital's own data.
 | `GET /api/hospitals` | Staff | All hospitals with their free beds |
 | `POST /api/hospitals` | Admin | `name`, `position`, `specialties`, `totalBeds` |
 | `PATCH /api/hospitals/:id` | Admin | `specialties`, `totalBeds`, `freeBeds` |
+| `POST /api/hospitals/:id/booking` | Admin | A new booking link for this hospital. The old one stops working |
 | `POST /api/hospitals/:id/password` | Admin | A new password for its login, shown once |
 | `DELETE /api/hospitals/:id` | Admin | Closes it, unless a patient is on the way |
 
@@ -227,6 +234,7 @@ connection with code 4401. The token is never part of the address, because addre
 | `state` | Places of ambulances and signals, 5 times per second |
 | `emergency.updated` | One emergency has a new step, ambulance or severity |
 | `route.updated` | An ambulance has a new route |
+| `trip.updated` | The whole trip of an ambulance: the road from the patient to the hospital, and the simulated signals on the way. Not with real ambulances |
 | `emergency.hidden` | Only for a dispatcher of one hospital: this call went to another hospital's ambulance |
 | `hospital.updated` | Free beds changed |
 | `traffic.updated` | The list of traffic jams |

@@ -75,7 +75,7 @@ export function atRealTime(world, now) {
  * nodeId is the crossing where the route ends. `pin` is the exact place, up to 300 m away from it.
  * @param {object} [details.place]  { address, landmark, floor, access } for the crew, each one optional
  */
-function newEmergency(graph, world, { id, type, severity, nodeId, pin = null, place = null, requestKey, createdBy, forHospital }) {
+function newEmergency(graph, world, { id, type, severity, nodeId, pin = null, place = null, requestKey, createdBy, forHospital, booking }) {
   const node = getNode(graph, nodeId, `Emergency ${id}`);
   return {
     id, type, severity, nodeId,
@@ -83,6 +83,7 @@ function newEmergency(graph, world, { id, type, severity, nodeId, pin = null, pl
     ...(pin && { pin, pinMeters: Math.round(distanceMeters(pin, [node.lat, node.lon])) }),
     ...(place && { place }),
     ...(requestKey && { requestKey, createdBy }), // so that a request sent twice is one call
+    ...(booking && { booking }), // a patient asked for it on the booking page, see patientData.js
     ...(forHospital && { forHospital }), // its dispatcher took the call, see ownership.js
     status: 'WAITING',
     ambulanceId: null,

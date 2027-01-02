@@ -12,6 +12,7 @@ export const initialState = {
   congestion: [], // areas slowed down by an admin
   priority: { controller: null, requests: [] }, // what signals were asked for
   decisions: [], // signal conflicts, newest first
+  trips: [], // the whole way of each ambulance with a call, and its signals
   notices: [], // short messages about what just happened, newest last
 };
 
@@ -22,9 +23,10 @@ export function liveReducer(state, { type, payload }) {
   switch (type) {
     case 'snapshot': {
       // Only the map draws hospitals and signals, so they are left out here.
-      const { ambulances, hospitals, emergencies, signals, congestion, ...sim } = payload;
+      const { ambulances, hospitals, emergencies, signals, congestion, trips = [], ...sim } = payload;
       return {
         ...state,
+        trips,
         sim,
         congestion,
         decisions: [], // the server may have restarted; the page loads them again
@@ -62,6 +64,10 @@ export function liveReducer(state, { type, payload }) {
         interrupted: addNewest(payload.interrupted ?? [], state.interrupted),
         decisions: addNewest(payload.decisions, state.decisions),
       };
+    case 'trip.updated': {
+      const others = state.trips.filter(({ ambulanceId }) => ambulanceId !== payload.ambulanceId);
+      return { ...state, trips: payload.emergencyId ? [...others, payload] : others };
+    }
     case 'traffic.updated':
       return { ...state, congestion: payload.congestion };
     case 'priority.loaded':

@@ -35,6 +35,7 @@ export async function ensureIndexes(db) {
     db.collection('races').createIndex({ areaId: 1, createdAt: -1 }),
     // Names and codes are unique in their area. Two areas that overlap hold the same junction of OpenStreetMap.
     ...UNIQUE_IN_AREA.map(([name, field]) => db.collection(name).createIndex({ areaId: 1, [field]: 1 }, { unique: true })),
+    db.collection('hospitals').createIndex({ bookingCode: 1 }, { unique: true, partialFilterExpression: { bookingCode: { $exists: true } } }),
     db.collection('areas').createIndex({ status: 1, nextTryAt: 1 }),
     db.collection('auditLog').createIndex({ areaId: 1, _id: -1 }),
     db.collection('signalDecisions').createIndex({ junctionId: 1, createdAt: -1 }),

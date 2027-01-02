@@ -1,6 +1,6 @@
 // Creates ambulances and logins under the next free name.
 
-import { randomInt } from 'node:crypto';
+import { randomBytes, randomInt } from 'node:crypto';
 import { HttpError } from './errors.js';
 
 const MAX_CODE_NUMBER = 999; // AMB-999
@@ -24,6 +24,9 @@ export async function createNextUser(users, nameOf, fields) {
   }
   throw new HttpError(409, 'NO_NAMES', 'No usernames are free');
 }
+
+/** The secret part of a hospital's booking link. */
+export const newBookingCode = () => randomBytes(15).toString('base64url');
 
 /** Easy to read out and to type on a phone, for example k7mq-x9wd-p3ht. */
 export const newPassword = () => Array.from({ length: 3 }, () => (

@@ -43,7 +43,7 @@ const { manager } = system;
 const allowedOrigins = [ALLOWED_ORIGINS];
 const sessions = createSessions({ tokens: createTokens(randomBytes(32).toString('hex')), onEnd: (id) => hub.endSession(id) });
 const server = createServer(createApp({
-  areas: manager, areaRecords: repos.areas, onRetry: system.queue.wake, onNewArea: system.queue.wake, reposOf: repos.of, ownAreas: { maxRadiusKm: 5 }, sessions, users, registrations: memoryRegistrations(), allowedOrigins,
+  areas: manager, areaRecords: repos.areas, onRetry: system.queue.wake, onNewArea: system.queue.wake, reposOf: repos.of, ownAreas: { maxRadiusKm: 5 }, bookings: { find: repos.findBookingLink, secret: 'only for the test' }, sessions, users, registrations: memoryRegistrations(), allowedOrigins,
   pingDb: async () => {},
   countClients: () => hub?.count() ?? 0,
 }));

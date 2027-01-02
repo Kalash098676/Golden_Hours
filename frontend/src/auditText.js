@@ -19,6 +19,7 @@ const TEXT = {
   'hospital.password': (what) => `Reset the password of ${what}`,
   'hospital.close': (what) => `Closed ${what}`,
   'registration.approve': (what) => `Approved ${what}`,
+  'booking.link': (what) => `Made a new booking link${what ? ` for ${what}` : ''}`,
   'area.retry': (what) => `Started the map of ${what} again`,
   'registration.reject': (what) => `Rejected ${what}`,
   'signal.priority': (what) => `Asked a simulated signal for priority: ${what}`,

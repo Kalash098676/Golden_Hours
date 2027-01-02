@@ -94,7 +94,15 @@ export function memoryRepos(start = {}) {
     }
     return all.get(areaId);
   }
-  return { areas: memoryAreas(), graphs: memoryGraphs(), of };
+  /** Like db/repositories/bookingLinks.js. */
+  const findBookingLink = async (code) => {
+    for (const [areaId, { hospitals }] of all) {
+      const found = hospitals.list.find(({ bookingCode, active }) => active && bookingCode === code);
+      if (found) return { areaId, hospitalName: found.name };
+    }
+    return null;
+  };
+  return { areas: memoryAreas(), graphs: memoryGraphs(), of, findBookingLink };
 }
 
 /** Like db/repositories/registrations.js. */

@@ -288,7 +288,7 @@ export default function LivePage({ user, onConnection }) {
         <Notices notices={live.notices} onExpire={removeNotice} />
         <MapLegend layers={layers} expected={ownHospital || !area.hasPredictions ? null : expected} realOnly={realOnly} hasBackground />
         {followedAmbulance && !place && (
-          <RouteCard ambulance={followedAmbulance} emergencies={live.emergencies} junctions={city?.junctions ?? []} onClose={() => follow(null)} realOnly={realOnly} city={city} requests={live.priority.requests} />
+          <RouteCard ambulance={followedAmbulance} emergencies={live.emergencies} junctions={city?.junctions ?? []} onClose={() => follow(null)} realOnly={realOnly} city={city} requests={live.priority.requests} trip={live.trips.find(({ ambulanceId }) => ambulanceId === followed)} />
         )}
         {place && (
           <MapForm

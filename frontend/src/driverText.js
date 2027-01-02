@@ -1,7 +1,7 @@
 // The driver page in three languages. Hospital names stay as they are.
 // The Hindi and Kannada texts still need a check by a native speaker.
 
-import { PLACE_LABELS, REASONS, SEVERITIES, STATUSES, TYPES } from './labels.js';
+import { PLACE_LABELS, REASONS, SEVERITIES, STATUSES, TYPES, BOOKING_ANSWERS, ESTIMATED, WAYS } from './labels.js';
 
 export const CRITICAL_REASONS = Object.keys(REASONS);
 
@@ -9,6 +9,14 @@ export const LANGUAGES = { en: 'English', hi: 'हिन्दी', kn: 'ಕನ�
 
 export const TEXTS = {
   en: {
+    ways: WAYS,
+    bookingAnswers: BOOKING_ANSWERS,
+    estimated: ESTIMATED,
+    sources: { GPS: 'Place from the GPS of a phone.', OLD: 'The GPS place is old, not live.', SIMULATOR: 'Place from the simulator.' },
+    tripLights: {
+      lights: 'Signals ahead', simulated: 'Simulated', noLights: 'No traffic signal from OpenStreetMap is on this road.', forYou: 'for you',
+      colours: { GREEN: 'Green', YELLOW: 'Yellow', RED: 'Red' }, in: (seconds) => `in ${seconds} s`, more: (count) => `and ${count} more`, later: (count) => `${count} more on the way to the hospital`,
+    },
     map: 'Map of your route',
     yourAmbulance: 'Your ambulance',
     waitingAtRed: 'Waiting at red',
@@ -121,6 +129,14 @@ export const TEXTS = {
     statuses: STATUSES,
   },
   hi: {
+    ways: { toPatient: 'मरीज़ तक', toHospital: 'अस्पताल तक' },
+    bookingAnswers: { unconscious: 'बेहोश', notBreathing: 'साँस नहीं चल रही', chestPain: 'सीने में दर्द', heavyBleeding: 'बहुत खून बह रहा है' },
+    estimated: 'समय अनुमानित है, लाइव ट्रैफ़िक के बिना।',
+    sources: { GPS: 'जगह फ़ोन के GPS से।', OLD: 'GPS की जगह पुरानी है, लाइव नहीं।', SIMULATOR: 'जगह सिम्युलेटर से।' },
+    tripLights: {
+      lights: 'आगे के सिग्नल', simulated: 'सिम्युलेटेड', noLights: 'इस रास्ते पर OpenStreetMap में कोई सिग्नल नहीं है।', forYou: 'आपके लिए',
+      colours: { GREEN: 'हरा', YELLOW: 'पीला', RED: 'लाल' }, in: (seconds) => `${seconds} सेकंड में`, more: (count) => `और ${count} सिग्नल`, later: (count) => `अस्पताल के रास्ते पर और ${count} सिग्नल`,
+    },
     map: 'आपके रास्ते का नक्शा',
     yourAmbulance: 'आपकी एम्बुलेंस',
     waitingAtRed: 'लाल बत्ती पर रुकी है',
@@ -239,6 +255,14 @@ export const TEXTS = {
     },
   },
   kn: {
+    ways: { toPatient: 'ರೋಗಿಯವರೆಗೆ', toHospital: 'ಆಸ್ಪತ್ರೆಯವರೆಗೆ' },
+    bookingAnswers: { unconscious: 'ಪ್ರಜ್ಞೆ ಇಲ್ಲ', notBreathing: 'ಉಸಿರಾಟ ಇಲ್ಲ', chestPain: 'ಎದೆ ನೋವು', heavyBleeding: 'ತೀವ್ರ ರಕ್ತಸ್ರಾವ' },
+    estimated: 'ಸಮಯ ಅಂದಾಜು, ಲೈವ್ ಟ್ರಾಫಿಕ್ ಇಲ್ಲದೆ.',
+    sources: { GPS: 'ಸ್ಥಳ ಫೋನ್‌ನ GPS ನಿಂದ.', OLD: 'GPS ಸ್ಥಳ ಹಳೆಯದು, ಲೈವ್ ಅಲ್ಲ.', SIMULATOR: 'ಸ್ಥಳ ಸಿಮ್ಯುಲೇಟರ್‌ನಿಂದ.' },
+    tripLights: {
+      lights: 'ಮುಂದಿನ ಸಿಗ್ನಲ್‌ಗಳು', simulated: 'ಸಿಮ್ಯುಲೇಟೆಡ್', noLights: 'ಈ ರಸ್ತೆಯಲ್ಲಿ OpenStreetMap ನಲ್ಲಿ ಯಾವುದೇ ಸಿಗ್ನಲ್ ಇಲ್ಲ.', forYou: 'ನಿಮಗಾಗಿ',
+      colours: { GREEN: 'ಹಸಿರು', YELLOW: 'ಹಳದಿ', RED: 'ಕೆಂಪು' }, in: (seconds) => `${seconds} ಸೆಕೆಂಡಿನಲ್ಲಿ`, more: (count) => `ಮತ್ತು ಇನ್ನೂ ${count}`, later: (count) => `ಆಸ್ಪತ್ರೆಯ ದಾರಿಯಲ್ಲಿ ಇನ್ನೂ ${count}`,
+    },
     map: 'ನಿಮ್ಮ ಮಾರ್ಗದ ನಕ್ಷೆ',
     yourAmbulance: 'ನಿಮ್ಮ ಆಂಬುಲೆನ್ಸ್',
     waitingAtRed: 'ಕೆಂಪು ದೀಪದಲ್ಲಿ ನಿಂತಿದೆ',

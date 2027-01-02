@@ -17,6 +17,7 @@ import { connectDb, ensureIndexes } from './db/connect.js';
 import { createAreaGraphRepository } from './db/repositories/areaGraphs.js';
 import { createAreaRepository } from './db/repositories/areas.js';
 import { createAuditRepository } from './db/repositories/audit.js';
+import { createBookingLinkRepository } from './db/repositories/bookingLinks.js';
 import { createEmergencyRepository, listBusyAreas } from './db/repositories/emergencies.js';
 import { createLeaseRepository } from './db/repositories/lease.js';
 import { createPushSubscriptionRepository } from './db/repositories/pushSubscriptions.js';
@@ -168,6 +169,7 @@ async function main() {
     onRetry: system.queue.wake,
     onNewArea: system.queue.wake,
     reposOf: repos.of,
+    bookings: realOnly ? null : { find: createBookingLinkRepository(db).find, secret: config.jwtSecret },
     ownAreas: realOnly ? null : { maxRadiusKm: config.maxAreaRadiusKm },
     trackerSecret: config.trackerSecret,
     isSavingLate,

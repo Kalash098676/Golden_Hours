@@ -10,6 +10,7 @@ import { createAreaSystem } from '../src/areas/system.js';
 import { hashPassword } from '../src/auth/passwords.js';
 import { createSessions } from '../src/auth/sessions.js';
 import { createTokens } from '../src/auth/tokens.js';
+import { startPlan } from '../src/core/plans.js';
 import { createApp } from '../src/http/app.js';
 import { createHub } from '../src/ws/hub.js';
 import { DELHI, fakeOsm } from './fakeOsm.js';
@@ -49,7 +50,7 @@ export async function startServer({ osm = fakeOsm(), config = {}, kept = {}, man
   const sessions = createSessions({ tokens: createTokens(secret), onEnd: (id) => hub?.endSession(id) });
   const server = createServer(createApp({
     requestLog: { write() {} }, requestLimit: { max: 10_000, windowMs: 60_000 }, areas: manager, areaRecords: repos.areas, onRetry: system.queue.wake, sessions, users, registrations,
-    allowedOrigins: [ORIGIN], pingDb: async () => {}, onNewArea: system.queue.wake, reposOf: repos.of, ownAreas: { maxRadiusKm: 5 }, ...app,
+    allowedOrigins: [ORIGIN], pingDb: async () => {}, onNewArea: system.queue.wake, reposOf: repos.of, ownAreas: { maxRadiusKm: 5 }, bookings: { find: repos.findBookingLink, secret }, bookingLimit: { max: 100, windowMs: 60_000 }, ...app,
   }));
   const busy = [];
   for (const area of await repos.areas.listAll()) {
@@ -106,7 +107,7 @@ export async function startServer({ osm = fakeOsm(), config = {}, kept = {}, man
 export async function addArea(server, { name, centre = DELHI, radiusKm = 1, ambulanceCount = 2 }) {
   const id = server.repos.areas.newId();
   const own = server.repos.of(id);
-  const hospital = await own.hospitals.create({ name, position: centre, specialties: ['general', 'trauma', 'cardiac'], totalBeds: 10, freeBeds: 10 });
+  const hospital = await own.hospitals.create({ name, position: centre, specialties: ['general', 'trauma', 'cardiac'], totalBeds: 10, freeBeds: 10, plan: startPlan('trial', Date.now()), joinedAt: new Date().toISOString() });
   const ambulances = [];
   for (let i = 0; i < ambulanceCount; i++) ambulances.push(await own.ambulances.create({ code: `AMB-${i + 1}`, position: [centre[0] + 0.004 * (i + 1), centre[1]], hospitalId: hospital.id, duty: 'SIMULATED', mode: 'DEMO' }));
   await server.repos.areas.create({ id, hospitalId: hospital.id, name, centre, radiusKm, bbox: boxAround(centre, radiusKm) });

@@ -134,6 +134,7 @@ export function createCityMap(container, { centre = DEFAULT_CENTRE, minZoom = 13
   const junctions = new Map(); // id -> { ring, lights: [{ element, phase }], last }
   const ambulances = new Map(); // id -> { marker, samples }
   const routes = new Map(); // ambulance id -> Leaflet layer
+  const nextWays = new Map(); // ambulance id -> the road after the patient
   const emergencies = new Map(); // id -> marker
   const phones = new Map(); // id -> marker of a real phone
   const hospitals = new Map(); // id -> { marker, hospital }
@@ -353,6 +354,13 @@ export function createCityMap(container, { centre = DEFAULT_CENTRE, minZoom = 13
     routes.set(ambulanceId, L.layerGroup([...lines, ...arrows]).addTo(routeLayer));
   }
 
+  /** The road from the patient to the hospital, dashed, because nobody drives it yet. */
+  function setTrip({ ambulanceId, toHospital = null }) {
+    nextWays.get(ambulanceId)?.remove();
+    nextWays.delete(ambulanceId);
+    if (toHospital?.path.length > 1) nextWays.set(ambulanceId, L.polyline(toHospital.path, { className: 'route-next', interactive: false }).addTo(routeLayer));
+  }
+
   function setEmergency({ id, pin, position: crossing, severity, status }) {
     const position = pin ?? crossing; // the exact place, if it is known
     // Once the patient is on board, the marker has done its job.
@@ -437,10 +445,12 @@ export function createCityMap(container, { centre = DEFAULT_CENTRE, minZoom = 13
     },
 
     /** Full state: replaces all ambulances and routes. */
-    applySnapshot({ ambulances: list, emergencies: open, hospitals: beds, signals }) {
+    applySnapshot({ ambulances: list, emergencies: open, hospitals: beds, signals, trips = [] }) {
       showSignals(signals);
       routeLayer.clearLayers();
       routes.clear();
+      nextWays.clear();
+      trips.forEach(setTrip);
       for (const marker of emergencies.values()) marker.remove();
       emergencies.clear();
       open.forEach(setEmergency);
@@ -468,6 +478,7 @@ export function createCityMap(container, { centre = DEFAULT_CENTRE, minZoom = 13
     },
 
     setRoute,
+    setTrip,
     setEmergency,
     setEstimates(on) { estimates = on; },
 

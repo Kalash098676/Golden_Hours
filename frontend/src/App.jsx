@@ -10,6 +10,8 @@ import { APP_PATHS, isKnown, PUBLIC_PAGES, readPath } from './publicPages.js';
 const DemoPage = lazy(() => import('./pages/DemoPage.jsx'));
 const PhonePage = lazy(() => import('./pages/PhonePage.jsx'));
 const RegisterPage = lazy(() => import('./pages/RegisterPage.jsx'));
+const BookPage = lazy(() => import('./pages/BookPage.jsx'));
+const TrackPage = lazy(() => import('./pages/TrackPage.jsx'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage.jsx'));
 const NoAccessPage = lazy(() => import('./pages/NoAccessPage.jsx'));
 const LoginPage = lazy(() => import('./pages/LoginPage.jsx'));
@@ -86,6 +88,8 @@ export default function App() {
   else if (PublicPage) title = PUBLIC_PAGES[publicArea].title;
   else if (path === 'demo') title = 'Live simulation';
   else if (area === 'register') title = 'Register your hospital';
+  else if (area === 'book') title = 'Request an ambulance';
+  else if (area === 'track') title = 'Your ambulance';
   else if (phoneCode) title = 'Share location';
   else if (refused) title = 'No access';
   else if (user) title = page.label;
@@ -98,6 +102,10 @@ export default function App() {
   if (path === 'demo') return <Suspense fallback={<Loading />}><DemoPage /></Suspense>;
 
   if (area === 'register') return <CardPage><RegisterPage code={section} /></CardPage>;
+
+  if (area === 'book') return <CardPage><BookPage key={section} code={section} /></CardPage>;
+
+  if (area === 'track') return <CardPage><TrackPage key={section} code={section} /></CardPage>;
 
   if (phoneCode) return <CardPage><PhonePage key={phoneCode} code={phoneCode} /></CardPage>;
 

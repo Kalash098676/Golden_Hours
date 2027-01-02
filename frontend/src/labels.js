@@ -11,6 +11,12 @@ export const TYPES = {
 
 export const SEVERITIES = { 1: 'Critical', 2: 'Serious', 3: 'Normal' };
 
+/** The answers of a patient on the booking page that were "yes". */
+export const BOOKING_ANSWERS = { unconscious: 'Unconscious', notBreathing: 'Not breathing', chestPain: 'Chest pain', heavyBleeding: 'Heavy bleeding' };
+
+export const ESTIMATED = 'Times are estimated, without live traffic.';
+export const WAYS = { toPatient: 'To the patient', toHospital: 'To the hospital' };
+
 /** What is on board of a real ambulance. */
 export const LEVELS = { BASIC: 'Basic life support', ADVANCED: 'Advanced life support' };
 
@@ -75,7 +81,7 @@ export const CLOSE_REASONS = {
 export const PLACE_LABELS = { address: 'Address', landmark: 'Landmark', floor: 'Floor', access: 'How to get in' };
 export const describeWalk = (meters) => `The pin is about ${Math.round(meters / 10) * 10} m from the end of the route.`;
 
-const LIVE_SECONDS = 20; // a phone that stands still tells its place about every 10 seconds
+export const LIVE_SECONDS = 20; // a phone that stands still tells its place about every 10 seconds
 const DIRECTIONS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
 export const describeDirection = (heading) => DIRECTIONS[Math.round(heading / 45) % 8];
 const placeAge = (seconds) => (seconds < 60 ? `${seconds} s ago` : seconds < 3600 ? `${Math.floor(seconds / 60)} min ago` : 'more than an hour ago');

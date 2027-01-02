@@ -14,6 +14,7 @@ import { refuseInstructions } from './shadow.js';
 import { roadShapes } from './roadShapes.js';
 import { areaAdminRoutes, areaRoutes } from './routes/areas.js';
 import { analyticsRoutes } from './routes/analytics.js';
+import { bookingRoutes } from './routes/booking.js';
 import { clientErrorRoutes } from './routes/clientErrors.js';
 import { cityRoutes } from './routes/city.js';
 import { coverageRoutes } from './routes/coverage.js';
@@ -162,6 +163,7 @@ export function createApp(allDeps) {
     else byMainArea('phone')(req, res, next);
   }));
   app.use('/api/registrations', fromRoot(byMainArea('register')));
+  app.use('/api/booking', bookingRoutes(deps)); // the code of a hospital's link says which area it is for
 
   // Every route below needs a valid token. Each one then checks the role.
   app.use('/api', authenticate(deps.sessions));

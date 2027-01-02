@@ -37,7 +37,7 @@ export const APP_PATHS = ['live', 'race', 'analytics', 'manage', 'hospital', 'jo
 /** If an address exists. This does not say who may open it. */
 export function isKnown(path) {
   const [area, code] = path.split('/');
-  if (area === 'phone') return Boolean(code);
+  if (['phone', 'book', 'track'].includes(area)) return Boolean(code);
   return ['', 'login', 'demo', ...APP_PATHS].includes(path) || area === 'register' || Object.hasOwn(PUBLIC_PAGES, area);
 }
 

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  addAmbulance, addHospital, approveRegistration, getAmbulances, getHospitals, getNetwork, getRegistrations, getSignals,
+  addAmbulance, addHospital, approveRegistration, makeBookingLink, getAmbulances, getHospitals, getNetwork, getRegistrations, getSignals,
   moveAmbulance, rejectRegistration, removeAmbulance, removeHospital, resetHospitalPassword, updateHospital, updateSignal,
 } from '../api/rest.js';
 import AdminOverview from '../components/AdminOverview.jsx';
 import AreaList from '../components/AreaList.jsx';
+import CopyButton from '../components/CopyButton.jsx';
 import AuditLog from '../components/AuditLog.jsx';
 import { NumberField, PlaceField, SpecialtyFields } from '../components/HospitalFields.jsx';
 import EmptyState from '../components/EmptyState.jsx';
@@ -25,6 +26,7 @@ const DUTIES = { SIMULATED: ['Simulated', 'badge-blue'], ON: ['On duty', 'badge-
 export default function AdminPage({ onRequests }) {
   const [data, setData] = useState(null);
   const [done, setDone] = useState('');
+  const [link, setLink] = useState(null); // a booking link that was just made
   const [login, setLogin] = useState(null); // a password that was just made
   const { error, attempt } = useAttempt();
   const [hospitalSearch, isHospital] = useSearch('Search hospitals');
@@ -116,9 +118,11 @@ export default function AdminPage({ onRequests }) {
               <button type="submit">Save</button>
             </form>
             <span className="buttons">
+              {bedsAt === undefined && <RemoveButton label="New booking link" onConfirm={async () => { const answer = await attempt(() => makeBookingLink(id)); if (answer) setLink({ id, ...answer }); }} />}
               {plan && <RemoveButton label="Reset password" onConfirm={() => resetPassword(id)} />}
               <RemoveButton label="Close" onConfirm={() => change(`${name} closed.`, () => removeHospital(id))} />
             </span>
+            {link?.id === id && <p>Booking page for patients: <a href={`#/book/${link.code}`} target="_blank" rel="noreferrer">open</a> <CopyButton label="Copy booking link" text={`${window.location.origin}${window.location.pathname}#/book/${link.code}`} /></p>}
             {login?.id === id && <NewPassword {...login} receiver="the hospital" onClose={() => setLogin(null)} />}
           </li>
         ))}

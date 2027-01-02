@@ -68,6 +68,7 @@ export default function DriverPage({ user, onConnection }) {
   const cityMap = useRef(null);
   const [ambulance, setAmbulance] = useState(null);
   const [job, setJob] = useState(null);
+  const [trip, setTrip] = useState(null); // the whole way and its signals
   const [takenBack, setTakenBack] = useState(false); // a dispatcher ended the last job
   const [realOnly, setRealOnly] = useState(false); // the simulator may not drive here
   const [loaded, setLoaded] = useState(false);
@@ -120,6 +121,7 @@ export default function DriverPage({ user, onConnection }) {
     function endJob(byDispatcher) {
       if (current) map.setEmergency({ ...current, status: 'CANCELLED' }); // removes its marker
       current = null;
+      setTrip(null);
       setJob(null);
       setTakenBack(byDispatcher);
     }
@@ -139,6 +141,7 @@ export default function DriverPage({ user, onConnection }) {
           setAmbulance(payload.ambulances[0] ?? null);
           current = payload.emergencies[0] ?? null;
           setJob(current);
+          setTrip(payload.trips?.[0] ?? null);
           if (current) setTakenBack(false);
           setLoaded(true);
           if (payload.ambulances[0] && followingNow.current) map.follow(payload.ambulances[0].id);
@@ -149,6 +152,9 @@ export default function DriverPage({ user, onConnection }) {
           if (current && payload.ambulances[0]?.emergencyId !== current.id) endJob(true);
         } else if (type === 'route.updated') {
           map.setRoute(payload.ambulanceId, payload.route);
+        } else if (type === 'trip.updated') {
+          map.setTrip(payload);
+          setTrip(payload.emergencyId ? payload : null);
         } else if (type === 'emergency.updated') {
           map.setEmergency(payload);
           if (['COMPLETED', 'CANCELLED', 'INTERRUPTED'].includes(payload.status)) {
@@ -247,7 +253,7 @@ export default function DriverPage({ user, onConnection }) {
         {(job || ready) && (
           <section>
             <h2>{text.currentJob}</h2>
-            {job ? <DriverJob text={text} job={job} ambulance={ambulance} stale={stale} realOnly={realOnly} steps={{ ...kept, add: (item) => queue.current.add(item) }} siren={siren} soundReady={soundReady} dispatchPhone={contact.dispatchPhone} /> : <FoundPatient text={text} />}
+            {job ? <DriverJob text={text} job={job} ambulance={ambulance} stale={stale} realOnly={realOnly} steps={{ ...kept, add: (item) => queue.current.add(item) }} siren={siren} soundReady={soundReady} dispatchPhone={contact.dispatchPhone} trip={trip} /> : <FoundPatient text={text} />}
           </section>
         )}
         {!job && duty}

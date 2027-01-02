@@ -33,6 +33,12 @@ flowchart LR
 - The simulation never waits for the database. Failed saves are retried.
 - Every request and live message is described in [API_DOCUMENTATION.md](API_DOCUMENTATION.md).
 
+## Areas
+
+Every hospital that registers gets its own area. `backend/src/areas/manager.js` holds one runtime for each area that is in use: road graph, world, runner, saved
+live state, simulated signals and priority desk. It starts when somebody needs it, and stops after `AREA_IDLE_MINUTES` without anybody, never with an open call.
+An error restarts only its own area. More is in [MULTI_AREA.md](MULTI_AREA.md).
+
 ## The way of a call
 
 With real crews (`FLEET_MODE=real`, `SHADOW_MODE=off`). In the simulation nobody has to accept, and in shadow mode people decide and the program only records.
@@ -98,6 +104,7 @@ What each piece of patient data is for is in [PRIVACY.md](PRIVACY.md).
 |---|---|
 | One step of the simulation, six calls at once | 0.2 ms, 10 steps per second |
 | One live message | 2.4 kB, before compression |
+| Areas of 1 to 5 km around a hospital: memory and time | See [MULTI_AREA.md](MULTI_AREA.md#how-large-an-area-can-be) |
 | Options for another ambulance or route | about 2 ms |
 | Coverage of the whole map, once for each new hour of the simulation | about 0.2 s |
 | Headline of the home page, new visitor, slow 4G | 1.7 s |

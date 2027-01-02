@@ -8,17 +8,17 @@ import { releaseAmbulance } from '../../core/duty.js';
 import { answerPatient, REFUSAL_REASONS } from '../../core/hospitalChoice.js';
 import { addAmbulance } from '../../core/fleet.js';
 import { choosePlan, isExpired, PLANS, requirePlanRoom } from '../../core/plans.js';
-import { createNextAmbulance, createNextUser, newPassword } from '../accounts.js';
+import { createNextAmbulance, createNextUser, newBookingCode, newPassword } from '../accounts.js';
 import { describe } from '../audit.js';
 import { allow } from '../auth.js';
 import { HttpError } from '../errors.js';
-import { arrivedView, countAssessments, hospitalOverview, ownAmbulances, severityLogView } from '../hospitalView.js';
+import { arrivedView, countAssessments, hospitalMap, hospitalOverview, ownAmbulances, severityLogView } from '../hospitalView.js';
 import { BEDS, invalidInput, requireNodeNear, requireObject, requireWholeNumber } from '../validate.js';
 
 const MAX_DRIVERS = 40; // disabled ones count too
 const COUNTED_DAYS = 30;
 
-export function hospitalRoutes({ realOnly = false, graph, runner, hospitals, ambulances, users, emergencies, sessions }) {
+export function hospitalRoutes({ realOnly = false, graph, runner, hospitals, ambulances, users, emergencies, sessions, getSnapshot, getTrip }) {
   const router = Router();
   router.use(allow('hospital'));
   const closed = () => new HttpError(410, 'CLOSED', 'This hospital was closed by an administrator');
@@ -84,6 +84,30 @@ export function hospitalRoutes({ realOnly = false, graph, runner, hospitals, amb
     describe(res, req.params.id, { accept, ...(reason && { reason }) });
     runner.change((world) => answerPatient(world, { emergencyId: req.params.id, hospitalId, accept, reason, by }));
     res.status(204).end();
+  });
+
+  // The public page on which patients of this hospital ask for an ambulance. Only in the simulation.
+  const requireSimulation = () => { if (realOnly) throw new HttpError(409, 'REAL_ONLY', 'This exists only in the simulation'); };
+  router.get('/booking', async (req, res) => {
+    const { bookingCode = null } = await requireOwn(req);
+    res.json({ code: realOnly ? null : bookingCode });
+  });
+  /** A first link, or a new one. The old one does not work from then on. */
+  router.post('/booking', async (req, res) => {
+    requireSimulation();
+    requireObject(req.body, []);
+    const { id } = await requireOwn(req);
+    const bookingCode = newBookingCode();
+    await hospitals.update(id, { bookingCode });
+    res.status(201).json({ code: bookingCode });
+  });
+
+  // The ambulances on the way to this hospital, with their roads and the simulated signals. The page asks about once a second.
+  router.get('/map', (req, res) => {
+    requireSimulation();
+    const view = hospitalMap(graph, runner.getWorld(), req.user.hospitalId, { snapshot: getSnapshot?.().payload, getTrip });
+    if (!view) throw closed();
+    res.json(view);
   });
 
   router.post('/plan', async (req, res) => {

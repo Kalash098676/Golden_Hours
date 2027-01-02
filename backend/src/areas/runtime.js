@@ -4,8 +4,11 @@
 import { randomUUID } from 'node:crypto';
 import { ReplacedError } from '../db/errors.js';
 import { atRealTime, createWorld } from '../core/engine.js';
+import { forgetBooking } from '../core/patientData.js';
 import { createPlanner } from '../core/redeploy.js';
 import { restoreWorld, startingFleet, takeSnapshot } from '../core/restore.js';
+import { lightsAhead, tripView, wayToHospital } from '../core/tripView.js';
+import { travelTimesNow } from '../core/traffic/travelTimes.js';
 import { describeError, logLine } from '../http/requestLog.js';
 import { createPhones } from '../sim/phones.js';
 import { createPriorityDesk, neededSignals } from '../sim/priorityDesk.js';
@@ -122,22 +125,54 @@ export async function createRuntime({
 
   /** Also tells the staff when calls are not saved, because a restart would then lose them. */
   const getSettings = () => ({ ...runner.getSettings(), savingLate: recorder.isLate(3000) });
-  const getSnapshot = () => snapshotMessage(graph, runner.getWorld(), getSettings());
+  const withTrips = (message) => ({ ...message, payload: { ...message.payload, trips: [...trips.values()].map(({ view }) => view) } });
+  const getSnapshot = () => withLights(withTrips(snapshotMessage(graph, runner.getWorld(), getSettings())), runner.getWorld());
+
+  // The whole trip of each ambulance with a call, see core/tripView.js. With real ambulances there are no signals to show.
+  const trips = new Map(); // ambulance id -> { key, next, view }
+  function updateTrip(ambulanceId) {
+    const current = runner.getWorld();
+    const ambulance = current.ambulances.find(({ id }) => id === ambulanceId);
+    const emergency = ambulance?.emergencyId && current.emergencies.find(({ id }) => id === ambulance.emergencyId);
+    if (!emergency) {
+      if (trips.delete(ambulanceId)) broadcast({ type: 'trip.updated', payload: { ambulanceId, emergencyId: null } });
+      return;
+    }
+    const old = trips.get(ambulanceId);
+    const key = [emergency.id, emergency.status, emergency.nodeId, emergency.hospitalId].join();
+    if (old?.key === key && old.route === ambulance.route?.edgeIds) return;
+    const next = old?.key === key ? old.next : wayToHospital(graph, current, emergency);
+    trips.set(ambulanceId, { key, next, route: ambulance.route?.edgeIds, view: tripView(graph, emergency, ambulance, next) });
+    broadcast({ type: 'trip.updated', payload: trips.get(ambulanceId).view });
+  }
+  /** Adds the light of every signal ahead to each ambulance on a trip. */
+  function withLights(message, current) {
+    if (realOnly || !current.ambulances.some(({ emergencyId }) => emergencyId)) return message;
+    const cost = travelTimesNow(graph, current);
+    return { ...message, payload: { ...message.payload, ambulances: message.payload.ambulances.map((item, i) => (
+      current.ambulances[i].emergencyId ? { ...item, lights: lightsAhead(graph, current, current.ambulances[i], cost) } : item
+    )) } };
+  }
   const listeners = []; // told about each changed call
   const runner = createSimRunner({
     graph, world, speed: config.simSpeed, realOnly, mayDecide,
     planner: demand && waitingSpots ? createPlanner(graph, demand, { saved: waitingSpots }) : null,
-    onState: (current) => { if (isWatched()) broadcast(stateMessage(graph, current, getSettings())); },
+    onState: (current) => { if (isWatched()) broadcast(withLights(stateMessage(graph, current, getSettings()), current)); },
     clock: realOnly ? createRealClock({ from: world.simTime }) : null,
-    onEvents: (events) => {
+    onEvents: (raw) => {
+      // A booked call is over: nobody gets the place and the phone number any more, also not the database.
+      const events = raw.map((event) => (event.type === 'EMERGENCY_UPDATED' ? { ...event, emergency: forgetBooking(event.emergency), track: event.emergency.booking?.track } : event));
       if (events.some(({ type }) => type === 'EMERGENCY_UPDATED')) saveState();
       for (const event of events) {
         if (isWatched()) broadcast(event.type === 'FLEET_CHANGED' ? getSnapshot() : eventMessage(graph, event, runner.getWorld()));
         if (event.type === 'EMERGENCY_UPDATED') {
           recorder.record(event.emergency);
-          for (const listener of listeners) listener(event.emergency);
+          for (const listener of listeners) listener(event.emergency, event.track);
         }
         if (event.type === 'SIGNAL_DECISION') decisionRecorder.record(event.decision);
+      }
+      if (!realOnly && raw.some(({ type }) => ['EMERGENCY_UPDATED', 'ROUTE_UPDATED', 'FLEET_CHANGED'].includes(type))) {
+        for (const id of new Set([...trips.keys(), ...runner.getWorld().ambulances.filter(({ emergencyId }) => emergencyId).map((item) => item.id)])) updateTrip(id);
       }
     },
     onProblem: (error) => logLine('error', 'CALL STOPPED', { error: describeError(error) }), // the other calls go on
@@ -168,7 +203,7 @@ export async function createRuntime({
     recordCongestion: congestionRecorder.record,
     waitUntilSaved: recorder.waitUntilSaved,
     isSavingLate: (ms = 10_000) => recorder.isLate(ms),
-    getSnapshot, getRaceMessages, saveState,
+    getSnapshot, getRaceMessages, saveState, getTrip: (ambulanceId) => trips.get(ambulanceId)?.view ?? null,
     onCall: (listener) => listeners.push(listener),
     /** An area with an open call must never be stopped. */
     hasOpenCall: () => runner.getWorld().emergencies.length > 0,
@@ -186,6 +221,7 @@ export async function createRuntime({
         setInterval(() => { if (mayDecide()) trackers.checkSilent(); }, 5000),
         setTimeout(() => { crashes = 0; }, 60_000), // it runs well
       ];
+      if (!realOnly) for (const { id, emergencyId } of runner.getWorld().ambulances) if (emergencyId) updateTrip(id); // after a restart
       runner.start();
     },
     /** Saves everything and stops. @param {boolean} [options.crashed]  counted, so that a broken state is not used for ever */

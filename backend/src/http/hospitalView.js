@@ -51,6 +51,28 @@ export function hospitalOverview(graph, world, hospitalId) {
   };
 }
 
+/**
+ * For the map of the hospital: only the ambulances on the way to it, and its own ones. The patient is where the road ends,
+ * and the exact place stays with the crew.
+ * @param {object} live.snapshot  the payload of the newest snapshot
+ * @param {(ambulanceId: string) => object | null} live.getTrip  see core/tripView.js
+ */
+export function hospitalMap(graph, world, hospitalId, { snapshot, getTrip }) {
+  const hospital = world.hospitals.find(({ id }) => id === hospitalId);
+  if (!hospital || !snapshot) return null;
+  const node = graph.nodes.get(hospital.nodeId);
+  const isComing = new Map(world.emergencies.filter((call) => call.hospitalId === hospitalId && call.ambulanceId).map((call) => [call.ambulanceId, call]));
+  const isOwn = new Set(ownAmbulances(world, hospitalId).map(({ id }) => id));
+  const ambulances = snapshot.ambulances.filter(({ id, emergencyId }) => isComing.has(id) || (isOwn.has(id) && !emergencyId));
+  return {
+    hospital: { id: hospital.id, name: hospital.name, position: hospital.position ?? [node.lat, node.lon], freeBeds: hospital.freeBeds, totalBeds: hospital.totalBeds, specialties: hospital.specialties },
+    ambulances,
+    signals: snapshot.signals,
+    emergencies: [...isComing.values()].map(({ id, type, severity, status, position, ambulanceId, hospitalName }) => ({ id, type, severity, status, position, ambulanceId, hospitalId, hospitalName })),
+    trips: [...isComing.keys()].map(getTrip).filter(Boolean),
+  };
+}
+
 export const ownAmbulances = (world, hospitalId) => world.ambulances.filter((ambulance) => ambulance.hospitalId === hospitalId);
 
 /**

@@ -8,7 +8,7 @@ import { boxAround, isInArea } from '../../areas/geometry.js';
 import { distanceMeters } from '../../core/geo.js';
 import { addAmbulance, addHospital } from '../../core/fleet.js';
 import { startPlan } from '../../core/plans.js';
-import { createNextAmbulance, createNextUser } from '../accounts.js';
+import { createNextAmbulance, createNextUser, newBookingCode } from '../accounts.js';
 import { describe } from '../audit.js';
 import { allow } from '../auth.js';
 import { HttpError } from '../errors.js';
@@ -113,7 +113,7 @@ export function registrationAdminRoutes({ graph, runner, registrations, hospital
     const id = areaRecords.newId();
     const own = reposOf(id);
     const now = Date.now();
-    const hospital = await own.hospitals.create({ ...details, plan: startPlan('trial', now), joinedAt: new Date(now).toISOString() });
+    const hospital = await own.hospitals.create({ ...details, plan: startPlan('trial', now), bookingCode: newBookingCode(), joinedAt: new Date(now).toISOString() });
     undo.push(() => own.hospitals.update(hospital.id, { active: false }));
     for (const { position } of starts) {
       const ambulance = await createNextAmbulance(own.ambulances, { position, hospitalId: hospital.id });

@@ -3,7 +3,7 @@
 import { ObjectId } from 'mongodb';
 import { DEFAULT_AREA } from '../../areas/geometry.js';
 import { ReplacedError } from '../errors.js';
-import { withoutPatient } from '../../core/patientData.js';
+import { forgetBooking, withoutPatient } from '../../core/patientData.js';
 
 const UNFINISHED = ['WAITING', 'TO_PATIENT', 'ON_SCENE', 'TO_HOSPITAL'];
 
@@ -149,6 +149,10 @@ export function createEmergencyRepository(db, term = null, areaId = DEFAULT_AREA
         { areaId, status: { $in: UNFINISHED }, _id: { $nin: restored.map((id) => new ObjectId(id)) } },
         { $set: { status: 'INTERRUPTED' } },
       );
+      for (const call of await collection.find({ areaId, status: { $nin: UNFINISHED }, 'booking.phone': { $exists: true } }).toArray()) {
+        const { _id, ...rest } = forgetBooking(call);
+        await collection.updateOne({ _id }, { $set: rest });
+      }
       return result.modifiedCount;
     },
   };

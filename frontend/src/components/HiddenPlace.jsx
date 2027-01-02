@@ -9,7 +9,7 @@ import RemoveButton from './RemoveButton.jsx';
  * @param {(id: string) => Promise<object>} onLook  gives { place, pin, pinMeters }
  * @param {(id: string) => Promise<void>} [onErase]  only for admins, and only for closed calls
  */
-export default function HiddenPlace({ id, onLook, onErase, onShow, disabled }) {
+export default function HiddenPlace({ id, onLook, onErase, onShow, disabled, booked = false }) {
   const [found, setFound] = useState(null);
   const [erased, setErased] = useState(false);
   const { error, attempt } = useAttempt();
@@ -19,7 +19,7 @@ export default function HiddenPlace({ id, onLook, onErase, onShow, disabled }) {
     <div className="call-actions">
       {found && <PatientPlace emergency={found} labels={PLACE_LABELS} describeWalk={describeWalk} />}
       <span className="buttons">
-        {!found && <button type="button" disabled={disabled} onClick={look}>Show address and exact place</button>}
+        {!found && <button type="button" disabled={disabled} onClick={look}>{booked ? 'Show phone number and exact place' : 'Show address and exact place'}</button>}
         {found?.pin && <button type="button" onClick={() => onShow(found.pin)}>Exact place on map</button>}
         {onErase && <RemoveButton label="Delete exact place" onConfirm={async () => { if (await attempt(() => onErase(id))) setErased(true); }} />}
       </span>

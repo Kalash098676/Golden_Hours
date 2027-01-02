@@ -12,7 +12,7 @@ import {
 } from '../../core/fleet.js';
 import { LEVELS } from '../../core/suitability.js';
 import { isPhoneNumber } from '../../config.js';
-import { newPassword } from '../accounts.js';
+import { newBookingCode, newPassword } from '../accounts.js';
 import { describe } from '../audit.js';
 import { allow } from '../auth.js';
 import { HttpError } from '../errors.js';
@@ -167,6 +167,17 @@ export function fleetRoutes({ graph, runner, ambulances, hospitals, users, sessi
   });
 
   // For a hospital that forgot its password. Its open logins end at once.
+  // For a hospital without a login of its own, such as the built-in ones.
+  router.post('/hospitals/:id/booking', adminOnly, async (req, res) => {
+    requireObject(req.body, []);
+    if (realOnly) throw new HttpError(409, 'REAL_ONLY', 'This exists only in the simulation');
+    const { name } = requireLive('hospitals', req.params.id, 'hospital');
+    const bookingCode = newBookingCode();
+    await hospitals.update(req.params.id, { bookingCode });
+    describe(res, name);
+    res.status(201).json({ code: bookingCode });
+  });
+
   router.post('/hospitals/:id/password', adminOnly, async (req, res) => {
     requireObject(req.body, []);
     const { id, name } = requireLive('hospitals', req.params.id, 'hospital');

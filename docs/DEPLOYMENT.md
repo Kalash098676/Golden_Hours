@@ -38,7 +38,8 @@ How, how often, and what can be lost: [BACKUP_AND_RECOVERY.md](BACKUP_AND_RECOVE
 **Back:** choose the last good version in Render (Rollback) and in Vercel (Instant Rollback). If a migration ran, the older version refuses the database. Then restore the
 backup from step 2 into a new database. What happened after it is lost there, so copy it from paper.
 
-There is only one migration today, and it changes nothing. It gives the database a number.
+There are two migrations today. The first one gives the database a number. The second one writes the default area into every record without one and makes the unique indexes
+per area. Both delete no record, and can run twice.
 
 ## 4. When something is wrong
 

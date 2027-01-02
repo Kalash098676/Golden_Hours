@@ -42,7 +42,7 @@ test('the first setup button is visible on a phone without scrolling', async ({ 
 });
 
 test('a hospital joins, and its driver changes how urgent a patient is', async ({ browser }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(240_000);
   const name = `Test Hospital ${randomBytes(3).toString('hex')}`;
   const chosenPassword = randomBytes(12).toString('hex');
   const visitor = await openAs(browser);
@@ -146,6 +146,43 @@ test('a hospital joins, and its driver changes how urgent a patient is', async (
     await admin.getByRole('button', { name: '1x', exact: true }).click();
     await hospital.reload();
     await expect(hospital.locator('section').filter({ has: hospital.getByRole('heading', { name: 'Arrived patients' }) }).getByRole('row').nth(1)).toContainText('Accident');
+    await admin.getByRole('link', { name: 'Manage' }).click();
+  });
+
+  await test.step('a patient books with the link of the hospital, and follows the ambulance', async () => {
+    const link = await hospital.locator('.booking-address').innerText();
+    const caller = await openAs(browser, { viewport: PHONE, isMobile: true, hasTouch: true });
+    await caller.goto(link);
+    await expect(caller.getByText('This is a demo. In a real emergency call 112 or 108.')).toBeInViewport({ ratio: 1 });
+    await expect(caller.getByRole('heading', { name: `Ambulance of ${name}` })).toBeVisible();
+    const map = caller.locator('.pick-map');
+    await map.scrollIntoViewIfNeeded();
+    const { width, height } = await map.boundingBox();
+    await map.click({ position: { x: width - 12, y: height - 40 } }); // outside the circle
+    await expect(caller.getByText('This place is outside the area of this hospital.')).toBeVisible();
+    await expect(caller.getByRole('button', { name: 'Request ambulance (demo)' })).toBeDisabled();
+    await map.click({ position: { x: width / 2 + 50, y: height / 2 + 40 } });
+    await caller.getByLabel('Kind of emergency').selectOption('accident');
+    for (const question of ['unconscious', 'not breathing', 'chest pain']) await caller.getByRole('group', { name: question }).getByLabel('No').check();
+    await caller.getByRole('group', { name: 'bleeding heavily' }).getByLabel('Yes').check();
+    await expect(caller.getByText('Critical: heavy bleeding.')).toBeVisible();
+    await caller.getByLabel('Your phone number').fill('98765 43210');
+    await caller.getByRole('button', { name: 'Request ambulance (demo)' }).click();
+
+    await expect(caller.getByRole('heading', { name: 'The ambulance is on its way to you' })).toBeVisible();
+    await expect(caller.getByText(/km by road/)).toBeVisible();
+    await expect(caller.getByText('SIMULATED', { exact: true })).toBeVisible();
+    await expect(caller.getByText('Times are estimated, without live traffic.')).toBeVisible();
+    await expect(phone.getByRole('link', { name: '9876543210' })).toBeVisible();
+    await expect(phone.getByRole('heading', { name: 'Signals ahead Simulated' })).toBeVisible();
+    await expect(hospital.locator('.trip-card')).toContainText('To the hospital');
+    await expect(hospital.locator('.trip-card')).toContainText('Simulated');
+    await expect(hospital.locator('.hospital-map .route-next')).toHaveCount(1);
+
+    await admin.getByRole('link', { name: 'Live map' }).click();
+    await admin.getByRole('button', { name: '10x' }).click();
+    await expect(caller.getByRole('heading', { name: 'This link has ended' })).toBeVisible({ timeout: 60_000 });
+    await admin.getByRole('button', { name: '1x', exact: true }).click();
     await admin.getByRole('link', { name: 'Manage' }).click();
   });
 

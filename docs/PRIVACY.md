@@ -3,16 +3,21 @@
 **A draft, not legal advice, and no claim that GoldenHour follows any law.** Points marked **[lawyer]** are for a lawyer to confirm, with India's
 Digital Personal Data Protection Act (DPDP Act) and the rules for medical records in mind. No real patient data may be entered before that.
 
-GoldenHour never asks for a patient's name, phone number, age or medical history. But an address together with "critical, heart" can still tell
+GoldenHour never asks for a patient's name, age or medical history. It asks for a phone number only on the booking page of the simulation, which does not
+exist with `FLEET_MODE=real`. But an address together with "critical, heart" can still tell
 who somebody is. So it is treated as patient data.
 
 ## Data map
 
-"Real" means a server with `FLEET_MODE=real`. The public demo has only made-up patients.
+"Real" means a server with `FLEET_MODE=real`. The public demo has only made-up patients, **except on the booking page**: whoever uses it may write an own
+phone number and place. So those are treated like the data of a real patient, and are deleted much earlier.
 
 | What | Why | Who sees it | Where | How long |
 |---|---|---|---|---|
 | Exact place, address, landmark, floor, notes of a real call | The crew has to find the patient | The driver of that call. Dispatchers and admins only when they ask, and each look is written down. Dispatchers of one hospital only for their own calls | `emergencies` | Deleted after `PATIENT_DATA_DAYS`, 30 by default. An admin can delete it earlier **[lawyer: how long?]** |
+| Booking page: phone number, exact place, four yes or no answers | The crew can phone and find the person | The driver of that call. Dispatchers and admins only when they ask, and each look is written down. Hospitals see no number and no exact place | `emergencies`, `liveState` | Deleted from the call when the trip ends. If the server stops in between, at its next start. A rough area stays |
+| Private link of a booking | Following the own ambulance | Whoever has the link | Only a hash, in `emergencies` and `liveState` | Ends with the trip |
+| A search for an address while registering a hospital | Finding the hospital on the map | OpenStreetMap (Nominatim), only after pressing Search | Not on our server | As OpenStreetMap decides |
 | Nearest crossing and driven roads | Finding the route | The crossing: dispatchers and admins | `emergencies` | Deleted together with the place. A rough area of about 1 km stays |
 | Kind of emergency, urgency, times, hospital, ambulance | Dispatching, reports | Dispatchers, admins, the hospital the patient goes to | `emergencies` | No limit yet **[lawyer]** |
 | In shadow mode: which ambulance and hospital the program and the dispatcher chose, the reason from a list, gaps in the location | Comparing them | Dispatchers and admins | `emergencies` | No limit yet **[lawyer]** |
@@ -36,7 +41,7 @@ who somebody is. So it is treated as patient data.
 ones after `BACKUP_KEEP_DAYS` (30), so a place can exist for up to 60 days in total. After a restore, places that an admin deleted by hand have to be deleted again.
 
 **Other companies.** Vercel serves the pages, Render runs the server, MongoDB Atlas holds the database, and OpenStreetMap sends the map pictures: it
-sees the network address and which part of the map somebody looks at. An alert goes to the chat you choose. It never names a patient or a place, and
+sees the network address and which part of the map somebody looks at, and the address that is searched for on the registration page. An alert goes to the chat you choose. It never names a patient or a place, and
 a test checks this. A message to a locked phone goes through the browser's maker (Google, Apple, Mozilla or Microsoft) and is empty. If a driver opens the navigation app, **that app's
 company gets the exact place of the patient**; the page says so. **[lawyer: contracts, and in which country the data may be]**
 
@@ -59,7 +64,7 @@ company gets the exact place of the patient**; the page says so. **[lawyer: cont
 > **[lawyer: the whole text, its languages, and when it has to be given in an emergency]**
 >
 > We are testing a system that suggests which ambulance and hospital are closest. People still decide. For your call we save where help is needed, what
-> kind of emergency it is, and when the ambulance arrived. We do not save your name or phone number in this system.
+> kind of emergency it is, and when the ambulance arrived. We do not save your name or phone number in this system. **[change this if patients can book by themselves]**
 >
 > The crew and the dispatchers of *[hospital]* can see the place. We delete the exact place after *[30]* days. We do not sell your data.
 >

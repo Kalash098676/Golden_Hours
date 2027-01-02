@@ -34,6 +34,24 @@ ambulances, patients, routes and **simulated** signals. Nobody edits code for a 
 4. If OpenStreetMap does not answer, it is tried up to 5 times, after 30 seconds, 2, 10 and 30 minutes. Then the area is `FAILED`, with the reason. An admin can start it again.
 5. After a restart an unfinished map starts again.
 
+## Booking by a patient
+
+Each hospital has a public link, `#/book/<code>`, on its own page. It can be replaced, and an admin can make one for any hospital. The page exists only in the simulation.
+
+- The patient gives a place inside the circle, a phone number, the kind of emergency and four answers. One yes makes the call critical, otherwise it is serious.
+- A place outside is refused, and the page shows 112 and 108. The same happens if no hospital of the area can treat this kind of emergency now.
+- The engine sends the free ambulance with the shortest time by road. If none is free, the page says so, and the call waits for the next one.
+- The private link, `#/track/<code>`, shows only this trip: step, ambulance, distance by road and estimated time. It ends with the trip, and so do the phone number
+  and the exact place. See [PRIVACY.md](PRIVACY.md).
+
+## The way on the map
+
+`backend/src/core/tripView.js` describes the whole trip: the road that is driven now, the fastest road from the patient to the chosen hospital (dashed), and each
+signal on both. The page of the driver, of the hospital and of the dispatcher show it, with the distance by road and "estimated, without live traffic".
+
+- The place comes from the phone of the driver if it is shared, otherwise from the simulator, and the page says which. A place that is too old is called old, and a patient does not see it at all.
+- Signals are called "Simulated". Critical patients get the full corridor, serious ones only keep a green light, and every change goes through yellow and all-red.
+
 ## How large an area can be
 
 Measured on a laptop with real roads around the middle of Delhi and Mumbai, with `backend/scripts/measureAreas.js`:

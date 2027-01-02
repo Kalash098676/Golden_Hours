@@ -1,14 +1,20 @@
 // What a saved call says about where a patient was, and how it is hidden and
-// deleted. This concerns only real calls. Simulated patients are made up.
+// deleted. This concerns real calls, and calls that a visitor made on a booking
+// page: there the place and the phone number belong to a person. All other
+// simulated patients are made up.
+
+const isPersonal = ({ realTime, booking }) => Boolean(realTime || booking);
 
 /** What a crew needs at the door. Everyone else asks for it, and every look is written down. */
-export const patientPlaceOf = ({ place = null, pin = null, pinMeters = null }) => ({ place, pin, pinMeters });
+export const patientPlaceOf = ({ place = null, pin = null, pinMeters = null, booking = null }) => ({
+  place, pin, pinMeters, ...(booking && { phone: booking.phone, answers: booking.answers }),
+});
 
-/** The call without the exact place, for everyone except its driver. */
+/** The call without the exact place and the phone number, for everyone except its driver. */
 export function hidePatient(emergency) {
-  if (!emergency.realTime || !(emergency.pin || emergency.place)) return emergency;
-  const { place, pin, pinMeters, ...rest } = emergency;
-  return { ...rest, hasPatientPlace: true };
+  if (!isPersonal(emergency) || !(emergency.pin || emergency.place || emergency.booking)) return emergency;
+  const { place, pin, pinMeters, booking, ...rest } = emergency;
+  return { ...rest, ...(booking && { booked: true }), hasPatientPlace: true };
 }
 
 /** 12.97345 -> 12.97: an area of about 1 km, for reports. */
@@ -22,3 +28,14 @@ export const withoutPatient = ({ position, routes = [] }, now = new Date()) => (
   set: { position: position?.map(rough) ?? null, routes: routes.map((route) => ({ ...route, edgeIds: [] })), patientErasedAt: now },
   unset: ['place', 'pin', 'pinMeters', 'nodeId'],
 });
+
+const OPEN = ['WAITING', 'TO_PATIENT', 'ON_SCENE', 'TO_HOSPITAL'];
+
+/**
+ * A booked call forgets its patient as soon as it is over. Null replaces what is saved already, because saving a call
+ * only sets fields. That it was booked stays, for the statistics.
+ */
+export function forgetBooking(emergency) {
+  if (!emergency.booking || OPEN.includes(emergency.status)) return emergency;
+  return { ...emergency, ...withoutPatient(emergency).set, place: null, pin: null, pinMeters: null, nodeId: null, requestKey: null, booking: null, wasBooked: true };
+}

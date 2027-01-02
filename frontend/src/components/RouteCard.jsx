@@ -1,11 +1,12 @@
 import { useMemo } from 'react';
+import TripLights, { TripLegs } from './TripLights.jsx';
 import { streetAt } from '../map/places.js';
-import { describeAmbulance, describeDirection, describeTracking, formatDuration, formatEstimate, PRIORITY_STATES, SEVERITIES, TYPES } from '../labels.js';
+import { describeAmbulance, describeDirection, describeTracking, ESTIMATED, formatDuration, formatEstimate, PRIORITY_STATES, SEVERITIES, TYPES } from '../labels.js';
 
 const HELP = { FULL: 'Lights turn green early', LIMITED: 'Green lights are kept', NONE: 'No priority', OFF: 'Switched off' };
 
 /** The trip of the ambulance that the map follows. */
-export default function RouteCard({ ambulance, emergencies, junctions, onClose, realOnly = false, city = null, requests = [] }) {
+export default function RouteCard({ ambulance, emergencies, junctions, onClose, realOnly = false, city = null, requests = [], trip = null }) {
   const { code, emergencyId, status, etaSeconds, metersLeft, nextSignal, jamAhead, priority, noRoute, gps, routeMeters, position } = ambulance;
   const isUnknown = realOnly && !ambulance.location; // a real vehicle that has sent nothing yet
   const tracking = isUnknown ? { text: 'NO LOCATION', tone: 'badge-amber', detail: 'Nothing was received yet.' } : describeTracking(ambulance);
@@ -29,6 +30,7 @@ export default function RouteCard({ ambulance, emergencies, junctions, onClose, 
       )}
       {done !== null && <div className="route-progress"><progress max="100" value={done} aria-label="Part of this route that is done" /> <span>{done}%</span></div>}
       {noRoute && <p className="route-jam">No route available. The ambulance is outside our road map, or its place is not known.</p>}
+      {trip && emergency && <TripLegs trip={trip} ambulance={ambulance} status={emergency.status} />}
       <dl>
         {patient && <><dt>Patient</dt><dd>{patient}</dd></>}
         {emergency && <><dt>Drives to</dt><dd>{status === 'TO_HOSPITAL' ? emergency.hospitalName : 'The patient'}</dd></>}
@@ -41,8 +43,9 @@ export default function RouteCard({ ambulance, emergencies, junctions, onClose, 
         {speed != null && <><dt>Speed</dt><dd>{Math.round(speed)} km/h{gps?.heading != null && speed >= 5 && `, to the ${describeDirection(gps.heading)}`}</dd></>}
         {gps && <><dt>Exact to</dt><dd>About {gps.accuracy} m</dd></>}
       </dl>
+      {trip && <TripLights trip={trip} lights={ambulance.lights} />}
       {jamAhead && <p className="route-jam">Traffic jam on the route</p>}
-      {etaSeconds != null && <p className="muted">{realOnly ? 'An estimate. The real traffic is not known.' : 'Without red lights.'}</p>}
+      {etaSeconds != null && <p className="muted">{realOnly ? 'An estimate. The real traffic is not known.' : `${ESTIMATED} Red lights are not counted.`}</p>}
     </section>
   );
 }

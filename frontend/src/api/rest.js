@@ -144,6 +144,16 @@ export const addDriver = (ambulanceId) => request('POST', '/hospital/drivers', {
 export const setDriverDisabled = (id, disabled) => request('PATCH', `/hospital/drivers/${id}`, { disabled });
 export const resetDriverPassword = (id) => request('POST', `/hospital/drivers/${id}/password`, {});
 /** Junctions to choose from, for visitors without a login. */
+/** For patients, without a login. The codes are the secret parts of the addresses. */
+const publicRequest = (path, body) => request('POST', path, body, null);
+export const openBooking = (code) => publicRequest('/booking/open', { code });
+export const bookAmbulance = (booking) => publicRequest('/booking', booking);
+export const trackBooking = (code) => publicRequest('/booking/track', { code });
+export const getBookingLink = () => get('/hospital/booking');
+export const renewBookingLink = () => request('POST', '/hospital/booking', {});
+export const makeBookingLink = (hospitalId) => request('POST', `/hospitals/${hospitalId}/booking`, {});
+/** The ambulances on the way to the hospital of this login. */
+export const getHospitalMap = () => get('/hospital/map');
 export const getRegistrationOptions = () => get('/registrations/options');
 export const getPlaces = () => get('/registrations/places');
 export const registerHospital = (registration) => request('POST', '/registrations', registration);
