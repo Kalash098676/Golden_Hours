@@ -624,6 +624,7 @@ are limited, and with real ambulances staff and hospitals need a second login st
 - Maps of registered hospitals obey closed roads, private roads and forbidden turns if OpenStreetMap has them. Not known are service roads, gates, turn rules over several roads and rules for some hours. The built-in
   map of Indiranagar is from before and knows none of these rules.
 - New areas need OpenStreetMap to answer. A hospital in a town where few roads or signals are marked gets a poor map, and times there are only from speed limits or an assumed speed.
+- The public servers of OpenStreetMap can refuse a rented server. Then somebody has to run `npm run build:areas` on a computer after each approval. This is so at Render today.
 - A small server holds only a few large areas at the same time, see [docs/MULTI_AREA.md](docs/MULTI_AREA.md). If all are busy, the page asks to try again later.
 - The equipment of an ambulance is only shown. For a critical patient there is a warning, but the program still suggests the closest one.
 - Two calls close together give a warning only for calls of the last half hour within 150 m, and only for pages that send a request key.

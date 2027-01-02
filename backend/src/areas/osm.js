@@ -40,7 +40,8 @@ export async function downloadRoads(bbox, { ask = fetch, servers = SERVERS, warn
       if (!data.elements?.length || data.remark) throw new Error(data.remark ?? 'no roads returned');
       return data;
     } catch (error) {
-      warn(`${server} failed: ${error.message}`);
+      // "fetch failed" says nothing. The cause does, such as ECONNREFUSED if a server refuses this address.
+      warn(`${server} failed: ${error.message}${error.cause ? ` (${error.cause.code ?? error.cause.message})` : ''}`);
     }
   }
   if (empty === servers.length) throw new AreaError('OpenStreetMap has no roads here.');

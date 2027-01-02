@@ -23,6 +23,7 @@ export function memoryAreas(list = []) {
     update: async (id, changes) => change(list.find((area) => area.id === id), changes),
     move: async (id, from, changes) => change(list.find((area) => area.id === id && area.status === from), changes),
     takeNext: async (now) => change(list.filter(({ status, nextTryAt }) => status === 'PENDING' && nextTryAt <= now).sort((a, b) => a.nextTryAt - b.nextTryAt)[0], { status: 'BUILDING' }),
+    takeWaiting: async (except) => change(list.find(({ id, status }) => !except.includes(id) && ['PENDING', 'FAILED'].includes(status)), { status: 'BUILDING' }),
     nextTryAt: async () => list.filter(({ status }) => status === 'PENDING').map(({ nextTryAt }) => nextTryAt).sort((a, b) => a - b)[0] ?? null,
     takeOutdated: async (format, now, untilTaken) => change(outdated(format).filter(({ renewAt }) => !renewAt || renewAt <= now)[0], { renewAt: untilTaken }),
     nextOutdatedAt: async (format) => outdated(format).map(({ renewAt }) => renewAt ?? new Date(0)).sort((a, b) => a - b)[0] ?? null,

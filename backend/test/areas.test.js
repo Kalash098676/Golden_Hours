@@ -136,3 +136,28 @@ test('a map that was being built when the server stopped starts again', async ()
   await until(() => areas.list[0].status === 'READY');
   queue.stop();
 });
+
+test('a server that refuses the connection is named with its reason', async () => {
+  const warnings = [];
+  const ask = async () => { throw new TypeError('fetch failed', { cause: Object.assign(new Error('connect'), { code: 'ECONNREFUSED' }) }); };
+  await assert.rejects(downloadRoads(boxAround(DELHI, 1), { ask, warn: (text) => warnings.push(text) }));
+  assert.match(warnings[0], /fetch failed \(ECONNREFUSED\)/);
+});
+
+test('another computer can build what waits or has failed, and each map only once', async () => {
+  const areas = memoryAreas([
+    { id: 'late', status: 'PENDING', nextTryAt: new Date(Date.now() + 3600_000), bbox: {}, tries: 3 }, { id: 'failed', status: 'FAILED', bbox: {}, tries: 5 },
+    { id: 'taken', status: 'BUILDING', bbox: {} }, { id: 'ready', status: 'READY', bbox: {}, mapFormat: 99 }, { id: 'sea', status: 'FAILED', bbox: { sea: true }, tries: 1 },
+  ]);
+  const queue = createBuildQueue({ areas, settle: settled, onError() {}, build: async ({ bbox }) => { if (bbox.sea) throw new AreaError('no roads'); return { nodeCount: 1, roadCount: 1, signals: [] }; } });
+  assert.deepEqual((await queue.buildWaiting()).map(({ id, status }) => [id, status]), [['late', 'READY'], ['failed', 'READY'], ['sea', 'FAILED']]);
+  assert.equal(areas.list[2].status, 'BUILDING');
+});
+
+test('a try that fails does not undo a map that another computer has built meanwhile', async () => {
+  const areas = memoryAreas([{ id: 'a', status: 'PENDING', nextTryAt: new Date(0), bbox: {}, tries: 0 }]);
+  const queue = createBuildQueue({ areas, settle: settled, onError() {}, async build() { await areas.update('a', { status: 'READY', mapFormat: 99 }); throw new Error('busy'); } });
+  await queue.wake();
+  assert.equal(areas.list[0].status, 'READY');
+  queue.stop();
+});

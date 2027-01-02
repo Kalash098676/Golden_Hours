@@ -23,6 +23,7 @@
     "reset:two-factor": "node --env-file-if-exists=.env scripts/resetTwoFactor.js",
     "backup": "node --env-file-if-exists=.env scripts/backup.js",
     "restore": "node --env-file-if-exists=.env scripts/restore.js",
+    "build:areas": "node --env-file-if-exists=.env scripts/buildAreas.js",
     "migrate": "node --env-file-if-exists=.env scripts/migrate.js",
     "fake:tracker": "node --env-file-if-exists=.env scripts/fakeTracker.js",
     "make:push-key": "node scripts/makePushKey.js",

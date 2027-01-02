@@ -41,6 +41,9 @@ backup from step 2 into a new database. What happened after it is lost there, so
 There are two migrations today. The first one gives the database a number. The second one writes the default area into every record without one and makes the unique indexes
 per area. Both delete no record, and can run twice.
 
+If the map of a new hospital does not get ready because "All OpenStreetMap servers failed", run `npm run build:areas` on your computer, see
+[MULTI_AREA.md](MULTI_AREA.md#if-the-server-cannot-download).
+
 Maps of hospitals from an older version need no command. The server builds them again in the background after the start, see [MULTI_AREA.md](MULTI_AREA.md#maps-from-an-older-version).
 
 ## 4. When something is wrong

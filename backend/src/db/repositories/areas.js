@@ -42,6 +42,9 @@ export function createAreaRepository(db) {
     /** The next map to build. It is BUILDING from now on. */
     takeNext: (now) => change({ status: 'PENDING', nextTryAt: { $lte: now } }, { $set: { status: 'BUILDING' } }, { sort: { nextTryAt: 1 } }),
 
+    /** Like takeNext(), but also before its time and after it failed. @param {string[]} except  ids */
+    takeWaiting: (except) => change({ _id: { $nin: except }, status: { $in: ['PENDING', 'FAILED'] } }, { $set: { status: 'BUILDING' } }, { sort: { createdAt: 1 } }),
+
     /** When the next one may be tried again. Null: nothing is waiting. */
     async nextTryAt() {
       const next = await collection.find({ status: 'PENDING' }, { projection: { nextTryAt: 1 } }).sort({ nextTryAt: 1 }).limit(1).next();

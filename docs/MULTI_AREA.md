@@ -34,6 +34,19 @@ ambulances, patients, routes and **simulated** signals. Nobody edits code for a 
 4. If OpenStreetMap does not answer, it is tried up to 5 times, after 30 seconds, 2, 10 and 30 minutes. Then the area is `FAILED`, with the reason. An admin can start it again.
 5. After a restart an unfinished map starts again.
 
+### If the server cannot download
+
+The public servers of OpenStreetMap refuse many addresses of cloud providers. On 2 January 2027 a free server at Render got no answer from the first one and "too many requests" from the second, while both
+answered a normal computer within seconds. Then build the map on a computer with `backend/.env`, after each approval:
+
+```
+cd backend
+npm run build:areas
+```
+
+It builds every map that waits or has failed, and saves it in the same database. The server can run meanwhile and uses the map at once. The same problem can stop the renewal of older maps (see below). Then the
+old map stays in use.
+
 ## Which roads a map has
 
 **A margin.** Roads are downloaded up to `AREA_MARGIN_KM` (1 km) outside the box around the service area, because the fastest way can lead just outside. The service area stays as it was:

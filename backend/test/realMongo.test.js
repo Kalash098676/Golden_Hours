@@ -172,6 +172,22 @@ test('the report of the shadow pilot gets every field it counts', { skip }, asyn
   assert.deepEqual([critical.calls, critical.trips, critical.medianSize, critical.share], [1, 1, 60, 1]);
 });
 
+test('areas: a map that waits or has failed can be taken before its time, but only by one', { skip }, async () => {
+  const areas = createAreaRepository(db);
+  await db.collection('areas').updateMany({ status: { $in: ['PENDING', 'FAILED'] } }, { $set: { status: 'READY', mapFormat: 9 } });
+  const [late, failed, ready] = [areas.newId(), areas.newId(), areas.newId()];
+  for (const id of [late, failed, ready]) await areas.create({ id, name: id, bbox: {} });
+  await areas.update(late, { nextTryAt: new Date(Date.now() + 3600_000) });
+  await areas.update(failed, { status: 'FAILED' });
+  await areas.update(ready, { status: 'READY', mapFormat: 9 });
+  const taken = await Promise.all([areas.takeWaiting([]), areas.takeWaiting([]), areas.takeWaiting([])]);
+  assert.deepEqual(taken.filter(Boolean).map(({ id, status }) => `${id} ${status}`).sort(), [`${late} BUILDING`, `${failed} BUILDING`].sort());
+  await areas.update(late, { status: 'FAILED' });
+  assert.equal(await areas.takeWaiting([late]), null);
+  await areas.update(late, { status: 'READY', mapFormat: 9 });
+  await areas.update(failed, { status: 'READY', mapFormat: 9 });
+});
+
 test('areas: only maps of an older version are taken to be built again, one after the other, and a replaced file is gone', { skip }, async () => {
   const areas = createAreaRepository(db);
   const graphs = createAreaGraphRepository(db);

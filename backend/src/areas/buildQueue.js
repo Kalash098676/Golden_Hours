@@ -42,9 +42,11 @@ export function createBuildQueue({ areas, build, placesOf = async () => [], sett
       const tries = (area.tries ?? 0) + 1;
       const isFinal = error instanceof AreaError || tries >= MOST_TRIES;
       onError(`The map of an area could not be built (try ${tries}): ${error.message}`);
-      onChange(await areas.update(area.id, {
+      // Only if it still waits for this try. Somebody with "npm run build:areas" may have built the map meanwhile.
+      const saved = await areas.move(area.id, 'BUILDING', {
         status: isFinal ? 'FAILED' : 'PENDING', error: error.message, tries, nextTryAt: new Date(now() + waitMs[Math.min(tries, waitMs.length) - 1]),
-      }));
+      });
+      if (saved) onChange(saved);
     }
   }
 
@@ -101,6 +103,18 @@ export function createBuildQueue({ areas, build, placesOf = async () => [], sett
       wake();
     },
     wake,
+    /**
+     * Builds every map that waits or has failed once, without waiting for its next time. For scripts/buildAreas.js.
+     * @returns {Promise<object[]>}  the records afterwards
+     */
+    async buildWaiting() {
+      const done = [];
+      for (let area; (area = await areas.takeWaiting(done));) {
+        done.push(area.id);
+        await buildOne(area);
+      }
+      return Promise.all(done.map(areas.findById));
+    },
     stop() { stopped = true; clearTimeout(timer); },
   };
 }
