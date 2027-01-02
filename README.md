@@ -302,6 +302,13 @@ what is done. Steps 4 and 5 must work before the first real signal changes.
 
 ![Analytics page with response times, a trend by day and tables, filled with generated example trips](docs/images/analytics.jpg)
 
+| A hospital in Delhi | A hospital in Mumbai |
+|---|---|
+| ![Map of a hospital in Delhi with an ambulance on its way to a patient](docs/images/area-delhi.png) | ![The same in Mumbai](docs/images/area-mumbai.png) |
+
+Both were made up for a trial: registered with the form's address of the server, approved, and built from OpenStreetMap by the server. The blue line is the way to the
+patient, the dashed one the way to the hospital.
+
 ## Features
 
 - Video guide: seven chapters filmed in the real app, with steps that follow the video
@@ -446,7 +453,7 @@ If the hospital forgets it, an admin resets it under **Manage > Hospitals**. The
 The private address is also stored only as a hash. At most 20 requests can wait, and at most 20 can be sent per hour.
 
 **Its own area.** The hospital searches for its place, uses its location or taps the map, and chooses a service radius of 1 to 5 km. After the approval the server
-downloads the roads and signals inside that circle from OpenStreetMap and builds the map by itself, which usually takes about a minute. The private page shows
+downloads the roads and signals inside that circle from OpenStreetMap and builds the map by itself, which took from a few seconds to half a minute in our trials, and longer if OpenStreetMap is busy. The private page shows
 "Building your map", "Ready" or the error. Nobody changes code. Each area has its own map, ambulances, patients and simulated signals, and no hospital sees another one. Planned
 spots, the heatmap and automatic moves work only in Indiranagar, because only that area has predictions. How it works and its limits: [docs/MULTI_AREA.md](docs/MULTI_AREA.md).
 

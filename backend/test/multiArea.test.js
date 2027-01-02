@@ -1,7 +1,9 @@
 // Two hospitals in two cities on one server. Nobody may reach the other one, and a problem in one stays there.
 
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
 import { test } from 'node:test';
+import WebSocket from 'ws';
 import { DEFAULT_AREA } from '../src/areas/geometry.js';
 import { distanceMeters } from '../src/core/geo.js';
 import { DELHI, MUMBAI } from './fakeOsm.js';
@@ -144,6 +146,28 @@ test('an area without visitors stops, but never with an open call, and starts ag
   assert.ok(answers.every(({ status, body }) => status === 200 && body.length === 2));
 });
 
+test('a visitor who leaves while the area is still starting does not keep it running for ever', async (t) => {
+  let clock = Date.now();
+  const { server, delhi } = await twoCities(t, { manager: { now: () => clock } });
+  clock += 11 * 60_000;
+  await until(async () => { await server.manager.closeIdle(); return !server.manager.get(delhi.id); });
+  const { load } = server.repos.graphs;
+  let started;
+  const loading = new Promise((resolve) => { started = resolve; });
+  let goOn;
+  server.repos.graphs.load = async (id) => { started(); await new Promise((resolve) => { goOn = resolve; }); return load(id); };
+  const leaving = new AbortController();
+  const asked = fetch(`http://127.0.0.1:${server.port}/api/ambulances`, { headers: { Authorization: `Bearer ${delhi.tokens.dispatcher}` }, signal: leaving.signal }).catch(() => 'left');
+  await loading;
+  leaving.abort();
+  assert.equal(await asked, 'left');
+  await new Promise((resolve) => { setTimeout(resolve, 100); }); // the server notices it
+  goOn();
+  await until(() => server.manager.get(delhi.id), 'the start');
+  clock += 11 * 60_000;
+  await until(async () => { await server.manager.closeIdle(); return !server.manager.get(delhi.id); }, 'the stop');
+});
+
 test('a full server says so, and makes room where nobody is', async (t) => {
   const { server, delhi, mumbai } = await twoCities(t, { config: { maxLiveAreas: 2 } });
   await server.send('GET', '/ambulances', { token: mumbai.tokens.dispatcher });
@@ -154,6 +178,15 @@ test('a full server says so, and makes room where nobody is', async (t) => {
   assert.deepEqual([status, body.error.code], [503, 'AREAS_FULL']);
   const page = await server.listen(mumbai.tokens.dispatcher);
   assert.equal(page.seen[0].payload.code, 'AREAS_FULL');
+});
+
+test('large areas count by their roads, also when two start at the same moment', async (t) => {
+  const { server, delhi, mumbai } = await twoCities(t, { config: { maxLiveRoads: 200 } });
+  const [a, b] = (await server.repos.areas.listAll()).filter(({ builtIn }) => !builtIn).map(({ roadCount }) => roadCount);
+  assert.ok(a < 200 && b < 200 && a + b > 200, `${a} and ${b} roads`);
+  const answers = await Promise.all([delhi, mumbai].map(({ tokens }) => server.send('GET', '/ambulances', { token: tokens.dispatcher })));
+  assert.ok(answers.every(({ status }) => [200, 503].includes(status)) && answers.some(({ status }) => status === 200));
+  assert.equal(server.manager.list().length, 2, 'the built-in one and one more');
 });
 
 test('after a restart of the server an open call goes on in its area', async (t) => {
@@ -202,4 +235,19 @@ test('an area whose map is not ready says so, and planned spots are off without 
   const home = server.tokenOf({ id: 'h', username: 'h', role: 'dispatcher' });
   const { status: expected, body: why } = await server.send('GET', '/coverage/expected', { token: home });
   assert.deepEqual([expected, why.error.code], [409, 'NO_PREDICTIONS']);
+});
+
+test('a login that arrived while the server was busy for a long time is still read', async (t) => {
+  const { server, delhi } = await twoCities(t);
+  const socket = new WebSocket(`ws://127.0.0.1:${server.port}/ws`, { origin: 'http://test.local' });
+  t.after(() => socket.terminate());
+  const seen = [];
+  socket.on('message', (data) => seen.push(JSON.parse(data).type));
+  socket.on('close', (code) => seen.push(code));
+  await once(socket, 'open');
+  socket.send(JSON.stringify({ type: 'auth', payload: { token: delhi.tokens.dispatcher } }));
+  const until5 = Date.now() + 5300; // longer than the time for a login
+  while (Date.now() < until5); // nothing else can run, as in a long calculation
+  await until(() => seen.length > 0, 'an answer');
+  assert.equal(seen[0], 'auth.ok');
 });

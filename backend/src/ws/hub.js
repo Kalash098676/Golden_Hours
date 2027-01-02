@@ -10,6 +10,7 @@ import { visibleTo } from './visibility.js';
 
 const HEARTBEAT_MS = 30_000;
 const RACE_ROLES = ['admin', 'dispatcher'];
+const AUTH_GRACE_MS = 250;
 const MAX_BUFFERED_BYTES = 1_000_000;
 export const NOT_LOGGED_IN = 4401; // our own close code, like HTTP 401
 export const TOO_MANY = 4429; // like HTTP 429
@@ -57,7 +58,8 @@ export function createHub({ openArea, server, allowedOrigins, verifyToken, getSn
     const messages = createLimiter({ max: MAX_MESSAGES, windowMs: 10_000 });
     socket.isAlive = true;
     let isEntering = false; // its area is just starting
-    const authTimer = setTimeout(() => socket.close(NOT_LOGGED_IN, 'Log in first'), authTimeoutMs);
+    // After a busy moment the timer can be due before the login that has arrived already is read. So it waits a little more.
+    let authTimer = setTimeout(() => { authTimer = setTimeout(() => socket.close(NOT_LOGGED_IN, 'Log in first'), AUTH_GRACE_MS); }, authTimeoutMs);
 
     socket.on('pong', () => { socket.isAlive = true; });
     socket.on('close', () => {

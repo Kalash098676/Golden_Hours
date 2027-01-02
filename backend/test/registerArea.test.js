@@ -98,5 +98,8 @@ test('a failed map tells its reason and does not stop the next one', async (t) =
   const good = await register(form(MUMBAI));
   await approve();
   await until(async () => (await statusOf(good)).map.status === 'READY');
-  assert.deepEqual([(await statusOf(bad)).map.status, (await statusOf(bad)).status], ['FAILED', 'APPROVED']);
+  // It is tried a few times first, because the servers of OpenStreetMap are often busy.
+  const failed = await until(async () => { const answer = await statusOf(bad); return answer.map.status === 'FAILED' && answer; }, 'the end of the tries');
+  assert.equal(failed.status, 'APPROVED');
+  assert.ok(failed.map.error);
 });

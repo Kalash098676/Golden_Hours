@@ -4,6 +4,7 @@
 import { createHash, createHmac } from 'node:crypto';
 import { Router } from 'express';
 import { isInArea } from '../../areas/geometry.js';
+import { releaseAfter } from '../../areas/manager.js';
 import { knownFreeBeds } from '../../core/beds.js';
 import { SPECIALTY_FOR_TYPE } from '../../core/dispatch.js';
 import { canDispatch, isLost } from '../../core/duty.js';
@@ -50,7 +51,7 @@ export function bookingRoutes({ areas, bookings = null, behindProxy = false, boo
     const found = bookings && await bookings.find(requireCode(code));
     if (!found) throw new HttpError(404, 'NO_LINK', `This link does not work. ${HELP}`);
     const { runtime, release } = await areas.enter(found.areaId);
-    res.once('close', release);
+    releaseAfter(res, release);
     if (!watched.has(runtime)) {
       watched.add(runtime);
       runtime.onCall(({ status }, track) => {

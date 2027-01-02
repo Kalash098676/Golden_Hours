@@ -66,3 +66,39 @@ Measured on a laptop with real roads around the middle of Delhi and Mumbai, with
 
 **5 km is the most that can be chosen** (`MAX_AREA_RADIUS_KM`). While an ambulance is chosen nothing else happens on the server, and a rented server can be
 several times slower than this laptop.
+
+## How many areas a server can hold
+
+Registered areas that nobody uses cost only space in the database. What counts is how many run at the same time: those with an open page, an open call, or
+use in the last `AREA_IDLE_MINUTES`.
+
+Measured with the complete server and a local MongoDB on a laptop, real roads of Mumbai, and a map that was built for each area in between. "Peak" is the most
+memory of the whole program, also while the next map was built.
+
+| Areas running, besides Indiranagar | JavaScript memory | Whole program | Peak |
+|---|---|---|---|
+| None | 28 MB | 104 MB | 121 MB |
+| 1, 2, 3, 4 of 5 km | 79, 130, 181, 232 MB | 228, 376, 363, 487 MB | 314, 412, 483, 526 MB |
+| 2, 4, 8 of 2 km | 42, 55, 82 MB | 213, 243, 262 MB | 256, 300, 322 MB |
+
+A server with 512 MB gives JavaScript about 256 MB by default. **With that limit, the server stopped at the fifth area of 5 km.** So the size counts, not only the number:
+`MAX_LIVE_ROADS` (50,000) lets two areas of 5 km in a dense city run. Of smaller areas, up to 3 km, `MAX_LIVE_AREAS` (6, with Indiranagar) lets five run. If all are in use, the next
+visitor reads "This server is busy with other hospitals". An area with an open call never stops.
+
+These numbers are from Windows. **They were not measured on Render.** With four areas of 5 km the program used about 13% of one core of this laptop, and a small rented
+server has only a part of a core, so the processor can be the limit before the memory.
+
+## Tried with real maps
+
+On 2 January 2027, with the complete server, a local MongoDB and OpenStreetMap: one made-up hospital in Delhi and one in Mumbai, with a radius of 2.5 km and two ambulances each.
+
+| | Delhi | Mumbai |
+|---|---|---|
+| Map ready after the approval | 3 s | 27 s, after Delhi |
+| Roads, junctions with signals | 3540, 33 | 5137, 43 |
+| Booked ambulance: to the patient, then to the hospital | 1.0 km, 1.6 km | 1.7 km, 1.6 km |
+
+![Delhi](images/area-delhi.png)
+![Mumbai](images/area-mumbai.png)
+
+Not tried: a registration, a booking or a phone's GPS on the published site, the real address search (the tests use a made-up answer), and a server at Render.

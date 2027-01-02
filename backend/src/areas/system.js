@@ -32,7 +32,7 @@ export function createAreaSystem({ repos, builtIn, build, config, getHub, tell, 
   }
 
   const manager = createAreaManager({
-    findArea: areas.findById, openRuntime, tell, maxLive: config.maxLiveAreas, idleMs: (config.areaIdleMinutes ?? 10) * 60_000,
+    findArea: areas.findById, openRuntime, tell, maxLive: config.maxLiveAreas, maxRoads: config.maxLiveRoads, idleMs: (config.areaIdleMinutes ?? 10) * 60_000,
     countVisitors: (id) => getHub()?.count(id) ?? 0,
     onReopened: (runtime) => getHub()?.broadcast(runtime.getSnapshot(), runtime.id),
     ...options.manager,

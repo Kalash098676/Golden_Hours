@@ -62,6 +62,7 @@ export function readConfig(env = process.env) {
   };
   const maxAreaRadiusKm = wholeNumber('MAX_AREA_RADIUS_KM', 5, 10);
   const maxLiveAreas = wholeNumber('MAX_LIVE_AREAS', 6, 100);
+  const maxLiveRoads = wholeNumber('MAX_LIVE_ROADS', 50_000, 10_000_000); // about 110 MB, see docs/MULTI_AREA.md
   const areaIdleMinutes = wholeNumber('AREA_IDLE_MINUTES', 10, 1440);
 
   const trackerSecret = env.TRACKER_SECRET?.trim() || null;
@@ -111,6 +112,7 @@ export function readConfig(env = process.env) {
     serviceArea,
     maxAreaRadiusKm,
     maxLiveAreas,
+    maxLiveRoads,
     areaIdleMinutes,
     trackerSecret,
     standby: standby === 'on',

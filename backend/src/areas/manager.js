@@ -13,6 +13,12 @@ export const NOT_READY = {
   FAILED: 'The map of this hospital could not be built. An administrator has to look at it.',
 };
 
+/** Gives an area back when the answer is sent. The visitor can also have left while the area was still starting. */
+export function releaseAfter(res, release) {
+  if (res.closed) release();
+  else res.once('close', release);
+}
+
 /** The area that belongs to a login. Only an admin may ask for another one. */
 export const areaOf = (user, wanted = null) => (user.role === 'admin' && wanted ? wanted : user.areaId ?? DEFAULT_AREA);
 
@@ -22,14 +28,16 @@ export const areaOf = (user, wanted = null) => (user.role === 'admin' && wanted 
  * @param {(id: string) => number} deps.countVisitors  open live connections of an area
  * @param {(runtime) => void} deps.onReopened  after a failure, for pages that are still open
  * @param {(text: string) => void} deps.tell   for the alert
+ * @param {number} [deps.maxRoads]  of all running areas together: a large area needs ten times the memory of a small one
  */
 export function createAreaManager({
-  findArea, openRuntime, countVisitors = () => 0, onReopened = () => {}, tell = () => {}, maxLive = 6, idleMs = 600_000, now = Date.now, tryAgainMs = TRY_AGAIN_MS, onError = console.error,
+  findArea, openRuntime, countVisitors = () => 0, onReopened = () => {}, tell = () => {}, maxLive = 6, maxRoads = Infinity, idleMs = 600_000, now = Date.now, tryAgainMs = TRY_AGAIN_MS, onError = console.error,
 }) {
   const live = new Map(); // id -> { runtime, usedAt }
   const changing = new Map(); // id -> a promise while it starts or stops
   const broken = new Map(); // id -> until when it is left alone after it failed
   let stopped = false;
+  let opening = Promise.resolve(); // one area after the other, so that two cannot take the same room
 
   const inUse = ({ runtime, holds }) => holds > 0 || runtime.isBusy() || countVisitors(runtime.id) > 0;
 
@@ -49,11 +57,16 @@ export function createAreaManager({
     await entry.runtime.stop();
   });
 
-  async function makeRoom() {
-    if (live.size < maxLive) return;
-    const [oldest] = [...live].filter(([id, entry]) => id !== DEFAULT_AREA && !inUse(entry)).sort(([, a], [, b]) => a.usedAt - b.usedAt);
-    if (!oldest) throw new HttpError(503, 'AREAS_FULL', 'This server is busy with other hospitals. Try again in a few minutes.');
-    await close(oldest[0]);
+  async function makeRoom({ roadCount = 0 }) {
+    for (;;) {
+      const others = [...live].filter(([id]) => id !== DEFAULT_AREA);
+      const roads = others.reduce((sum, [, entry]) => sum + entry.roads, 0);
+      // A single area always fits, however large it is.
+      if (live.size < maxLive && (others.length === 0 || roads + roadCount <= maxRoads)) return;
+      const [oldest] = others.filter(([, entry]) => !inUse(entry)).sort(([, a], [, b]) => a.usedAt - b.usedAt);
+      if (!oldest) throw new HttpError(503, 'AREAS_FULL', 'This server is busy with other hospitals. Try again in a few minutes.');
+      await close(oldest[0]);
+    }
   }
 
   async function start(id, isNeeded) {
@@ -63,15 +76,26 @@ export function createAreaManager({
     const area = await findArea(id);
     if (!area) throw new HttpError(404, 'NO_AREA', 'No area has that id');
     if (area.status !== 'READY') throw new HttpError(409, 'AREA_NOT_READY', NOT_READY[area.status], { status: area.status });
-    if (!isNeeded) await makeRoom();
+    const turn = opening;
+    let done;
+    opening = new Promise((resolve) => { done = resolve; });
+    await turn;
+    try {
+      if (!isNeeded) await makeRoom(area);
+    } catch (error) {
+      done();
+      throw error;
+    }
     try {
       const runtime = await openRuntime(area, (error) => restart(id, error));
-      live.set(id, { runtime, usedAt: now(), holds: 0 });
+      live.set(id, { runtime, usedAt: now(), holds: 0, roads: area.roadCount ?? 0 });
       broken.delete(id);
       return runtime;
     } catch (error) {
       broken.set(id, now() + tryAgainMs);
       throw error;
+    } finally {
+      done();
     }
   }
 

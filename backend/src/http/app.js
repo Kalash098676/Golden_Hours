@@ -1,6 +1,6 @@
 import express, { Router } from 'express';
 import { DEFAULT_AREA } from '../areas/geometry.js';
-import { areaOf } from '../areas/manager.js';
+import { areaOf, releaseAfter } from '../areas/manager.js';
 import { createSessions } from '../auth/sessions.js';
 import { auditRoutes, recordChanges } from './audit.js';
 import { authenticate, authRoutes } from './auth.js';
@@ -174,7 +174,7 @@ export function createApp(allDeps) {
   // The area comes from the signed login. Only an admin may ask for another one, see areaOf().
   app.use('/api', fromRoot(async (req, res, next) => {
     const { runtime, release } = await areas.enter(areaOf(req.user, req.get('x-area')));
-    res.once('close', release);
+    releaseAfter(res, release);
     routerOf(runtime, 'work')(req, res, next);
   }));
 
