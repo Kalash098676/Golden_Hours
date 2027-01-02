@@ -210,3 +210,30 @@ test('areas: only maps of an older version are taken to be built again, one afte
   await graphs.remove(file);
   await assert.rejects(graphs.load(file));
 });
+
+test('areas: a map is lent to one browser only, the queue leaves it alone, and the code brings it back once', { skip }, async () => {
+  const areas = createAreaRepository(db);
+  await db.collection('areas').updateMany({}, { $set: { status: 'READY', mapFormat: 9, builtIn: true } });
+  const [fresh, old] = [areas.newId(), areas.newId()];
+  for (const id of [fresh, old]) await areas.create({ id, name: id, bbox: {} });
+  await areas.update(old, { status: 'READY' });
+  const now = new Date();
+  const until = new Date(now.getTime() + 60_000);
+  for (const [id, status] of [[fresh, 'BUILDING'], [old, 'READY']]) {
+    const lent = await Promise.all(['a', 'b', 'c'].map((code) => areas.lend(id, code, 9, now, until)));
+    const [{ takenBy }, ...more] = lent.filter(Boolean);
+    assert.equal(more.length, 0);
+    assert.deepEqual([await areas.takeNext(now), await areas.takeOutdated(9, now, until)], [null, id === fresh ? { ...await areas.findById(old) } : null], 'only the map that is not lent');
+    if (id === fresh) await areas.update(old, { takenUntil: null });
+    assert.equal(await areas.takeLent(id, 'wrong', 9, until), null);
+    assert.equal(await areas.giveBack(id, 'wrong'), null);
+    const back = await Promise.all([areas.takeLent(id, takenBy, 9, until), areas.takeLent(id, takenBy, 9, until)]);
+    assert.deepEqual(back.filter(Boolean).map((area) => [area.status, area.takenBy]), [[status, null]]);
+    await areas.update(id, { status: 'READY', mapFormat: 9 });
+    assert.equal(await areas.lend(id, 'd', 9, now, until), null, 'a map that is ready is lent to nobody');
+  }
+  await areas.update(fresh, { status: 'FAILED', takenUntil: new Date(now.getTime() - 1) });
+  assert.equal((await areas.lend(fresh, 'e', 9, now, until)).takenBy, 'e', 'a loan that is over');
+  assert.equal((await areas.giveBack(fresh, 'e')).takenUntil, null);
+  await db.collection('areas').deleteMany({ _id: { $in: [fresh, old] } });
+});

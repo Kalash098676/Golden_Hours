@@ -19,6 +19,7 @@ import Tabs from '../components/Tabs.jsx';
 import UserList from '../components/UserList.jsx';
 import { describeBeds } from '../labels.js';
 import { useAttempt } from '../hooks/useAttempt.js';
+import { useMaps } from '../hooks/useMaps.js';
 import { useSearch } from '../hooks/useSearch.jsx';
 
 const DUTIES = { SIMULATED: ['Simulated', 'badge-blue'], ON: ['On duty', 'badge-green'], OFF: ['Off duty', ''], NEW: ['Waiting for its driver', 'badge-amber'] };
@@ -29,6 +30,7 @@ export default function AdminPage({ onRequests }) {
   const [link, setLink] = useState(null); // a booking link that was just made
   const [login, setLogin] = useState(null); // a password that was just made
   const { error, attempt } = useAttempt();
+  const maps = useMaps();
   const [hospitalSearch, isHospital] = useSearch('Search hospitals');
   const [signalSearch, isSignal] = useSearch('Search junctions');
 
@@ -194,6 +196,8 @@ export default function AdminPage({ onRequests }) {
       <PageHead title="Manage">Ambulances, hospitals, signals and logins. Changes apply at once and are saved.</PageHead>
       {error && <p className="error" role="alert">{error}</p>}
       <p className="saved" role="status">{done}</p>
+      {(maps.error || maps.work.error) && <p className="error" role="alert">{maps.error || maps.work.error}</p>}
+      <p className={maps.work.id ? 'muted' : 'saved'} role="status">{maps.work.id ? `Building a map with this browser. ${maps.work.text}` : maps.work.done}</p>
 
       <Tabs
         label="What to manage"
@@ -203,7 +207,7 @@ export default function AdminPage({ onRequests }) {
           { key: 'ambulances', label: 'Ambulances', count: ambulances.length, content: ambulanceForms },
           { key: 'hospitals', label: 'Hospitals', count: hospitals.length, content: hospitalForms },
           { key: 'requests', label: 'Requests', count: requests.length, content: requestList },
-          { key: 'areas', label: 'Areas', content: <AreaList /> },
+          { key: 'areas', label: 'Areas', count: maps.waiting, content: <AreaList maps={maps} /> },
           { key: 'signals', label: 'Signals', count: signals.length, content: signalForms },
           { key: 'users', label: 'Users', content: <UserList /> },
           { key: 'activity', label: 'Activity', content: <AuditLog /> },

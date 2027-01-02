@@ -90,6 +90,7 @@ jobs:
       - run: npm test
         env:
           E2E_MONGODB_URI: mongodb://127.0.0.1:27017
+      - run: npx playwright test maps # without a database, because our server has to be refused
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

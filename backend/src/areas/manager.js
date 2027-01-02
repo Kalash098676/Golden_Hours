@@ -14,6 +14,10 @@ export const NOT_READY = {
   FAILED: 'The map of this hospital could not be built. An administrator has to look at it.',
 };
 
+/** OpenStreetMap refused this server, and nobody is downloading the roads right now. Then an admin has to open the page "Manage". */
+export const waitsForAdmin = ({ status, serverRefused = false, takenUntil = null }, now = Date.now()) => serverRefused && ['PENDING', 'FAILED'].includes(status) && !(takenUntil > now);
+const WAITS_FOR_ADMIN = 'The map of this hospital is not ready yet. It is waiting for an administrator.';
+
 /** Gives an area back when the answer is sent. The visitor can also have left while the area was still starting. */
 export function releaseAfter(res, release) {
   if (res.closed) release();
@@ -76,7 +80,7 @@ export function createAreaManager({
     if ((broken.get(id) ?? 0) > now()) throw new HttpError(503, 'AREA_DOWN', 'This area has a problem right now. Try again in a minute.');
     const area = await findArea(id);
     if (!area) throw new HttpError(404, 'NO_AREA', 'No area has that id');
-    if (area.status !== 'READY') throw new HttpError(409, 'AREA_NOT_READY', NOT_READY[area.status], { status: area.status });
+    if (area.status !== 'READY') throw new HttpError(409, 'AREA_NOT_READY', waitsForAdmin(area) ? WAITS_FOR_ADMIN : NOT_READY[area.status], { status: area.status });
     const turn = opening;
     let done;
     opening = new Promise((resolve) => { done = resolve; });

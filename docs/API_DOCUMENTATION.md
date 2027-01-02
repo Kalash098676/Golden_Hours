@@ -25,7 +25,7 @@ A failed request answers with a code for programs and a message for people:
 | 404 | It does not exist |
 | 409 | Not possible at the moment, such as removing an ambulance that is on a trip |
 | 410 | The link of a phone has ended |
-| 413 | More than 20 kB |
+| 413 | More than 20 kB, or more than 8 MB of uploaded roads |
 | 429 | Too many requests, failed logins or registrations |
 | 500 | A mistake in the server. The details are only in its log, under the number in the message |
 | 503 | `STANDBY`: this server is not the one that decides, and it changed nothing. Ask the other one |
@@ -209,7 +209,10 @@ Each request is about the hospital's own data.
 | `POST /api/users/:id/password` | Admin | A new password, shown once |
 | `DELETE /api/users/:id/two-factor` | Admin | Turns off the second login step of someone who lost the phone, also of the main login of a hospital |
 | `GET /api/areas` | Admin | All service areas and the state of their maps |
-| `POST /api/areas/:id/retry` | Admin | Builds a map again that has failed |
+| `POST /api/areas/:id/retry` | Admin | The server tries again to build a map that has failed |
+| `POST /api/areas/:id/roads` | Admin | The browser of the admin wants to download the roads of a map that waits, has failed or is outdated. Answers with `query` and `box` for OpenStreetMap and a `code`. For 5 minutes nobody else builds this map. `409`: `MAP_TAKEN`, `MAP_READY` or `OPEN_CALL` |
+| `POST /api/areas/:id/roads/:code` | Admin | The roads, as `application/gzip`, without points outside the box. Answers when the map is built. `400 BAD_ROADS`, `409 OPEN_CALL`, `422 MAP_NOT_BUILT` |
+| `DELETE /api/areas/:id/roads/:code` | Admin | The browser could not download them, so the map is free again |
 | `GET /api/registrations` | Admin | Hospitals that wait for an answer |
 | `POST /api/registrations/:id/approve` | Admin | The hospital and its ambulances join. With an own area its map is built now, in the background |
 | `POST /api/registrations/:id/reject` | Admin | Forgets the request's password |

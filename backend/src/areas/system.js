@@ -29,6 +29,8 @@ function serviceBoxOf({ bbox }) {
 export function createAreaSystem({ repos, builtIn, build, config, getHub, tell, runtimeOptions = {}, onFatal, onOpen = () => {}, ...options }) {
   const { areas, graphs } = repos;
   const { areaMarginKm: marginKm = 0 } = config;
+  /** The roads of this box are needed. */
+  const roadBoxOf = ({ bbox }) => widen(bbox, marginKm);
 
   async function openRuntime(area, onCrash) {
     const isBuiltIn = area.id === DEFAULT_AREA;
@@ -95,7 +97,7 @@ export function createAreaSystem({ repos, builtIn, build, config, getHub, tell, 
   });
 
   return {
-    manager, queue, areas,
+    manager, queue, areas, roadBoxOf,
     /** The built-in area, and every other one with a call that is still open. */
     async start(busyIds = []) {
       await manager.open(DEFAULT_AREA, true);

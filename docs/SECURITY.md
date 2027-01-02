@@ -15,8 +15,9 @@ Written for the planned shadow pilot. **Not checked by a security company**, and
 | Booking links | Random codes, which travel in the body of a request and not in an address, because addresses end up in logs. A hospital can replace its link. The private link of a trip is kept only as a hash and ends with the trip |
 | Roles | Checked on the server for every route and every WebSocket message. A test tries each route with each role |
 | Guessing passwords | 10 failures per visitor and username, and 50 per visitor, in 15 minutes |
-| Floods | 600 requests per visitor and minute, 50 open sockets per visitor, 60 messages per socket in 10 seconds, 20 kB per request. Bookings: 3 per visitor in 10 minutes, one open call per phone number, 10 open ones per area |
+| Floods | 600 requests per visitor and minute, 50 open sockets per visitor, 60 messages per socket in 10 seconds, 20 kB per request, apart from the roads of a map. Bookings: 3 per visitor in 10 minutes, one open call per phone number, 10 open ones per area |
 | Input | Only known fields with checked types and ranges, and places on the map |
+| Uploaded roads | If OpenStreetMap refuses the server, the browser of an admin brings the roads of a map. Only an admin, only for a map that is needed, and only with the code of a loan. One at a time, at most 8 MB, and 50 MB unpacked. A thread with its own memory limit checks every entry and that every point is inside the box of the area. What does not fit is refused as a whole |
 | Other websites | Only the addresses in `ALLOWED_ORIGINS` may use the API and the sockets |
 | Browser | A content security policy lets pages run only their own scripts. Pages cannot be shown inside another website |
 | Activity log | Logins and changes by admins, dispatchers and hospitals, under **Manage > Activity**. Kept for 180 days |

@@ -10,11 +10,11 @@ async function request(method, path, body, token = getSession()?.token, isRetry 
     response = await fetch(apiUrl(path), {
       method,
       headers: {
-        ...(body !== undefined && { 'Content-Type': 'application/json' }),
+        ...(body !== undefined && { 'Content-Type': body instanceof Blob ? body.type : 'application/json' }),
         ...(token && { Authorization: `Bearer ${token}` }),
         ...(token && getChosenArea() && { 'X-Area': getChosenArea() }),
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined || body instanceof Blob ? body : JSON.stringify(body),
     });
   } catch {
     // Reading again does no harm. Whether a change arrived is unknown, so only a person may send it again.
@@ -46,6 +46,11 @@ export const confirmTwoFactor = (code, token) => request('POST', '/auth/two-fact
 export const getArea = () => get('/area');
 export const getAreas = () => get('/areas');
 export const retryArea = (id) => request('POST', `/areas/${id}/retry`, {});
+/** This browser downloads the roads of a map. @returns {Promise<{ code: string, box: object, query: string }>} */
+export const borrowMap = (id) => request('POST', `/areas/${id}/roads`, {});
+/** @param {Blob} roads  compressed. The answer comes when the map is built */
+export const uploadRoads = (id, code, roads) => request('POST', `/areas/${id}/roads/${code}`, roads);
+export const giveMapBack = (id, code) => request('DELETE', `/areas/${id}/roads/${code}`);
 export const getNetwork = () => get('/network');
 export const getFinishedEmergencies = () => get('/emergencies?status=COMPLETED&limit=5');
 export const getSignalPriority = () => get('/signal-priority');

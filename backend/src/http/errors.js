@@ -30,6 +30,10 @@ export const errorHandler = (onServerError = () => {}, write = console.error) =>
   if (error.type === 'entity.too.large') {
     return res.status(413).json({ error: { code: 'BODY_TOO_LARGE', message: 'Body is too large' } });
   }
+  if (error.type === 'encoding.unsupported') {
+    return res.status(415).json({ error: { code: 'BAD_ENCODING', message: 'Body has an encoding that is not accepted' } });
+  }
+  if (error.type === 'request.aborted') return res.end(); // the visitor has left, and that is no error of the server
   // Full details stay in the server log. The number of the request leads from a complaint to the right lines there.
   logLine('error', 'REQUEST FAILED', { id: req.id, method: req.method, route: routeOf(req), error: describeError(error) }, write);
   onServerError();

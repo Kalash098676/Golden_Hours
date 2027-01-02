@@ -15,7 +15,7 @@ const RULES = Object.fromEntries([
 const names = (list) => Object.fromEntries(list.split(' ').map((name) => [name, 'readonly']));
 const BOTH = names('console fetch setTimeout clearTimeout setInterval clearInterval Response URL URLSearchParams AbortController AbortSignal crypto structuredClone performance queueMicrotask TextDecoder TextEncoder Blob EventTarget');
 const NODE = names('process Buffer setImmediate');
-const BROWSER = names('window document navigator localStorage sessionStorage location WebSocket FormData HTMLElement AudioContext requestAnimationFrame cancelAnimationFrame IntersectionObserver ResizeObserver matchMedia getComputedStyle Image Event history DOMMatrix VTTCue Worker onmessage postMessage');
+const BROWSER = names('window document navigator localStorage sessionStorage location WebSocket FormData HTMLElement AudioContext requestAnimationFrame cancelAnimationFrame IntersectionObserver ResizeObserver matchMedia getComputedStyle Image Event history DOMMatrix VTTCue CompressionStream Worker onmessage postMessage');
 
 export default [
   { ignores: ['**/node_modules/', '**/dist/', '**/data/', '**/test-results/', '**/playwright-report/', '**/.unfinished/', '**/.venv/'] },
